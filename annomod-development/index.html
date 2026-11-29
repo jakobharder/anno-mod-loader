@@ -1237,11 +1237,11 @@
 <h1 id="build-annomod">Build annomod<a class="headerlink" href="#build-annomod" title="Permanent link">&para;</a></h1>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>submodule<span class="w"> </span>update<span class="w"> </span>--init<span class="w"> </span>--recursive
 bazel<span class="w"> </span>build<span class="w"> </span>//cmd/annomod:annomod<span class="w"> </span>-c<span class="w"> </span>opt
-bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>//tests/xml/...<span class="w"> </span>//tests/xml7/...<span class="w"> </span>//cmd/annomod/...<span class="w"> </span>//release/...<span class="w"> </span>-c<span class="w"> </span>opt<span class="w"> </span>--test_output<span class="o">=</span>errors
+bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>//tests/xml/...<span class="w"> </span>//tests/xml7/...<span class="w"> </span>//cmd/annomod/...<span class="w"> </span>//release/...<span class="w"> </span>//tools/...<span class="w"> </span>-c<span class="w"> </span>opt<span class="w"> </span>--test_output<span class="o">=</span>errors
 </code></pre></div>
 <p>Windows requires Visual Studio C++ tools and Bazelisk. On Linux, add
 <code>--noworkspace_rc --bazelrc=.linux.bazelrc</code> immediately after <code>bazel</code>.</p>
-<p>Without Bazel on macOS/Linux (C++17 and system zlib headers required):</p>
+<p>Without Bazel on macOS/Linux (C/C++17 compilers and system zlib headers required):</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/build_annomod.py<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod
 </code></pre></div>
 <p>For macOS 11 compatibility, pass <code>--fast-float-include &lt;pinned-fast_float&gt;/include</code>.
@@ -1258,9 +1258,17 @@ both parser versions in one translation unit. Adapters live under
 <p>Package the host executable:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>release/package.py<span class="w"> </span>--binary<span class="w"> </span>/tmp/annomod<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod.zip
 </code></pre></div>
-<p>Release tags use <code>annomod-YYYY-MM-DD</code>; append <code>-&lt;short commit&gt;</code> for another build
-on the same date. annomod has no separate version. Each engine keeps its full
-loader version in <code>xmlops_version.h</code>; package provenance records the source commit.</p>
+<p>Set the tool version in <code>cmd/annomod/src/version.h</code>, then tag <code>v&lt;version&gt;</code>
+(e.g. <code>v3.0.0-alpha.1</code>). The release workflow builds all platforms and creates a
+draft. Embedded loader versions remain independent.</p>
+<p>To build the full tools bundle, use the Rust version pinned in
+<code>release/tools.lock.json</code>, plus Git, CMake and a C++ compiler:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/build_converters.py<span class="w"> </span>--output<span class="w"> </span>build/converters<span class="w"> </span>--cache<span class="w"> </span>build/converter-cache
+python3<span class="w"> </span>release/bundle.py<span class="w"> </span>--annomod<span class="w"> </span>/tmp/annomod<span class="w"> </span>--converters<span class="w"> </span>build/converters<span class="w"> </span>--release-tag<span class="w"> </span>v3.0.0-alpha.1<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod-tools.zip
+</code></pre></div>
+<p>Pass <code>--extra-license &lt;fast_float&gt;/LICENSE-MIT</code> when packaging a macOS build
+using the compatibility header. Release CI verifies the extracted tools with
+real model and texture conversions.</p>
 <p>Tooling FC conversion lives in <code>//libs/annocodec</code>, with no dependency from
 xmlops or the game loader. Its CF7 format includes the length prefix used by
 AnnoFCConverter; frozen xmlops uses a different internal text representation.

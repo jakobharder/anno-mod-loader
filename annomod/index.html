@@ -1119,6 +1119,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#build-and-deploy-mods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and Deploy Mods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-game-archives" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1309,6 +1320,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#build-and-deploy-mods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build and Deploy Mods
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#read-game-archives" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1415,6 +1437,27 @@ active. It does not read the game's user options or activation list.</p>
 <p>Outputs cannot overwrite inputs; failed operations preserve existing output files.
 Native errors return a nonzero status; warnings remain successful.</p>
 <p>Use <code>annomod --version</code>, <code>annomod --capabilities</code> or <code>annomod &lt;command&gt; --help</code>.</p>
+<h2 id="build-and-deploy-mods">Build and Deploy Mods<a class="headerlink" href="#build-and-deploy-mods" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>build<span class="w"> </span><span class="s2">"mods/**/modinfo.{json,jsonc}"</span><span class="w"> </span>--output<span class="w"> </span>out
+annomod<span class="w"> </span>build<span class="w"> </span><span class="s2">"mods/**/modinfo.json"</span><span class="w"> </span>--output<span class="w"> </span>out<span class="w"> </span>--package<span class="w"> </span><span class="s2">"{name}-{version}.zip"</span>
+annomod<span class="w"> </span>build<span class="w"> </span><span class="s2">"shared/**/modinfo.json"</span><span class="w"> </span>--output<span class="w"> </span>out<span class="w"> </span>--package<span class="w"> </span><span class="s2">"{id}.zip"</span>
+</code></pre></div>
+<p>Inputs may be mod folders, metadata files or quoted globs. Point <code>--output</code> at
+an installed mods directory to deploy directly. <code>--output</code> defaults to <code>out</code>.
+Models and textures require <code>rdm4-bin</code> and <code>annotex</code> beside annomod; use the
+<a href="../build-tools/">tools bundle</a> or pass <code>--rdm4</code> and <code>--annotex</code> paths.</p>
+<p><code>--package</code> creates one ZIP per selected mod, including its bundled dependencies.
+Templates support <code>{id}</code>, <code>{name}</code> and <code>{version}</code> from mod metadata. Packaging
+requires <code>README.md</code> with a nonempty chapter matching <code>Version</code>, e.g. <code>## 1.2.3</code>.
+Ordinary builds do not require release notes.</p>
+<p>Local or URL dependencies in <code>Development.Bundle</code> (legacy <code>bundle</code>) are bundled.
+Builds run <code>tests/**/*-input.xml</code> against matching <code>*-expectation.xml</code> fixtures.
+Failures exit nonzero; a failed mod preserves its previous deployed output.
+Builds cache conversions in <code>.modcache</code>; <code>--force</code> rebuilds.</p>
+<p><code>--anno-rda</code> supplies extracted game data (default: the mod's <code>.vanilla</code>).
+<code>--refresh-assets</code> adds a game-cache refresh timestamp when deploying.
+<code>--allow-empty</code> skips unmatched globs; <code>--list-inputs</code> lists metadata paths as JSON
+without building. See <code>annomod build --help</code> for all options.</p>
 <h2 id="read-game-archives">Read Game Archives<a class="headerlink" href="#read-game-archives" title="Permanent link">&para;</a></h2>
 <p>The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
 encrypted and memory-resident blocks. <code>--source</code> accepts a single <code>.rda</code>, a folder
