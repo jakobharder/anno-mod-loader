@@ -1,3 +1,7 @@
+---
+render_macros: false
+---
+
 # Build tools
 
 Download `annomod-tools-<platform>.zip` from [releases](https://github.com/jakobharder/anno-mod-loader/releases).
