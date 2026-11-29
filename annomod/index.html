@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://jakobharder.github.io/anno-mod-loader/xmltest/">
+        <link rel="canonical" href="https://jakobharder.github.io/anno-mod-loader/annomod/">
       
       
         <link rel="prev" href="../debug/">
@@ -25,7 +25,7 @@
     
     
       
-        <title>Test Patches with xmltest - Anno Modloader Reference</title>
+        <title>Test Patches with annomod - Anno Modloader Reference</title>
       
     
     
@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#test-patches-with-xmltest" class="md-skip">
+        <a href="#test-patches-with-annomod" class="md-skip">
           Skip to content
         </a>
       
@@ -113,7 +113,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Test Patches with xmltest
+              Test Patches with annomod
             
           </span>
         </div>
@@ -1075,7 +1075,7 @@
   <span class="md-ellipsis">
     
   
-    Test Patches with xmltest
+    Test Patches with annomod
   
 
     
@@ -1093,7 +1093,7 @@
   <span class="md-ellipsis">
     
   
-    Test Patches with xmltest
+    Test Patches with annomod
   
 
     
@@ -1119,10 +1119,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#patch-a-file" class="md-nav__link">
+  <a href="#read-game-archives" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Patch a File
+        Read Game Archives
       
     </span>
   </a>
@@ -1130,10 +1130,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#show-an-asset" class="md-nav__link">
+  <a href="#convert-fc-and-cf7" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Show an Asset
+        Convert FC and CF7
       
     </span>
   </a>
@@ -1141,21 +1141,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#compare-changes" class="md-nav__link">
+  <a href="#convert-rdp-particle-effects" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Compare Changes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#options" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Options
+        Convert RDP particle effects
       
     </span>
   </a>
@@ -1320,10 +1309,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#patch-a-file" class="md-nav__link">
+  <a href="#read-game-archives" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Patch a File
+        Read Game Archives
       
     </span>
   </a>
@@ -1331,10 +1320,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#show-an-asset" class="md-nav__link">
+  <a href="#convert-fc-and-cf7" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Show an Asset
+        Convert FC and CF7
       
     </span>
   </a>
@@ -1342,21 +1331,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#compare-changes" class="md-nav__link">
+  <a href="#convert-rdp-particle-effects" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Compare Changes
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#options" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Options
+        Convert RDP particle effects
       
     </span>
   </a>
@@ -1383,62 +1361,17 @@
   
 
 
-<h1 id="test-patches-with-xmltest">Test Patches with xmltest<a class="headerlink" href="#test-patches-with-xmltest" title="Permanent link">&para;</a></h1>
+<h1 id="test-patches-with-annomod">Test Patches with annomod<a class="headerlink" href="#test-patches-with-annomod" title="Permanent link">&para;</a></h1>
 <p><span class="version-tag" title="Available in all supported Annos"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 2a2 2 0 0 0-2 2v10h2V4h10V2zm4 4a2 2 0 0 0-2 2v10h2V8h10V6zm12 6v8h-8v-8zm0-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2"/></svg></span> 117 &amp; 1800</span></p>
-<p>Use xmltest to test patches against extracted game files without starting the game.
-Download and extract <code>xmltest.zip</code> from the <a href="https://github.com/jakobharder/anno-mod-loader/releases/latest">releases page</a>.</p>
-<table>
-<thead>
-<tr>
-<th>Executable</th>
-<th>Game</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>xmltest117.exe</code></td>
-<td>Anno 117</td>
-</tr>
-<tr>
-<td><code>xmltest1800.exe</code></td>
-<td>Anno 1800</td>
-</tr>
-</tbody>
-</table>
-<h2 id="patch-a-file">Patch a File<a class="headerlink" href="#patch-a-file" title="Permanent link">&para;</a></h2>
-<p>Run the tool with the original game file and your mod's patch.
-Use <code>-m</code> to specify the mod root so <a href="../modops/control/#include">includes</a> resolve correctly.</p>
-<p>These examples assume the tools, an extracted <code>assets.xml</code>, and the <code>my-mod</code> folder are in the current directory.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="117" name="__tabbed_1" type="radio" /><input id="1800" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="117"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 5h12a1 1 0 0 1 1 1 1 1 0 0 1-1 1H6a1 1 0 0 1-1-1 1 1 0 0 1 1-1m15-3v2H3V2zm-6 6h2v14h-2zM7 8h2v14H7zm4 0h2v14h-2z"/></svg></span> 117</label><label for="1800"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 18v2h4v-2zm0-4v2h10v-2zm6 4v2h4v-2zm6-4v2h4v-2zm0 4v2h4v-2zM2 22V8l5 4V8l5 4V8l5 4 1-10h3l1 10v10z"/></svg></span> 1800</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">xmltest117</span><span class="p">.</span><span class="n">exe</span> <span class="n">-m</span> <span class="n">my-mod</span> <span class="n">-o</span> <span class="n">patched</span><span class="p">.</span><span class="n">xml</span> <span class="n">assets</span><span class="p">.</span><span class="n">xml</span> <span class="n">my-mod</span><span class="p">\</span><span class="n">data</span><span class="p">\</span><span class="n">base</span><span class="p">\</span><span class="n">config</span><span class="p">\</span><span class="n">export</span><span class="p">\</span><span class="n">assets</span><span class="p">.</span><span class="n">xml</span>
+<p>One executable supports Anno 1800 and Anno 117. Download it for your platform
+from <a href="https://github.com/jakobharder/anno-mod-loader/releases">releases</a>.</p>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>patch<span class="w"> </span><span class="m">1800</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/config/export/main/asset/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod<span class="w"> </span>-o<span class="w"> </span>patched.xml
+annomod<span class="w"> </span>patch<span class="w"> </span><span class="m">117</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/base/config/export/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod<span class="w"> </span>-o<span class="w"> </span>patched.xml
+annomod<span class="w"> </span>diff<span class="w"> </span><span class="m">117</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/base/config/export/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod
+annomod<span class="w"> </span>show<span class="w"> </span><span class="m">1800</span><span class="w"> </span>assets.xml<span class="w"> </span><span class="m">1000017</span>
 </code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">xmltest1800</span><span class="p">.</span><span class="n">exe</span> <span class="n">-m</span> <span class="n">my-mod</span> <span class="n">-o</span> <span class="n">patched</span><span class="p">.</span><span class="n">xml</span> <span class="n">assets</span><span class="p">.</span><span class="n">xml</span> <span class="n">my-mod</span><span class="p">\</span><span class="n">data</span><span class="p">\</span><span class="n">config</span><span class="p">\</span><span class="n">export</span><span class="p">\</span><span class="n">main</span><span class="p">\</span><span class="n">asset</span><span class="p">\</span><span class="n">assets</span><span class="p">.</span><span class="n">xml</span>
-</code></pre></div>
-</div>
-</div>
-</div>
-<p>The result is written to <code>patched.xml</code>. Add <code>-v</code> for detailed diagnostics,
-or use <code>-s</code> instead of <code>-o</code> to check the patch without writing a file.</p>
-<p>You can also test <a href="../cfg-fc-patches/">CFG/FC patches</a> and <a href="../infotips/">InfoTip patches</a>.
-Use the original game file as the target and its <code>.xml</code> sidecar as the patch.
-Choose an <code>.xml</code> output filename to inspect binary files as XML.</p>
-<h2 id="show-an-asset">Show an Asset<a class="headerlink" href="#show-an-asset" title="Permanent link">&para;</a></h2>
-<p>Print an asset by GUID:</p>
-<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">xmltest117</span><span class="p">.</span><span class="n">exe</span> <span class="n">-c</span> <span class="n">show</span> <span class="n">assets</span><span class="p">.</span><span class="n">xml</span> <span class="n">1010372</span>
-</code></pre></div>
-<h2 id="compare-changes">Compare Changes<a class="headerlink" href="#compare-changes" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">xmltest117</span><span class="p">.</span><span class="n">exe</span> <span class="n">-c</span> <span class="nb">diff </span><span class="n">-m</span> <span class="n">my-mod</span> <span class="n">assets</span><span class="p">.</span><span class="n">xml</span> <span class="n">my-mod</span><span class="p">\</span><span class="n">data</span><span class="p">\</span><span class="n">base</span><span class="p">\</span><span class="n">config</span><span class="p">\</span><span class="n">export</span><span class="p">\</span><span class="n">assets</span><span class="p">.</span><span class="n">xml</span>
-</code></pre></div>
-<p>This prints patched and original XML for changed assets.
-For a visual comparison, use <a href="https://anno-mods.github.io/vscode-anno/editing/analysis/">Anno Modding Tools</a>.</p>
-<h2 id="options">Options<a class="headerlink" href="#options" title="Permanent link">&para;</a></h2>
-<p>The examples use <code>xmltest117.exe</code>; use <code>xmltest1800.exe</code> and the corresponding
-<a href="../file-structure/">file paths</a> for Anno 1800.
-Pass option values as separate arguments, e.g. <code>-c diff</code>.</p>
+<p>Patch accepts the selected engine's supported XML and binary target formats.
+Diff prints changed assets before and after patching, separated by <code>##annodiff##</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1448,38 +1381,129 @@ Pass option values as separate arguments, e.g. <code>-c diff</code>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>-c command</code></td>
-<td><code>patch</code> (default), <code>show</code>, or <code>diff</code>.</td>
+<td><code>-m</code>, <code>--mod path</code></td>
+<td>Mod root; repeat for additional include search roots. Default: working directory.</td>
 </tr>
 <tr>
-<td><code>-m path</code></td>
-<td>Mod root. Defaults to the current directory. Repeat for additional include search roots.</td>
+<td><code>-p</code>, <code>--prepatch path</code></td>
+<td>Apply prerequisite mods first, in the supplied order.</td>
 </tr>
 <tr>
-<td><code>-p path</code></td>
-<td>Apply another mod's patch first. Repeat in loading order; dependencies are not discovered automatically.</td>
+<td><code>-o</code>, <code>--output path</code></td>
+<td>Patch output defaults to <code>patched</code> plus the target extension; diff/show default to stdout.</td>
 </tr>
 <tr>
-<td><code>-o path</code></td>
-<td>Output file. Defaults to <code>patched</code> plus the input extension. Used by <code>patch</code> only.</td>
+<td><code>-s</code>, <code>--no-output</code></td>
+<td>Apply without writing; patch only.</td>
 </tr>
 <tr>
-<td><code>-s</code></td>
-<td>Skip writing the patched file. Cannot be combined with <code>-o</code>.</td>
+<td><code>--stdin</code></td>
+<td>Read the named patch from stdin.</td>
 </tr>
 <tr>
-<td><code>-v</code></td>
-<td>Verbose diagnostics.</td>
+<td><code>-i</code>, <code>--stdin-path path</code></td>
+<td>Read a specific mod-relative patch/include from stdin instead.</td>
 </tr>
 <tr>
-<td><code>-i relative-path</code></td>
-<td>Read patch content from standard input for this mod-relative file. Target and patch arguments are still required.</td>
+<td><code>-v</code>, <code>--verbose</code></td>
+<td>Detailed diagnostics and timings.</td>
 </tr>
 </tbody>
 </table>
-<p>Run either tool without arguments to print usage.
-Check diagnostics and the result alongside the game's <a href="../debug/">mod-loader.log</a>.</p>
-<p>Note: The 117 tool uses <a href="../options/#options-file">modinfo defaults</a> and treats the main mod and explicit <code>-p</code> mods as active. It does not read the game's user options or activation list.</p>
+<p>117 uses modinfo defaults and considers the main mod and explicit prepatch mods
+active. It does not read the game's user options or activation list.</p>
+<p>Outputs cannot overwrite inputs; failed operations preserve existing output files.
+Native errors return a nonzero status; warnings remain successful.</p>
+<p>Use <code>annomod --version</code>, <code>annomod --capabilities</code> or <code>annomod &lt;command&gt; --help</code>.</p>
+<h2 id="read-game-archives">Read Game Archives<a class="headerlink" href="#read-game-archives" title="Permanent link">&para;</a></h2>
+<p>The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
+encrypted and memory-resident blocks. <code>--source</code> accepts a single <code>.rda</code>, a folder
+of archives, a game installation containing <code>maindata/</code>, or extracted data with
+<code>data/</code> at its root. No extraction is needed before indexing.</p>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>list<span class="w"> </span>--source<span class="w"> </span><span class="s2">"/games/Anno 117"</span><span class="w"> </span>--filter<span class="w"> </span><span class="s2">"data/base/config/**"</span>
+annomod<span class="w"> </span>list<span class="w"> </span>--source<span class="w"> </span>config.rda<span class="w"> </span>--json
+annomod<span class="w"> </span><span class="nb">read</span><span class="w"> </span>--source<span class="w"> </span><span class="s2">"/games/Anno 117"</span><span class="w"> </span>data/base/config/export/assets.xml
+annomod<span class="w"> </span>extract<span class="w"> </span>--source<span class="w"> </span>config.rda<span class="w"> </span>--filter<span class="w"> </span><span class="s2">"**/*.xml"</span><span class="w"> </span>-o<span class="w"> </span>extracted
+annomod<span class="w"> </span>index<span class="w"> </span><span class="m">117</span><span class="w"> </span>--source<span class="w"> </span><span class="s2">"/games/Anno 117"</span><span class="w"> </span>-o<span class="w"> </span>generated<span class="w"> </span>--cache<span class="w"> </span>.annomod-cache
+</code></pre></div>
+<p><code>list</code> reads archive directories without decompressing file contents. Paths use
+forward slashes; <code>--json</code> adds uncompressed sizes and source archive paths.
+A folder represents the effective tree: higher numbered archives override lower
+ones per file. When <code>config.rda</code> or numbered <code>zz_patchfiles_*.rda</code> archives are
+present, only these archives supply Anno 117's <code>data/base/config/</code> namespace.
+Other folders merge all archives generically. <code>list</code>, <code>read</code>, <code>extract</code> and <code>index</code>
+use the same selection policy. Single archives always expose their own files.</p>
+<p><code>--filter</code> is repeatable for <code>list</code> and <code>extract</code>; filters are combined with OR.
+Globs match the complete path without case sensitivity: <code>*</code> matches within a
+segment, <code>?</code> matches one character, and <code>**</code> spans directories. Without filters,
+all files are included. Extraction preserves game-relative paths and overwrites
+matching destination files. Empty matches return an error. Unsafe archive paths
+and symlinks below the extraction destination are rejected.</p>
+<p><code>read</code> accepts exactly one game-relative filename and writes its original bytes
+to stdout. Diagnostics go to stderr and errors return a nonzero exit status.</p>
+<h3 id="guid-and-template-database">GUID and Template Database<a class="headerlink" href="#guid-and-template-database" title="Permanent link">&para;</a></h3>
+<p><code>index</code> reads the winning <code>assets.xml</code>, <code>templates.xml</code>, property definitions,
+property defaults and datasets directly into memory in one process. It writes
+<code>database.json</code> below <code>-o</code>; <code>-o -</code> writes JSON to stdout instead. It works with
+extracted sources too, which makes archive/extracted results comparable.</p>
+<p>The version 2 JSON object contains:</p>
+<ul>
+<li><code>formatVersion</code>, <code>game</code>, <code>language: "english"</code> and <code>templatesResolved: true</code>.</li>
+<li><code>assets</code>: GUID, optional name, effective template, base-asset GUID, and serialized
+  property names. annomod resolves vanilla template inheritance once, including
+  forward references. Cycles and missing bases remain without a template.
+  <code>baseAsset</code> remains available for inherited property capabilities.</li>
+<li><code>metadata</code>: <code>templates</code>, <code>properties</code> and <code>datasets</code> as <code>[key, value]</code> arrays,
+  compatible with the extension's serialized metadata Maps. Fields include types,
+  reference restrictions, bounds and defaults; inferred fields remain marked as
+  incomplete rather than becoming authoritative declarations.</li>
+<li><code>texts</code>: English localization GUID-to-text mappings from <code>texts_english.xml</code>,
+  when present. These IDs remain separate from asset GUIDs.</li>
+</ul>
+<p>There is one index format, always using English localization. VS Code uses the
+resolved vanilla templates as a fixed baseline and resolves mod-defined asset
+inheritance within the active mod context. Changing a vanilla base through a mod
+does not cause the editor to recalculate templates of vanilla descendants.</p>
+<p><code>--cache &lt;directory&gt;</code> persists the database and validates source file paths,
+sizes and modification times before reuse. Missing, changed or unreadable caches
+rebuild; cache write failures do not prevent indexing. Required definition files
+must exist; English localization is optional. Individual files and resident
+blocks are limited to 4 GiB.</p>
+<p>For builds, tests and packaging, see <a href="../annomod-development/">build instructions</a>.</p>
+<h2 id="convert-fc-and-cf7">Convert FC and CF7<a class="headerlink" href="#convert-fc-and-cf7" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span><span class="nb">fc</span><span class="w"> </span>--decode<span class="w"> </span>feedback.fc<span class="w"> </span>-o<span class="w"> </span>feedback.cf7
+annomod<span class="w"> </span><span class="nb">fc</span><span class="w"> </span>--encode<span class="w"> </span>feedback.cf7<span class="w"> </span>-o<span class="w"> </span>feedback.fc<span class="w"> </span>--overwrite
+</code></pre></div>
+<p>Aliases <code>-r</code>, <code>-w</code>, <code>-o</code> and <code>-y</code> match the FC/CF7 options used by
+AnnoFCConverter. Without <code>-o</code>, the output uses the input basename with <code>.cf7</code>
+or <code>.fc</code>. Existing outputs require <code>--overwrite</code>; input files (including aliases)
+can never be overwritten. Failed conversions preserve existing outputs.</p>
+<p>CF7 retains AnnoFCConverter's <code>CDATA[&lt;byte count&gt; &lt;signed int32&gt; ...]</code>
+representation. Counts must match the payload and be divisible by four.
+The codec preserves surrounding XML text, whitespace and IDs; it does not run
+<code>$auto</code> ID repair. FC data is explicitly little-endian. Only FC/CF7 conversion
+is provided, not AnnoFCConverter's other game formats.</p>
+<p>Conversion uses the tooling-only <code>libs/annocodec</code> library. The in-game
+<code>xmlops7</code> and <code>xmlops8</code> readers/writers remain unchanged, and patch/diff continue
+to use those frozen implementations and their existing text representation.
+<code>--capabilities</code> advertises <code>fcVersion: 1</code> and the <code>fc</code> command.</p>
+<h2 id="convert-rdp-particle-effects">Convert RDP particle effects<a class="headerlink" href="#convert-rdp-particle-effects" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>rdp<span class="w"> </span>--decode<span class="w"> </span>sparks.rdp<span class="w"> </span>-o<span class="w"> </span>sparks.rdp.xml
+annomod<span class="w"> </span>rdp<span class="w"> </span>--encode<span class="w"> </span>sparks.rdp.xml<span class="w"> </span>-o<span class="w"> </span>sparks.rdp
+</code></pre></div>
+<p>RDP conversion uses the tooling-only <code>libs/annocodec</code> library. Binary RDP is an
+XML fragment with little-endian, length-prefixed typed arrays and may contain
+abbreviated <code>&lt;/&gt;</code> closing tags. Decoded XML wraps the fragment in <code>&lt;Content&gt;</code> and
+uses FileDBReader-compatible <code>CDATA[decimal values]</code> arrays: unsigned 16-bit
+particle start/end frames, signed 16-bit positions, and byte material, rotation,
+scale and color values. Other XML metadata is preserved. Array lengths and
+integer ranges are validated before creating output.</p>
+<p>This command handles raw XML; vscode-anno continues to offer its existing
+simplified particle/tick representation. No FileDBReader application or .NET
+runtime is needed. <code>--capabilities</code> advertises <code>rdpVersion: 1</code> and <code>rdp</code>.
+Without <code>-o</code>, decoding appends <code>.xml</code>; encoding removes <code>.xml</code> from <code>.rdp.xml</code>
+or replaces the extension with <code>.rdp</code>. The FC command's aliases and overwrite
+protections apply here as well.</p>
 
 
 
