@@ -1,4 +1,4 @@
-# Test Patches with annokit
+# Test Patches with annomod
 
 {{all}}
 
@@ -6,10 +6,10 @@ One executable supports Anno 1800 and Anno 117. Download it for your platform
 from [releases](https://github.com/jakobharder/anno-mod-loader/releases).
 
 ```sh
-annokit patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
-annokit patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
-annokit diff 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod
-annokit show 1800 assets.xml 1000017
+annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
+annomod patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
+annomod diff 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod
+annomod show 1800 assets.xml 1000017
 ```
 
 Patch accepts the selected engine's supported XML and binary target formats.
@@ -28,7 +28,10 @@ Option | Description
 117 uses modinfo defaults and considers the main mod and explicit prepatch mods
 active. It does not read the game's user options or activation list.
 
-Use `annokit --version`, `annokit --capabilities` or `annokit <command> --help`.
+Outputs cannot overwrite inputs; failed operations preserve existing output files.
+Native errors return a nonzero status; warnings remain successful.
+
+Use `annomod --version`, `annomod --capabilities` or `annomod <command> --help`.
 
 ## Read Game Archives
 
@@ -38,11 +41,11 @@ of archives, a game installation containing `maindata/`, or extracted data with
 `data/` at its root. No extraction is needed before indexing.
 
 ```sh
-annokit list --source "/games/Anno 117" --filter "data/base/config/**"
-annokit list --source config.rda --json
-annokit read --source "/games/Anno 117" data/base/config/export/assets.xml
-annokit extract --source config.rda --filter "**/*.xml" -o extracted
-annokit index 117 --source "/games/Anno 117" -o generated --cache .annokit-cache
+annomod list --source "/games/Anno 117" --filter "data/base/config/**"
+annomod list --source config.rda --json
+annomod read --source "/games/Anno 117" data/base/config/export/assets.xml
+annomod extract --source config.rda --filter "**/*.xml" -o extracted
+annomod index 117 --source "/games/Anno 117" -o generated --cache .annomod-cache
 ```
 
 `list` reads archive directories without decompressing file contents. Paths use
@@ -74,7 +77,7 @@ The version 2 JSON object contains:
 
 - `formatVersion`, `game`, `language: "english"` and `templatesResolved: true`.
 - `assets`: GUID, optional name, effective template, base-asset GUID, and serialized
-  property names. annokit resolves vanilla template inheritance once, including
+  property names. annomod resolves vanilla template inheritance once, including
   forward references. Cycles and missing bases remain without a template.
   `baseAsset` remains available for inherited property capabilities.
 - `metadata`: `templates`, `properties` and `datasets` as `[key, value]` arrays,
@@ -95,4 +98,4 @@ rebuild; cache write failures do not prevent indexing. Required definition files
 must exist; English localization is optional. Individual files and resident
 blocks are limited to 4 GiB.
 
-For builds, tests and packaging, see [build instructions](annokit-development.md).
+For builds, tests and packaging, see [build instructions](annomod-development.md).

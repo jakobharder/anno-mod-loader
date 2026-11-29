@@ -28,17 +28,17 @@ jobs:
           bazel build //... -c opt
 
       - name: Test
-        run: bazel test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
+        run: bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
 
       - name: Package
-        run: python release/package.py --binary bazel-bin/cmd/annokit/annokit.exe
+        run: python release/package.py --binary bazel-bin/cmd/annomod/annomod.exe
 
       - uses: actions/upload-artifact@v4
         with:
           name: package
           path: |
-            dist/annokit.zip
-            dist/annokit.zip.sha256
+            dist/annomod.zip
+            dist/annomod.zip.sha256
           if-no-files-found: error
 
   build-linux:
@@ -55,4 +55,4 @@ jobs:
           bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/... //tests/... -c opt
 
       - name: Test
-        run: bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
+        run: bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors

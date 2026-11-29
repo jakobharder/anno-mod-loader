@@ -48,7 +48,7 @@ Anno 117 uses attributes to make InfoElements and VisibilityElements much more c
 
     !!! info "The counts `InfoTipCount`, `TemplateCount` and `ChildCount` are hidden in XML."
 
-    Note: These improvements are not part of [FileDBReader](https://github.com/anno-mods/FileDBReader), except the type and operator names. Keep that in mind when comparing **FileDBReader** and **annokit** output.
+    Note: These improvements are not part of [FileDBReader](https://github.com/anno-mods/FileDBReader), except the type and operator names. Keep that in mind when comparing **FileDBReader** and **annomod** output.
 
     !!! info "Reminder: Texts use OasisIDs now (`TextId`) instead of GUIDs (`TextGUID`)"
 

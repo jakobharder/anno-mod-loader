@@ -1,5 +1,7 @@
 #include "modloader/engine.h"
 #include "game_data.h"
+#include "output.h"
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -10,31 +12,29 @@
 #include <string>
 #include <vector>
 
-namespace modloader {
-const Engine& forGame(const std::string& game) {
-    if (game == "1800") return modloader7();
-    if (game == "117") return modloader8();
+namespace {
+const modloader::Engine& forGame(const std::string& game) {
+    if (game == "1800") return modloader::modloader7();
+    if (game == "117") return modloader::modloader8();
     throw std::runtime_error("Unsupported game '" + game + "'; expected 1800 or 117");
 }
-}
 
-namespace {
 using nlohmann::json;
 void help(const std::string& command = "") {
     if (command.empty()) {
-        std::cout << "annokit: Anno modding tools\n"
-            "  annokit patch|diff <1800|117> <target> <patch> [options]\n"
-            "  annokit show <1800|117> <target> <GUID> [-o file]\n"
-            "  annokit index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
-            "  annokit list --source <source> [--filter glob] [--json]\n"
-            "  annokit read --source <source> <game-relative-path>\n"
-            "  annokit extract --source <source> -o directory [--filter glob]\n"
+        std::cout << "annomod: Anno Mod Kit\n"
+            "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
+            "  annomod show <1800|117> <target> <GUID> [-o file]\n"
+            "  annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
+            "  annomod list --source <source> [--filter glob] [--json]\n"
+            "  annomod read --source <source> <game-relative-path>\n"
+            "  annomod extract --source <source> -o directory [--filter glob]\n"
             "Sources: one RDA, a game directory, or extracted game data.\n"
-            "Use annokit <command> --help for options.\n"
-            "  --version       Tool and embedded engine/parser versions\n"
+            "Use annomod <command> --help for options.\n"
+            "  --version       Embedded loader and parser versions\n"
             "  --capabilities  Machine-readable supported games and commands\n";
     } else if (command == "patch" || command == "diff") {
-        std::cout << "annokit " << command << " <1800|117> <target> <patch> [options]\n"
+        std::cout << "annomod " << command << " <1800|117> <target> <patch> [options]\n"
             "  -m, --mod directory       Mod root (repeatable; default: working directory)\n"
             "  -p, --prepatch directory  Apply prerequisite mod first (repeatable, ordered)\n"
             "  -o, --output file         Output (patch default: patched.<target extension>; diff: stdout)\n"
@@ -43,16 +43,16 @@ void help(const std::string& command = "") {
             "  -s, --no-output           Apply without writing (patch only)\n"
             "  -v, --verbose             Debug diagnostics and timings\n";
     } else if (command == "show") {
-        std::cout << "annokit show <1800|117> <target> <GUID> [-o file]\n";
+        std::cout << "annomod show <1800|117> <target> <GUID> [-o file]\n";
     } else if (command == "index") {
-        std::cout << "annokit index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
+        std::cout << "annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
             "Combined assets, resolved vanilla templates, metadata and English texts.\n";
     } else if (command == "list") {
-        std::cout << "annokit list --source <source> [--filter glob ...] [--json]\n";
+        std::cout << "annomod list --source <source> [--filter glob ...] [--json]\n";
     } else if (command == "read") {
-        std::cout << "annokit read --source <source> <game-relative-path>\nBinary content is written to stdout.\n";
+        std::cout << "annomod read --source <source> <game-relative-path>\nBinary content is written to stdout.\n";
     } else if (command == "extract") {
-        std::cout << "annokit extract --source <source> -o directory [--filter glob ...]\n";
+        std::cout << "annomod extract --source <source> -o directory [--filter glob ...]\n";
     } else throw std::runtime_error("Unknown command '" + command + "'");
 }
 
@@ -66,13 +66,13 @@ int execute(int argc, const char** argv) {
     if (command == "--version" || command == "--capabilities") {
         if (argc != 2) throw std::runtime_error("Unexpected arguments after " + command);
         if (command == "--version") {
-            std::cout << "annokit 1.0.0\n";
+            std::cout << "annomod\n";
             for (auto engine : {&modloader::modloader7(), &modloader::modloader8()})
                 std::cout << "Anno " << engine->game << ": loader " << engine->loaderVersion
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index"};
-            std::cout << json{{"tool", "annokit"}, {"version", "1.0.0"}, {"gameDataVersion", 2},
+            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
                 {"commands", {"patch", "diff", "show", "index", "list", "read", "extract"}}}.dump() << '\n';
         }
@@ -90,7 +90,7 @@ int execute(int argc, const char** argv) {
     if (patch || command == "index") {
         if (argc <= start) throw std::runtime_error("Specify game: 1800 or 117");
         game = argv[start++];
-        modloader::forGame(game); // Validate before any I/O.
+        forGame(game); // Validate before any I/O.
     }
     if (data) {
         return gameDataCommand(command, game, argc - start, argv + start);
@@ -135,7 +135,7 @@ int execute(int argc, const char** argv) {
     if (request.skipOutput && !request.outputFile.empty()) throw std::runtime_error("--no-output and --output cannot be combined");
     request.targetPath = std::filesystem::u8path(positional[0]);
     request.patchPath = std::filesystem::u8path(positional[1]);
-    if (command == "show" && positional[1].find_first_not_of("0123456789") != std::string::npos)
+    if (command == "show" && (positional[1].empty() || positional[1].find_first_not_of("0123456789") != std::string::npos))
         throw std::runtime_error("GUID must contain only digits");
     if (request.modPaths.empty()) request.modPaths.push_back(std::filesystem::current_path());
     if (stdinMain) request.stdinPath = std::filesystem::absolute(request.patchPath).lexically_relative(std::filesystem::absolute(request.modPaths.front()));
@@ -143,20 +143,28 @@ int execute(int argc, const char** argv) {
     if (command == "patch" && request.outputFile.empty()) request.outputFile = "patched" + request.targetPath.extension().string();
     std::string content;
     if (request.useStdin) content.assign(std::istreambuf_iterator<char>(std::cin), {});
-    std::ofstream output;
-    std::ostream* out = &std::cout;
-    if (command != "patch" && !request.outputFile.empty()) {
-        output.open(request.outputFile, std::ios::binary);
-        if (!output) throw std::runtime_error("Cannot write " + request.outputFile.u8string());
-        out = &output;
+    if (!request.skipOutput && !request.outputFile.empty()) {
+        for (const auto& input : {request.targetPath, command == "show" ? request.targetPath : request.patchPath}) {
+            std::error_code error;
+            if (std::filesystem::equivalent(request.outputFile, input, error))
+                throw std::runtime_error("Output must not overwrite an input file");
+        }
     }
-    return modloader::forGame(game).execute(request, content, *out);
+    std::unique_ptr<OutputFile> output;
+    if (!request.skipOutput && !request.outputFile.empty()) output = std::make_unique<OutputFile>(request.outputFile);
+    auto& out = output ? output->stream() : std::cout;
+    const int result = forGame(game).execute(request, content, out);
+    if (result == 0) {
+        if (output) output->commit();
+        else if (!out) throw std::runtime_error("Failed to write stdout");
+    }
+    return result;
 }
 }
 int main(int argc, const char** argv) {
     try { return execute(argc, argv); }
     catch (const std::exception& error) {
-        std::cerr << "annokit: " << error.what() << '\n';
+        std::cerr << "annomod: " << error.what() << '\n';
         return 1;
     }
 }

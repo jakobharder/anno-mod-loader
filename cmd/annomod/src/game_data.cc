@@ -326,5 +326,5 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
         }
         if (!std::cout) throw std::runtime_error("Failed to write stdout");
         return 0;
-    } catch (const std::exception& error) { std::cerr << "annokit: " << error.what() << '\n'; return 1; }
+    } catch (const std::exception& error) { std::cerr << "annomod: " << error.what() << '\n'; return 1; }
 }

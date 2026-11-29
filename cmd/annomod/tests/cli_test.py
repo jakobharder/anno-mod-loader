@@ -28,10 +28,12 @@ class CliTests(unittest.TestCase):
     def test_versions_and_game_capabilities(self):
         result = self.run_cli('--version')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for text in ('annokit', '1800', '117', 'pugixml 1.10', 'pugixml 1.15'):
+        self.assertEqual(result.stdout.splitlines()[0], 'annomod')
+        for text in ('Anno 1800: loader 10.2, pugixml 1.10', 'Anno 117: loader 11.2, pugixml 1.15'):
             self.assertIn(text, result.stdout)
         capabilities = json.loads(self.run_cli('--capabilities').stdout)
         self.assertEqual(set(capabilities['games']), {'1800', '117'})
+        self.assertNotIn('version', capabilities)
         for game in capabilities['games'].values():
             self.assertEqual(set(game['commands']), {'patch', 'diff', 'show', 'index'})
 
@@ -40,7 +42,7 @@ class CliTests(unittest.TestCase):
             with self.subTest(command=command):
                 result = self.run_cli(command, '--help')
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('annokit ' + command, result.stdout)
+                self.assertIn('annomod ' + command, result.stdout)
 
     def test_both_engines_patch_show_and_diff(self):
         for game in ('1800', '117'):
@@ -77,7 +79,7 @@ class CliTests(unittest.TestCase):
             ['patch', '117', self.target, self.patch, '-s', '-o', self.output],
             ['patch', '117', self.target, self.patch, '-o', self.output, '--output', self.output],
             ['diff', '1800', self.target, self.patch, '--no-output'],
-            ['show', '1800', self.target, "42' or '1'='1"],
+            ['show', '1800', self.target, "42' or '1'='1"], ['show', '117', self.target, ''],
             ['show', '117', self.target, '42', '--stdin'],
             ['list', '117', '--source', self.root], ['--version', 'extra'],
             ['--capabilities', 'extra'], ['unknown'],
@@ -86,6 +88,74 @@ class CliTests(unittest.TestCase):
                 result = self.run_cli(*args)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertFalse(self.output.exists())
+
+    def test_output_cannot_alias_an_input(self):
+        alias = self.root / 'alias.xml'
+        alias.hardlink_to(self.target)
+        for game in ('1800', '117'):
+            for command in ('patch', 'diff', 'show'):
+                for output in (self.target, alias):
+                    with self.subTest(game=game, command=command, output=output):
+                        before = self.target.read_bytes()
+                        result = self.run_cli(command, game, self.target,
+                            '42' if command == 'show' else self.patch, '-o', output)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(self.target.read_bytes(), before)
+                        self.assertIn('must not overwrite', result.stderr)
+        before = self.patch.read_bytes()
+        result = self.run_cli('diff', '117', self.target, self.patch, '-o', self.patch)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.patch.read_bytes(), before)
+
+    def test_invalid_xml_never_replaces_existing_output(self):
+        valid_target = self.target.read_text()
+        for game in ('1800', '117'):
+            for command in ('patch', 'diff', 'show'):
+                for invalid in ('target', 'patch', 'missing-patch'):
+                    if command == 'show' and invalid != 'target': continue
+                    with self.subTest(game=game, command=command, invalid=invalid):
+                        self.target.write_text('<Assets>' if invalid == 'target' else valid_target)
+                        self.patch.write_text(self.body[:-9] if invalid == 'patch' else self.body)
+                        if invalid == 'missing-patch': self.patch.unlink()
+                        self.output.write_text('keep existing output')
+                        result = self.run_cli(command, game, self.target,
+                            '42' if command == 'show' else self.patch, '-o', self.output)
+                        self.assertNotEqual(result.returncode, 0, result.stdout)
+                        self.assertEqual(self.output.read_text(), 'keep existing output')
+                        self.assertFalse(list(self.root.glob('.annomod-output-*')))
+
+    def test_native_errors_fail_but_warnings_remain_successful(self):
+        for game in ('1800', '117'):
+            with self.subTest(game=game):
+                self.patch.write_text('<ModOps><Include File="missing.xml"/></ModOps>')
+                result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '--no-output')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('[error]', result.stdout)
+                self.patch.write_text('<ModOps><ModOp Type="remove" Path="/Missing"/></ModOps>')
+                result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '--no-output')
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('[warning]', result.stdout)
+
+    def test_successful_outputs_replace_existing_files(self):
+        for game in ('1800', '117'):
+            for command in ('patch', 'diff', 'show'):
+                with self.subTest(game=game, command=command):
+                    self.output.write_text('previous result')
+                    result = self.run_cli(command, game, self.target,
+                        '42' if command == 'show' else self.patch, '-o', self.output)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertNotIn('previous result', self.output.read_text())
+                    self.assertFalse(list(self.root.glob('.annomod-output-*')))
+
+    def test_no_output_accepts_a_target_named_like_the_default_output(self):
+        target = self.root / 'patched.xml'
+        self.target.rename(target)
+        before = target.read_bytes()
+        for game in ('1800', '117'):
+            result = self.run_cli('patch', game, target, self.patch, '--no-output')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertFalse(list(self.root.glob('.annomod-output-*')))
 
     def test_missing_input_and_unwritable_output_fail(self):
         for game in ('1800', '117'):

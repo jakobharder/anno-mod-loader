@@ -10,19 +10,19 @@ Many thanks to him for creating and maintaining that project for so long.
 >
 > You can find beginner friendly tutorials in the community [modding guide](https://github.com/anno-mods/modding-guide#readme).
 
-## annokit
+## annomod (Anno Mod Kit)
 
 One executable for Anno 1800 and Anno 117:
 
 ```sh
-annokit patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
-annokit patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
-annokit index 117 --source "/games/Anno 117" -o generated
+annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
+annomod patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
+annomod index 117 --source "/games/Anno 117" -o generated
 ```
 
-See [commands](docs/annokit.md) and [build instructions](docs/annokit-development.md).
+See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).
 
 `libs/xmlops7` and `libs/xmlops8` are independent game libraries. Each uses its own
 pugixml version; only the current parser is a submodule. The `modloader7` and
-`modloader8` adapters expose a parser-independent interface to annokit.
-Archive handling, indexing and CLI dependencies belong to annokit.
+`modloader8` adapters expose a parser-independent interface to annomod.
+Archive handling, indexing and CLI dependencies belong to annomod.

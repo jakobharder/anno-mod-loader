@@ -1,7 +1,7 @@
 # Contributing
 
 - Keep each game's XML behavior and pinned pugixml version independent.
-- Keep annokit, archive and indexing dependencies out of the xmlops libraries.
+- Keep annomod, archive and indexing dependencies out of the xmlops libraries.
 - Keep parser headers, macros and objects within their matching engine/adapter.
 - Preserve frozen source provenance and dependency licenses.
 - Use the repository's pinned Bazel and dependency versions.

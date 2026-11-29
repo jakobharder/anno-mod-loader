@@ -47,12 +47,14 @@
 /.cache/
 compile_commands.json
 
-/docs/__pycache__
+__pycache__/
 # Local builds and release archives
 /build/
 /dist/
 
 # macOS metadata
 .DS_Store
+
+/build-annomod/
 
 /build-annokit/

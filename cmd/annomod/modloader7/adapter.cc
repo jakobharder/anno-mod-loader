@@ -1,4 +1,5 @@
 #include "xml_operations.h"
+#include "xmlops_version.h"
 #include "xml_auto_serializer.h"
 
 #include "pugixml.hpp"
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "modloader/engine.h"
+#include "cmd/annomod/adapter_io.h"
 
 namespace modloader7_detail {
 using namespace xmlops7;
@@ -56,7 +58,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
-    auto target_doc = XmlAutoSerializer::read(params.targetPath);
+    auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
     const auto xpath = "//Asset[Values/Standard/GUID='" + params.patchPath.string() + "']";
     if (!target_doc) throw std::runtime_error("Could not read patch target");
     const auto nodes = target_doc->select_nodes(xpath.c_str());
@@ -68,10 +70,10 @@ int command_show(const Parameters& params, std::ostream& out) {
     return 0;
 }
 
-std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params, bool hide = false) {
-    // disable debug as we don't want that for prepatch files
-    spdlog::set_level(hide ? spdlog::level::critical : spdlog::level::info);
-    auto doc = xmlops7::XmlAutoSerializer::read(params.targetPath);
+std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params) {
+    // Dependency preparation logs at info; the main patch uses the requested verbosity.
+    spdlog::set_level(spdlog::level::info);
+    auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
@@ -87,9 +89,9 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
     spdlog::debug("Game Path: {}", game_path.string());
-    const auto mod_name = "annokit";
+    const auto mod_name = "annomod";
 
-    auto loader = [&mod_path, &mod_name, &patch_content, &game_path, &params](const fs::path& file_path) {
+    auto loader = [&mod_path, &mod_name, &patch_content, &params](const fs::path& file_path) {
         std::vector<char> buffer;
         size_t size;
         spdlog::debug("Include: {}", file_path.string());
@@ -142,8 +144,9 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     }
 
     auto doc = _get_prepatched(params);
+    auto prepatched_doc = std::make_shared<pugi::xml_document>();
+    prepatched_doc->reset(*doc);
     doc = _patch(doc, params, patch_content);
-    auto prepatched_doc = _get_prepatched(params, true);
 
     const auto inner_extension = params.patchPath.stem().extension();
     if (inner_extension == L".cfg" || inner_extension == L".fc") {
@@ -173,7 +176,7 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     return 0;
 }
 
-int command_patch(const Parameters& params, const std::string& patch_content) {
+int command_patch(const Parameters& params, const std::string& patch_content, std::ostream& out) {
     spdlog::debug("Target: {}", params.targetPath.string());
     spdlog::debug("Patch: {}", params.patchPath.string());
     for (auto& path : params.modPaths) {
@@ -184,20 +187,21 @@ int command_patch(const Parameters& params, const std::string& patch_content) {
     doc = _patch(doc, params, patch_content);
 
     if (!params.skipOutput) {
-        if (!XmlAutoSerializer::write(doc.get(), params.outputFile, true)) {
-            throw std::runtime_error("Could not open file for writing");
-        }
+        XmlAutoSerializer::write(doc.get(), out, params.outputFile, true);
     }
 
     return 0;
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
+    modloader_tools::Diagnostics diagnostics;
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     try {
-        if (params.command == modloader::Action::Show) return command_show(params, out);
-        if (params.command == modloader::Action::Diff) return command_diff(params, patch_content, out);
-        return command_patch(params, patch_content);
+        int result;
+        if (params.command == modloader::Action::Show) result = command_show(params, out);
+        else if (params.command == modloader::Action::Diff) result = command_diff(params, patch_content, out);
+        else result = command_patch(params, patch_content, out);
+        return result || diagnostics.failed() ? 1 : 0;
     } catch (const std::exception& error) {
         spdlog::error("{}", error.what());
         return 1;
@@ -205,6 +209,6 @@ int execute(const Parameters& params, const std::string& patch_content, std::ost
 }
 }
 const modloader::Engine& modloader::modloader7() {
-    static const Engine engine{"1800", "10", "1.10", modloader7_detail::execute};
+    static const Engine engine{"1800", xmlops7::kLoaderVersion, modloader_tools::parserVersion<PUGIXML_VERSION>(), modloader7_detail::execute};
     return engine;
 }

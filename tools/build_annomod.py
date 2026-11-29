@@ -1,4 +1,4 @@
-"""Build annokit and its isolated static libraries without Bazel (macOS/Linux)."""
+"""Build annomod and its isolated static libraries without Bazel (macOS/Linux)."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -12,7 +12,7 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
     common = ['-std=c++17', '-O2', '-pthread']
     if sys.platform == 'darwin' and fast_float:
         common += ['-mmacosx-version-min=11.0']
-    includes = [root / 'third_party/spdlog/include']
+    includes = [root, root / 'third_party/spdlog/include']
     interface = root / 'libs/modloader/include'
     archives = []
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -55,10 +55,10 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
             sources = [generated if source == reader else source for source in sources]
             headers.append(fast_float)
         engines.append(library('xmlops' + str(game), sources, headers, defines))
-        adapter = root / ('cmd/annokit/modloader' + str(game))
+        adapter = root / ('cmd/annomod/modloader' + str(game))
         adapters.append(library('modloader' + str(game), sorted(adapter.glob('*.cc')),
             [*headers, interface, root / 'third_party/json/single_include'], defines))
-    frontend = library('annokit', sorted((root / 'cmd/annokit/src').glob('*.cc')),
+    frontend = library('annomod', sorted((root / 'cmd/annomod/src').glob('*.cc')),
         [interface, root / 'third_party/json/single_include', root / 'third_party/pugixml/src'], ['pugi=pugi8'])
     output.parent.mkdir(parents=True, exist_ok=True)
     flags = ['-static-libstdc++', '-static-libgcc'] if sys.platform == 'linux' else []
@@ -75,9 +75,9 @@ def main():
     parser.add_argument('--fast-float-include', type=Path, help='Pinned fast_float include directory for macOS 11 compatibility')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
-    if sys.platform == 'win32': parser.error('Use bazel build //cmd/annokit:annokit on Windows')
+    if sys.platform == 'win32': parser.error('Use bazel build //cmd/annomod:annomod on Windows')
     root = args.source.resolve()
-    build(root, args.output.resolve(), (args.build_dir or root / 'build-annokit').resolve(), args.fast_float_include, args.jobs)
+    build(root, args.output.resolve(), (args.build_dir or root / 'build-annomod').resolve(), args.fast_float_include, args.jobs)
 
 
 if __name__ == '__main__': main()

@@ -1,4 +1,5 @@
 #include "xml_operations.h"
+#include "xmlops_version.h"
 #include "xml_auto_serializer.h"
 
 #include "pugixml.hpp"
@@ -17,6 +18,7 @@
 #include <vector>
 
 #include "modloader/engine.h"
+#include "cmd/annomod/adapter_io.h"
 
 namespace modloader8_detail {
 using namespace xmlops8;
@@ -71,7 +73,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
-    auto target_doc = XmlAutoSerializer::read(params.targetPath);
+    auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
     std::string xpath;
     if (XmlAutoSerializer::getFormat(params.targetPath) == XmlAutoSerializerFormat::FormatInfoTips) {
         xpath = "//InfoTipData[Guid='" + params.patchPath.string() + "']";
@@ -91,14 +93,10 @@ int command_show(const Parameters& params, std::ostream& out) {
 }
 
 std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params,
-    const ModEnvironment& environment, bool hide = false) {
-    // disable debug as we don't want that for prepatch files
-    spdlog::set_level(hide ? spdlog::level::critical : spdlog::level::info);
-    auto doc = xmlops8::XmlAutoSerializer::read(params.targetPath);
-    if (!doc) {
-        return {};
-    }
-
+    const ModEnvironment& environment) {
+    // Dependency preparation logs at info; the main patch uses the requested verbosity.
+    spdlog::set_level(spdlog::level::info);
+    auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
@@ -114,11 +112,11 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
     spdlog::debug("Game Path: {}", game_path.string());
-    const auto mod_name = "annokit";
+    const auto mod_name = "annomod";
     const auto mod_id = environment.ModID(mod_path);
     const auto& variables = environment.variables;
 
-    auto loader = [&mod_path, &mod_id, &variables, &mod_name, &patch_content, &game_path, &params](const fs::path& file_path) {
+    auto loader = [&mod_path, &mod_id, &variables, &mod_name, &patch_content, &params](const fs::path& file_path) {
         std::vector<char> buffer;
         size_t size;
         spdlog::debug("Include: {}", file_path.string());
@@ -177,13 +175,9 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
     auto doc = _get_prepatched(params, environment);
-    if (!doc) {
-        out << "Could not find patch target" << std::endl;
-        return 0;
-    }
-
+    auto prepatched_doc = std::make_shared<pugi::xml_document>();
+    prepatched_doc->reset(*doc);
     doc = _patch(doc, params, patch_content, environment);
-    auto prepatched_doc = _get_prepatched(params, environment, true);
 
     const auto inner_extension = params.patchPath.stem().extension();
     if (inner_extension == L".cfg" || inner_extension == L".fc") {
@@ -213,7 +207,7 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     return 0;
 }
 
-int command_patch(const Parameters& params, const std::string& patch_content) {
+int command_patch(const Parameters& params, const std::string& patch_content, std::ostream& out) {
     spdlog::debug("Target: {}", params.targetPath.string());
     spdlog::debug("Patch: {}", params.patchPath.string());
     for (auto& path : params.modPaths) {
@@ -225,20 +219,21 @@ int command_patch(const Parameters& params, const std::string& patch_content) {
     doc = _patch(doc, params, patch_content, environment);
 
     if (!params.skipOutput) {
-        if (!XmlAutoSerializer::write(doc.get(), params.outputFile, true)) {
-            throw std::runtime_error("Could not open file for writing");
-        }
+        XmlAutoSerializer::write(doc.get(), out, params.outputFile, true);
     }
 
     return 0;
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
+    modloader_tools::Diagnostics diagnostics;
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     try {
-        if (params.command == modloader::Action::Show) return command_show(params, out);
-        if (params.command == modloader::Action::Diff) return command_diff(params, patch_content, out);
-        return command_patch(params, patch_content);
+        int result;
+        if (params.command == modloader::Action::Show) result = command_show(params, out);
+        else if (params.command == modloader::Action::Diff) result = command_diff(params, patch_content, out);
+        else result = command_patch(params, patch_content, out);
+        return result || diagnostics.failed() ? 1 : 0;
     } catch (const std::exception& error) {
         spdlog::error("{}", error.what());
         return 1;
@@ -246,6 +241,6 @@ int execute(const Parameters& params, const std::string& patch_content, std::ost
 }
 }
 const modloader::Engine& modloader::modloader8() {
-    static const Engine engine{"117", "11", "1.15", modloader8_detail::execute};
+    static const Engine engine{"117", xmlops8::kLoaderVersion, modloader_tools::parserVersion<PUGIXML_VERSION>(), modloader8_detail::execute};
     return engine;
 }

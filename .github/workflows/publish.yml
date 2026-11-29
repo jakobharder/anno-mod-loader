@@ -1,8 +1,8 @@
-name: Release annokit
+name: Release annomod
 
 on:
   push:
-    tags: ["annokit-v*"]
+    tags: ["annomod-20*"]
 
 permissions:
   contents: read
@@ -38,36 +38,32 @@ jobs:
       - name: Build and test Windows
         if: runner.os == 'Windows'
         run: |
-          bazel build //cmd/annokit:annokit -c opt
-          bazel test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
-          python release/package.py --binary bazel-bin/cmd/annokit/annokit.exe --output dist/annokit-${{ matrix.platform }}.zip
+          bazel build //cmd/annomod:annomod -c opt
+          bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
+          python release/package.py --binary bazel-bin/cmd/annomod/annomod.exe --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test Linux
         if: runner.os == 'Linux'
         run: |
-          bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/annokit:annokit -c opt
-          bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
-          python3 release/package.py --binary bazel-bin/cmd/annokit/annokit --output dist/annokit-${{ matrix.platform }}.zip
+          bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/annomod:annomod -c opt
+          bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
+          python3 release/package.py --binary bazel-bin/cmd/annomod/annomod --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test macOS
         if: runner.os == 'macOS'
         run: |
           git clone https://github.com/fastfloat/fast_float.git "$RUNNER_TEMP/fast_float"
           git -C "$RUNNER_TEMP/fast_float" checkout --detach 00c8c7b0d5c722d2212568d915a39ea73b08b973
-          python3 tools/build_annokit.py --output "$RUNNER_TEMP/annokit" --fast-float-include "$RUNNER_TEMP/fast_float/include"
-          python3 cmd/annokit/tests/cli_test.py "$RUNNER_TEMP/annokit"
-          python3 cmd/annokit/tests/prepatch_test.py "$RUNNER_TEMP/annokit"
-          python3 cmd/annokit/tests/defaults_test.py "$RUNNER_TEMP/annokit"
-          python3 cmd/annokit/tests/rda_test.py "$RUNNER_TEMP/annokit" 1800
-          python3 cmd/annokit/tests/rda_test.py "$RUNNER_TEMP/annokit" 117
-          python3 release/package.py --binary "$RUNNER_TEMP/annokit" --output dist/annokit-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT"
-      - name: Verify release version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python -c 'import os, zipfile, json, glob; z=zipfile.ZipFile(glob.glob("dist/*.zip")[0]); v=json.loads(z.read("provenance.json"))["version"]; assert os.environ["RELEASE_TAG"] == "annokit-v" + v'
+          python3 tools/build_annomod.py --output "$RUNNER_TEMP/annomod" --fast-float-include "$RUNNER_TEMP/fast_float/include"
+          python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/prepatch_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/defaults_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 1800
+          python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 117
+          python3 release/package_test.py
+          python3 release/package.py --binary "$RUNNER_TEMP/annomod" --output dist/annomod-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT" --release-tag "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@v4
         with:
-          name: annokit-${{ matrix.platform }}
-          path: dist/annokit-*
+          name: annomod-${{ matrix.platform }}
+          path: dist/annomod-*
           if-no-files-found: error
   release:
     needs: build
@@ -77,7 +73,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: annokit-*
+          pattern: annomod-*
           path: dist
           merge-multiple: true
       - name: Create draft release
@@ -85,4 +81,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --title "annokit ${RELEASE_TAG#annokit-v}" --generate-notes
+        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --title "Anno Mod Kit ${RELEASE_TAG#annomod-}" --generate-notes
