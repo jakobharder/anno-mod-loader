@@ -33,7 +33,7 @@ class FcTests(unittest.TestCase):
         legacy = (folder / 'legacy.fc').read_bytes()
         self.binary.write_bytes(legacy)
         self.succeeds('fc', '-r', self.binary, '-o', self.decoded)
-        expected = (folder / 'legacy.cf7').read_bytes().rstrip(b'\n')
+        expected = (folder / 'legacy.cf7').read_bytes().rstrip(b'\r\n')
         self.assertEqual(self.decoded.read_bytes(), expected)
         self.succeeds('fc', '-w', self.decoded, '-o', self.binary, '-y')
         self.assertEqual(self.binary.read_bytes(), legacy)
