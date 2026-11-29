@@ -93,8 +93,10 @@ feature versions so integrations can retain compatibility with older binaries.
 `list` reads archive directories without decompressing file contents. Paths use
 forward slashes; `--json` adds uncompressed sizes and source archive paths.
 A folder represents the effective tree: higher numbered archives override lower
-ones per file. Anno 117 configuration reads use `config.rda` followed by numbered
-`zz_patchfiles_*.rda` patches. Single archives expose only their own files.
+ones per file. When `config.rda` or numbered `zz_patchfiles_*.rda` archives are
+present, only these archives supply Anno 117's `data/base/config/` namespace.
+Other folders merge all archives generically. `list`, `read`, `extract` and `index`
+use the same selection policy. Single archives always expose their own files.
 
 `--filter` is repeatable for `list` and `extract`; filters are combined with OR.
 Globs match the complete path without case sensitivity: `*` matches within a

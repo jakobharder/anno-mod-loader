@@ -50,6 +50,8 @@ public:
 private:
     fs::path root;
     bool extracted = false;
+    bool configNamespace = false;
+    bool eligible(const Archive& archive, const std::string& normalizedPath) const;
     std::vector<std::unique_ptr<Archive>> archives;
     std::map<std::string, fs::path> diskFiles;
     void loadDiskFiles();

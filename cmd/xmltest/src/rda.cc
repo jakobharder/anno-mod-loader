@@ -19,6 +19,15 @@ uint64_t number(const char* data, unsigned width) {
     for (unsigned i = 0; i < width; ++i) value |= uint64_t(static_cast<unsigned char>(data[i])) << (8 * i);
     return value;
 }
+bool configArchive(const fs::path& path) {
+    const auto name = key(path.filename().u8string());
+    if (name == "config.rda") return true;
+    const std::string prefix = "zz_patchfiles_", suffix = ".rda";
+    if (name.rfind(prefix, 0) != 0 || name.size() <= prefix.size() + suffix.size()
+        || name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0) return false;
+    return std::all_of(name.begin() + prefix.size(), name.end() - suffix.size(),
+        [](unsigned char c) { return c >= '0' && c <= '9'; });
+}
 bool naturalLess(const fs::path& a, const fs::path& b) {
     auto x = key(a.filename().u8string()), y = key(b.filename().u8string());
     size_t i = 0, j = 0;
@@ -162,8 +171,14 @@ Source::Source(const fs::path& path) : root(fs::absolute(path)) {
     if (files.empty()) files = collect(root / "maindata");
     if (files.empty() && fs::is_directory(root / "data")) { extracted = true; return; }
     if (files.empty()) throw std::runtime_error("No RDA archives or extracted data in " + root.u8string());
+    // Recognized 117 archives own the config namespace. Arbitrary archive
+    // selections without these names remain generic, even when more files are added.
+    configNamespace = std::any_of(files.begin(), files.end(), configArchive);
     std::sort(files.begin(), files.end(), naturalLess);
     for (const auto& file : files) archives.push_back(std::make_unique<Archive>(file));
+}
+bool Source::eligible(const Archive& archive, const std::string& normalizedPath) const {
+    return !configNamespace || normalizedPath.rfind("data/base/config/", 0) != 0 || configArchive(archive.filename);
 }
 void Source::loadDiskFiles() {
     if (!diskFiles.empty()) return;
@@ -183,10 +198,7 @@ std::vector<char> Source::read(const std::string& path, bool optional) {
             return data;
         }
     } else for (auto i = archives.rbegin(); i != archives.rend(); ++i) {
-        // 117 config files can only be overridden by numbered config patches.
-        auto archiveName = key((*i)->filename.filename().u8string());
-        if (normalized.rfind("data/base/config/", 0) == 0 && archives.size() > 1
-            && archiveName != "config.rda" && archiveName.rfind("zz_patchfiles_", 0) != 0) continue;
+        if (!eligible(**i, normalized)) continue;
         const auto& files = (*i)->directory(); auto found = files.find(normalized);
         if (found != files.end()) return (*i)->read(found->second);
     }
@@ -198,8 +210,9 @@ std::vector<File> Source::list() {
     if (extracted) {
         loadDiskFiles(); for (const auto& file : diskFiles)
             files[file.first] = {file.second.lexically_relative(root).generic_u8string(), file.second, fs::file_size(file.second)};
-    } else for (const auto& archive : archives) for (const auto& file : archive->directory())
-        files[file.first] = {file.second.path, archive->filename, file.second.size};
+    } else for (const auto& archive : archives) for (const auto& file : archive->directory()) {
+        if (eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
+    }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
 }
 std::string Source::signature(const std::vector<std::string>& required) {

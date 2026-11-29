@@ -101,6 +101,48 @@ class RdaCommands(unittest.TestCase):
         self.assertEqual(self.call('read', self.root, 'data/a.txt').stdout, b'new')
         self.assertEqual(len(json.loads(self.call('list', self.root, '--filter', '**/a.txt', '--json').stdout)), 1)
         self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
+    def test_generic_config_paths_do_not_disappear_when_an_archive_is_added(self):
+        relative = 'data/base/config/export/assets.xml'
+        archive(self.root/'custom.rda', {relative: b'original'})
+        self.assertEqual(self.call('read', self.root, relative).stdout, b'original')
+        archive(self.root/'unrelated.rda', {'data/other.txt': b'other'})
+        listed = json.loads(self.call('list', self.root, '--json').stdout)
+        self.assertEqual(len(listed), 2)
+        for entry in listed:
+            self.assertEqual(self.call('read', self.root, entry['path']).stdout,
+                self.call('read', entry['archive'], entry['path']).stdout)
+        out = self.root/'out'; self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/relative).read_bytes(), b'original')
+        archive(self.root/'update10.rda', {relative: b'updated'})
+        self.assertEqual(self.call('read', self.root, relative).stdout, b'updated')
+
+    def test_117_namespace_policy_agrees_for_list_read_extract_and_index(self):
+        relative = 'data/base/config/export/assets.xml'
+        for installation in (False, True):
+            root = self.root/str(installation)
+            folder = root/'maindata' if installation else root
+            archive(folder/'config.rda', {relative: b'base', 'data/base/config/base.xml': b'base only'})
+            archive(folder/'zz_patchfiles_2.rda', {relative: b'patch 2'})
+            archive(folder/'zz_patchfiles_10.rda', {relative: b'patch 10'})
+            archive(folder/'zz_patchfiles_invalid.rda', {relative: b'not a config patch', 'data/graphics/test.bin': b'graphics'})
+            listed = json.loads(self.call('list', root, '--json').stdout)
+            selected = next(entry for entry in listed if entry['path'] == relative)
+            self.assertEqual(Path(selected['archive']).name, 'zz_patchfiles_10.rda')
+            self.assertEqual(self.call('read', root, relative).stdout, b'patch 10')
+            self.assertEqual(self.call('read', folder/'zz_patchfiles_invalid.rda', relative).stdout, b'not a config patch')
+            out = root/'out'; self.call('extract', root, '-o', out)
+            self.assertEqual((out/relative).read_bytes(), b'patch 10')
+            self.assertEqual((out/'data/graphics/test.bin').read_bytes(), b'graphics')
+            self.assertEqual((out/'data/base/config/base.xml').read_bytes(), b'base only')
+        # The database command reads through the exact same policy.
+        if GAME == '117':
+            root = self.root/'index'
+            archive(root/'config.rda', definitions())
+            archive(root/'zz_patchfiles_10.rda', {BASE+'/assets.xml': definitions()[BASE+'/assets.xml'].replace(b'A &amp; B', b'Patched')})
+            archive(root/'zz_patchfiles_invalid.rda', {BASE+'/assets.xml': b'not XML'})
+            database = json.loads(self.call('index', root, '-o', '-').stdout)
+            self.assertEqual(database['assets'][0]['name'], 'Patched')
+
     def test_paths_and_malformed_archives(self):
         file = self.root/'unsafe.rda'
         archive(file, {'../escaped.txt': b'no'})

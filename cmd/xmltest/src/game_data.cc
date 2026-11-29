@@ -246,7 +246,7 @@ int gameDataCommand(int argc, const char** argv) {
                     base + (anno117 ? "/properties-meta.xml" : "/properties-toolone.xml"),
                     anno117 ? "data/base/config/game/datasets.xml" : base + "/datasets.xml"};
                 required.push_back(textPath);
-                signature = source.signature(required);
+                signature = "selection-v2:" + source.signature(required);
                 std::string identity = fs::absolute(sourcePath).u8string() + ":" + kGameName + ":english";
                 uint64_t hash = 14695981039346656037ull; for (unsigned char c : identity) { hash ^= c; hash *= 1099511628211ull; }
                 std::ostringstream name; name << std::hex << hash; cacheFile = cache / (name.str() + ".json");
