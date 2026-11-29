@@ -2,6 +2,8 @@
 #include "game_data.h"
 #include "output.h"
 #include "fc_command.h"
+#include "version.h"
+#include "build_command.h"
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <filesystem>
@@ -30,6 +32,7 @@ using nlohmann::json;
 void help(const std::string& command = "") {
     if (command.empty()) {
         std::cout << "annomod: Anno Mod Kit\n"
+            "  annomod build <mod-folder|modinfo.json|glob>... [-o directory] [options]\n"
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
@@ -40,8 +43,23 @@ void help(const std::string& command = "") {
             "  annomod extract --source <source> -o directory [--filter glob]\n"
             "Sources: one RDA, a game directory, or extracted game data.\n"
             "Use annomod <command> --help for options.\n"
-            "  --version       Embedded loader and parser versions\n"
-            "  --capabilities  Machine-readable supported games and commands\n";
+            "  --version       Tool version and embedded loader/parser versions\n"
+            "  --capabilities  Machine-readable tool version, supported games and commands\n";
+    } else if (command == "build") {
+        std::cout << "annomod build <mod-folder|modinfo.json|glob>... [options]\n"
+            "  -o, --output directory   Mods destination root (default: ./out)\n"
+            "  --package filename-template  ZIP per selected mod under --output; {id}, {name}, {version}\n"
+            "                             Requires README.md notes for the mod's Version\n"
+            "  --allow-empty           Succeed without outputs when input globs match no mods\n"
+            "  --list-inputs           Print resolved metadata paths as JSON without building\n"
+            "  --anno-rda directory     Extracted game data; default: each mod's .vanilla\n"
+            "  --rdm4 executable        Model converter (default: sibling rdm4-bin)\n"
+            "  --annotex executable     Texture encoder (default: sibling annotex)\n"
+            "  --force                  Rebuild even when cached inputs/outputs match\n"
+            "  --refresh-assets         Append deployment cache-refresh comment\n"
+            "  --cancel-file path       Stop before publication when this file exists\n"
+            "Quote globs to expand them consistently on every platform.\n"
+            "Development.DeployPath (or legacy out) uses ${annoMods} for --output.\n";
     } else if (command == "patch" || command == "diff") {
         std::cout << "annomod " << command << " <1800|117> <target> <patch> [options]\n"
             "  -m, --mod directory       Mod root (repeatable; default: working directory)\n"
@@ -83,15 +101,15 @@ int execute(int argc, const char** argv) {
     if (command == "--version" || command == "--capabilities") {
         if (argc != 2) throw std::runtime_error("Unexpected arguments after " + command);
         if (command == "--version") {
-            std::cout << "annomod\n";
+            std::cout << "annomod " << annomod::version << '\n';
             for (auto engine : {&modloader::modloader7(), &modloader::modloader8()})
                 std::cout << "Anno " << engine->game << ": loader " << engine->loaderVersion
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
-            const json gameCommands = {"patch", "diff", "show", "index"};
-            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1},
+            const json gameCommands = {"patch", "diff", "show", "index", "build"};
+            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
-                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp"}}}.dump() << '\n';
+                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build"}}}.dump() << '\n';
         }
         return 0;
     }
@@ -100,6 +118,7 @@ int execute(int argc, const char** argv) {
         help(command); return 0;
     }
     if (command == "rdp") return rdpCommand(argc - 2, argv + 2);
+    if (command == "build") return buildCommand(argc - 2, argv + 2);
     if (command == "fc") return fcCommand(argc - 2, argv + 2);
     const bool patch = command == "patch" || command == "diff" || command == "show";
     const bool data = command == "index" || command == "list" || command == "read" || command == "extract";

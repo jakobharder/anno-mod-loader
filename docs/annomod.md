@@ -33,6 +33,34 @@ Native errors return a nonzero status; warnings remain successful.
 
 Use `annomod --version`, `annomod --capabilities` or `annomod <command> --help`.
 
+## Build and Deploy Mods
+
+```sh
+annomod build "mods/**/modinfo.{json,jsonc}" --output out
+annomod build "mods/**/modinfo.json" --output out --package "{name}-{version}.zip"
+annomod build "shared/**/modinfo.json" --output out --package "{id}.zip"
+```
+
+Inputs may be mod folders, metadata files or quoted globs. Point `--output` at
+an installed mods directory to deploy directly. `--output` defaults to `out`.
+Models and textures require `rdm4-bin` and `annotex` beside annomod; use the
+[tools bundle](build-tools.md) or pass `--rdm4` and `--annotex` paths.
+
+`--package` creates one ZIP per selected mod, including its bundled dependencies.
+Templates support `{id}`, `{name}` and `{version}` from mod metadata. Packaging
+requires `README.md` with a nonempty chapter matching `Version`, e.g. `## 1.2.3`.
+Ordinary builds do not require release notes.
+
+Local or URL dependencies in `Development.Bundle` (legacy `bundle`) are bundled.
+Builds run `tests/**/*-input.xml` against matching `*-expectation.xml` fixtures.
+Failures exit nonzero; a failed mod preserves its previous deployed output.
+Builds cache conversions in `.modcache`; `--force` rebuilds.
+
+`--anno-rda` supplies extracted game data (default: the mod's `.vanilla`).
+`--refresh-assets` adds a game-cache refresh timestamp when deploying.
+`--allow-empty` skips unmatched globs; `--list-inputs` lists metadata paths as JSON
+without building. See `annomod build --help` for all options.
+
 ## Read Game Archives
 
 The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,

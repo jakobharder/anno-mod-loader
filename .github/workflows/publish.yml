@@ -2,7 +2,7 @@ name: Release annomod
 
 on:
   push:
-    tags: ["annomod-20*"]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -14,13 +14,14 @@ concurrency:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-2022
             platform: windows-x64
           - os: ubuntu-22.04
             platform: linux-x64
-          - os: macos-14
+          - os: macos-15
             platform: darwin-arm64
     runs-on: ${{ matrix.os }}
     defaults:
@@ -33,19 +34,21 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate release tag
+        run: python -c 'import os; from release.package import release_version; release_version(os.environ["GITHUB_REF_NAME"])'
       - uses: bazelbuild/setup-bazelisk@v3
         if: runner.os != 'macOS'
       - name: Build and test Windows
         if: runner.os == 'Windows'
         run: |
           bazel build //cmd/annomod:annomod -c opt
-          bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
+          bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
           python release/package.py --binary bazel-bin/cmd/annomod/annomod.exe --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test Linux
         if: runner.os == 'Linux'
         run: |
           bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/annomod:annomod -c opt
-          bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
+          bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
           python3 release/package.py --binary bazel-bin/cmd/annomod/annomod --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test macOS
         if: runner.os == 'macOS'
@@ -56,12 +59,44 @@ jobs:
           python3 cmd/annomod/tests/rdp_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/fc_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/build_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/build_zip_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/build_glob_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/build_cfg_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/prepatch_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/defaults_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 1800
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 117
           python3 release/package_test.py
           python3 release/package.py --binary "$RUNNER_TEMP/annomod" --output dist/annomod-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT" --release-tag "$GITHUB_REF_NAME"
+      - name: Set up pinned Rust toolchain
+        shell: bash
+        run: |
+          toolchain="$(python -c 'import json; print(json.load(open("release/tools.lock.json"))["rustToolchain"])')"
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
+      - name: Build pinned converters and collect licenses
+        run: python tools/build_converters.py --output "$RUNNER_TEMP/converters" --cache "$RUNNER_TEMP/converter-cache"
+      - name: Package native build-tools bundle
+        run: |
+          case "$RUNNER_OS" in
+            Windows) binary="$GITHUB_WORKSPACE/bazel-bin/cmd/annomod/annomod.exe" ;;
+            Linux) binary="$GITHUB_WORKSPACE/bazel-bin/cmd/annomod/annomod" ;;
+            macOS) binary="$RUNNER_TEMP/annomod" ;;
+          esac
+          args=(--annomod "$binary" --converters "$RUNNER_TEMP/converters" --output "dist/annomod-tools-${{ matrix.platform }}.zip" --platform "${{ matrix.platform }}" --release-tag "$GITHUB_REF_NAME")
+          if [[ "$RUNNER_OS" == macOS ]]; then args+=(--extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT"); fi
+          python release/bundle.py "${args[@]}"
+      - name: Install and exercise the actual release bundle
+        run: |
+          python tools/fetch_build_tools.py --version "$GITHUB_REF_NAME" --output "$RUNNER_TEMP/installed tools" --archive "dist/annomod-tools-${{ matrix.platform }}.zip"
+          python release/bundle.py --verify-dir "$RUNNER_TEMP/installed tools" --release-tag "$GITHUB_REF_NAME"
+      - name: Test release and installer contracts
+        run: |
+          python release/package_test.py
+          python release/bundle_test.py
+          python tools/tests/fetch_build_tools_test.py
+          python tools/tests/build_converters_test.py
       - uses: actions/upload-artifact@v4
         with:
           name: annomod-${{ matrix.platform }}
@@ -73,6 +108,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: annomod-*
@@ -83,4 +119,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --title "Anno Mod Kit ${RELEASE_TAG#annomod-}" --generate-notes
+        shell: bash
+        run: |
+          # Use the same SemVer parser as packaging; build metadata is not prerelease.
+          is_prerelease="$(python3 -c 'import os; from release.package import is_prerelease, release_version; print(str(is_prerelease(release_version(os.environ["RELEASE_TAG"]))).lower())')"
+          version="${RELEASE_TAG#v}"
+          prerelease=()
+          if [[ "$is_prerelease" == true ]]; then prerelease=(--prerelease); fi
+          gh release create "$RELEASE_TAG" dist/* --verify-tag --draft "${prerelease[@]}" --title "Anno Mod Kit v${version}" --generate-notes

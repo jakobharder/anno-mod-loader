@@ -28,17 +28,28 @@ class CliTests(unittest.TestCase):
     def test_versions_and_game_capabilities(self):
         result = self.run_cli('--version')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.splitlines()[0], 'annomod')
+        version = '3.0.0-alpha.1'
+        self.assertEqual(result.stdout.splitlines()[0], 'annomod ' + version)
         for text in ('Anno 1800: loader 10.2, pugixml 1.10', 'Anno 117: loader 11.2, pugixml 1.15'):
             self.assertIn(text, result.stdout)
-        capabilities = json.loads(self.run_cli('--capabilities').stdout)
+        result = self.run_cli('--capabilities')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        capabilities = json.loads(result.stdout)
+        self.assertEqual(capabilities['tool'], 'annomod')
+        self.assertEqual(capabilities['version'], version)
         self.assertEqual(set(capabilities['games']), {'1800', '117'})
-        self.assertNotIn('version', capabilities)
+        self.assertEqual(capabilities['gameDataVersion'], 2)
+        self.assertEqual(capabilities['fcVersion'], 1)
+        self.assertEqual(capabilities['rdpVersion'], 1)
+        self.assertEqual(capabilities['buildVersion'], 1)
+        self.assertEqual(capabilities['buildZipVersion'], 1)
+        self.assertEqual(set(capabilities['commands']),
+                         {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build'})
         for game in capabilities['games'].values():
-            self.assertEqual(set(game['commands']), {'patch', 'diff', 'show', 'index'})
+            self.assertEqual(set(game['commands']), {'patch', 'diff', 'show', 'index', 'build'})
 
     def test_help_for_every_command(self):
-        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc'):
+        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'build'):
             with self.subTest(command=command):
                 result = self.run_cli(command, '--help')
                 self.assertEqual(result.returncode, 0, result.stderr)

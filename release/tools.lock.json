@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "rustToolchain": "1.100.1",
+  "tools": {
+    "rdm4": {
+      "repository": "https://github.com/jakobharder/rdm4.git",
+      "revision": "7bf3fe772f6a9f3ace091e24666b58094bd5045d",
+      "version": "0.12.0-alpha.1-jakob1",
+      "filename": "rdm4-bin"
+    },
+    "annotex": {
+      "repository": "https://github.com/jakobharder/annotex.git",
+      "revision": "0b9798dde50a1c9bd3a7dc430eec451fb63c2b1b",
+      "version": "1.3.0",
+      "filename": "annotex"
+    }
+  },
+  "licenseOverrides": {
+    "binrw-0.15.2": {
+      "repository": "https://github.com/jam1garner/binrw",
+      "revision": "db9ef7bece9525057001edd260439fa2748287df",
+      "files": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/jam1garner/binrw/db9ef7bece9525057001edd260439fa2748287df/LICENSE",
+          "sha256": "08159509fe99d146416fe110053a7360ddfccbba5f0c8f955bdbda025d4d2a20"
+        }
+      }
+    },
+    "binrw_derive-0.15.2": {
+      "repository": "https://github.com/jam1garner/binrw",
+      "revision": "db9ef7bece9525057001edd260439fa2748287df",
+      "files": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/jam1garner/binrw/db9ef7bece9525057001edd260439fa2748287df/LICENSE",
+          "sha256": "08159509fe99d146416fe110053a7360ddfccbba5f0c8f955bdbda025d4d2a20"
+        }
+      }
+    },
+    "defmt-parser-1.0.0": {
+      "repository": "https://github.com/knurling-rs/defmt",
+      "revision": "4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
+      "files": {
+        "LICENSE-MIT": {
+          "url": "https://raw.githubusercontent.com/knurling-rs/defmt/4a8cdb44891ed57b8ff5a023b6bec7137c48708f/LICENSE-MIT",
+          "sha256": "2710a622a896bba67356913d4d0492cab5465f61b2ecce6d880aeb483834fb50"
+        },
+        "LICENSE-APACHE": {
+          "url": "https://raw.githubusercontent.com/knurling-rs/defmt/4a8cdb44891ed57b8ff5a023b6bec7137c48708f/LICENSE-APACHE",
+          "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90"
+        }
+      }
+    },
+    "nalgebra-macros-0.1.0": {
+      "repository": "https://github.com/dimforge/nalgebra",
+      "revision": "de705a80726d7c1514cb060d4053c1f3b941e5aa",
+      "files": {
+        "LICENSE": {
+          "url": "https://raw.githubusercontent.com/dimforge/nalgebra/de705a80726d7c1514cb060d4053c1f3b941e5aa/LICENSE",
+          "sha256": "ceacfa4d7fa67df64ab09a56fe248c50a3bfc9bc00374d69bd74ad763b14b89c"
+        }
+      }
+    }
+  }
+}

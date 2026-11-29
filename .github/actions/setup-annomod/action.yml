@@ -1,0 +1,45 @@
+name: Set up annomod build tools
+description: Download and verify a pinned native annomod, rdm4, and annotex bundle.
+inputs:
+  version:
+    description: Exact annomod release tag, for example v3.0.0-alpha.1.
+    required: true
+  repository:
+    description: GitHub repository publishing the tools bundle.
+    default: jakobharder/anno-mod-loader
+  path:
+    description: Dedicated installation directory; defaults to a versioned runner temporary directory.
+    default: ''
+  archive:
+    description: Local bundle ZIP for testing an unpublished release; requires adjacent .sha256 unless sha256 is supplied.
+    default: ''
+  sha256:
+    description: Optional expected archive SHA-256; otherwise verify the release checksum file.
+    default: ''
+outputs:
+  path:
+    description: Installed build-tools directory, also added to PATH.
+    value: ${{ steps.install.outputs.path }}
+  version:
+    description: Installed semantic version without the v prefix.
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - id: install
+      shell: bash
+      env:
+        ANNOMOD_VERSION: ${{ inputs.version }}
+        ANNOMOD_REPOSITORY: ${{ inputs.repository }}
+        ANNOMOD_OUTPUT: ${{ inputs.path }}
+        ANNOMOD_ARCHIVE: ${{ inputs.archive }}
+        ANNOMOD_SHA256: ${{ inputs.sha256 }}
+      run: |
+        output="${ANNOMOD_OUTPUT:-${RUNNER_TEMP}/annomod-tools/${ANNOMOD_VERSION}}"
+        args=(--version "$ANNOMOD_VERSION" --repository "$ANNOMOD_REPOSITORY" --output "$output" --github-path "$GITHUB_PATH" --github-output "$GITHUB_OUTPUT")
+        if [[ -n "$ANNOMOD_ARCHIVE" ]]; then args+=(--archive "$ANNOMOD_ARCHIVE"); fi
+        if [[ -n "$ANNOMOD_SHA256" ]]; then args+=(--sha256 "$ANNOMOD_SHA256"); fi
+        python "${GITHUB_ACTION_PATH}/../../../tools/fetch_build_tools.py" "${args[@]}"

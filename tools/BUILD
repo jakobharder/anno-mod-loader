@@ -1,0 +1,17 @@
+exports_files(["fetch_build_tools.py"], visibility = ["//visibility:public"])
+
+py_test(
+    name = "fetch-build-tools-tests",
+    srcs = ["fetch_build_tools.py", "tests/fetch_build_tools_test.py"],
+    main = "tests/fetch_build_tools_test.py",
+    imports = ["."],
+    python_version = "PY3",
+)
+
+py_test(
+    name = "build-converters-tests",
+    srcs = ["build_converters.py", "fetch_build_tools.py", "tests/build_converters_test.py"],
+    main = "tests/build_converters_test.py",
+    imports = ["."],
+    python_version = "PY3",
+)

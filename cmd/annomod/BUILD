@@ -6,12 +6,49 @@ cc_binary(
     deps = [
         "//libs/modloader:interface",
         "//libs/annocodec",
+        "//libs/annobuild",
         "//cmd/annomod/modloader7",
         "//cmd/annomod/modloader8",
         "//third_party:json",
         "@pugixml",
         "@zlib//:zlib",
     ],
+)
+
+py_test(
+    name = "build-tests",
+    srcs = ["tests/build_test.py"],
+    main = "tests/build_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
+)
+
+py_test(
+    name = "build-zip-tests",
+    srcs = ["tests/build_zip_test.py"],
+    main = "tests/build_zip_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
+)
+
+py_test(
+    name = "build-glob-tests",
+    srcs = ["tests/build_glob_test.py"],
+    main = "tests/build_glob_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
+)
+
+py_test(
+    name = "build-cfg-tests",
+    srcs = ["tests/build_cfg_test.py"],
+    main = "tests/build_cfg_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
 )
 
 py_test(

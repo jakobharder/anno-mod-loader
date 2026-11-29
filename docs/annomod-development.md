@@ -3,13 +3,13 @@
 ```sh
 git submodule update --init --recursive
 bazel build //cmd/annomod:annomod -c opt
-bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... -c opt --test_output=errors
+bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
 ```
 
 Windows requires Visual Studio C++ tools and Bazelisk. On Linux, add
 `--noworkspace_rc --bazelrc=.linux.bazelrc` immediately after `bazel`.
 
-Without Bazel on macOS/Linux (C++17 and system zlib headers required):
+Without Bazel on macOS/Linux (C/C++17 compilers and system zlib headers required):
 
 ```sh
 python3 tools/build_annomod.py --output /tmp/annomod
@@ -37,9 +37,21 @@ Package the host executable:
 python3 release/package.py --binary /tmp/annomod --output /tmp/annomod.zip
 ```
 
-Release tags use `annomod-YYYY-MM-DD`; append `-<short commit>` for another build
-on the same date. annomod has no separate version. Each engine keeps its full
-loader version in `xmlops_version.h`; package provenance records the source commit.
+Set the tool version in `cmd/annomod/src/version.h`, then tag `v<version>`
+(e.g. `v3.0.0-alpha.1`). The release workflow builds all platforms and creates a
+draft. Embedded loader versions remain independent.
+
+To build the full tools bundle, use the Rust version pinned in
+`release/tools.lock.json`, plus Git, CMake and a C++ compiler:
+
+```sh
+python3 tools/build_converters.py --output build/converters --cache build/converter-cache
+python3 release/bundle.py --annomod /tmp/annomod --converters build/converters --release-tag v3.0.0-alpha.1 --output /tmp/annomod-tools.zip
+```
+
+Pass `--extra-license <fast_float>/LICENSE-MIT` when packaging a macOS build
+using the compatibility header. Release CI verifies the extracted tools with
+real model and texture conversions.
 
 Tooling FC conversion lives in `//libs/annocodec`, with no dependency from
 xmlops or the game loader. Its CF7 format includes the length prefix used by

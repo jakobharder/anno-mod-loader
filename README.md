@@ -18,6 +18,7 @@ One executable for Anno 1800 and Anno 117:
 annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
 annomod patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
 annomod index 117 --source "/games/Anno 117" -o generated
+annomod build "mods/**/modinfo.json" --output out --package "{name}-{version}.zip"
 ```
 
 See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).

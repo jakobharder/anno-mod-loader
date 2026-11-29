@@ -60,12 +60,29 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
             [*headers, interface, root / 'third_party/json/single_include'], defines))
     codec = library('annocodec', sorted((root / 'libs/annocodec').glob('*.cc')),
         [root / 'third_party/pugixml/src'], ['pugi=pugi8'])
+    yaml_root = root / 'third_party/libyaml'
+    yaml_dir = build_dir / 'libyaml'
+    yaml_dir.mkdir(parents=True, exist_ok=True)
+    yaml_objects = []
+    for source in sorted((yaml_root / 'src').glob('*.c')):
+        obj = yaml_dir / (source.stem + '.o')
+        subprocess.run([os.environ.get('CC', 'cc'), '-std=c99', '-O2',
+            *(['-mmacosx-version-min=11.0'] if sys.platform == 'darwin' and fast_float else []),
+            '-DYAML_DECLARE_STATIC', '-DHAVE_CONFIG_H=1', '-I' + str(yaml_root / 'include'),
+            '-c', str(source), '-o', str(obj)], check=True)
+        yaml_objects.append(obj)
+    yaml_archive = build_dir / 'libyaml.a'
+    yaml_archive.unlink(missing_ok=True)
+    subprocess.run([os.environ.get('AR', 'ar'), 'rcs', str(yaml_archive), *map(str, yaml_objects)], check=True)
+    builder = library('annobuild', sorted((root / 'libs/annobuild').glob('*.cc')),
+        [interface, root / 'third_party/json/single_include', root / 'third_party/pugixml/src', yaml_root / 'include'],
+        ['pugi=pugi8', 'YAML_DECLARE_STATIC'])
     frontend = library('annomod', sorted((root / 'cmd/annomod/src').glob('*.cc')),
         [interface, root / 'third_party/json/single_include', root / 'third_party/pugixml/src'], ['pugi=pugi8'])
     output.parent.mkdir(parents=True, exist_ok=True)
     flags = ['-static-libstdc++', '-static-libgcc'] if sys.platform == 'linux' else []
-    subprocess.run([compiler, *common, *flags, str(frontend), *map(str, adapters),
-        *map(str, engines), str(codec), *map(str, parsers), '-lz', '-o', str(output)], check=True)
+    subprocess.run([compiler, *common, *flags, str(frontend), str(builder), *map(str, adapters),
+        *map(str, engines), str(codec), str(yaml_archive), *map(str, parsers), '-lz', '-o', str(output)], check=True)
     subprocess.run([str(output), '--version'], check=True)
 
 
