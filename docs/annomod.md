@@ -122,3 +122,25 @@ Conversion uses the tooling-only `libs/annocodec` library. The in-game
 `xmlops7` and `xmlops8` readers/writers remain unchanged, and patch/diff continue
 to use those frozen implementations and their existing text representation.
 `--capabilities` advertises `fcVersion: 1` and the `fc` command.
+
+## Convert RDP particle effects
+
+```sh
+annomod rdp --decode sparks.rdp -o sparks.rdp.xml
+annomod rdp --encode sparks.rdp.xml -o sparks.rdp
+```
+
+RDP conversion uses the tooling-only `libs/annocodec` library. Binary RDP is an
+XML fragment with little-endian, length-prefixed typed arrays and may contain
+abbreviated `</>` closing tags. Decoded XML wraps the fragment in `<Content>` and
+uses FileDBReader-compatible `CDATA[decimal values]` arrays: unsigned 16-bit
+particle start/end frames, signed 16-bit positions, and byte material, rotation,
+scale and color values. Other XML metadata is preserved. Array lengths and
+integer ranges are validated before creating output.
+
+This command handles raw XML; vscode-anno continues to offer its existing
+simplified particle/tick representation. No FileDBReader application or .NET
+runtime is needed. `--capabilities` advertises `rdpVersion: 1` and `rdp`.
+Without `-o`, decoding appends `.xml`; encoding removes `.xml` from `.rdp.xml`
+or replaces the extension with `.rdp`. The FC command's aliases and overwrite
+protections apply here as well.

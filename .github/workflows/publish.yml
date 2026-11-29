@@ -53,6 +53,8 @@ jobs:
           git clone https://github.com/fastfloat/fast_float.git "$RUNNER_TEMP/fast_float"
           git -C "$RUNNER_TEMP/fast_float" checkout --detach 00c8c7b0d5c722d2212568d915a39ea73b08b973
           python3 tools/build_annomod.py --output "$RUNNER_TEMP/annomod" --fast-float-include "$RUNNER_TEMP/fast_float/include"
+          python3 cmd/annomod/tests/rdp_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/fc_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/prepatch_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/defaults_test.py "$RUNNER_TEMP/annomod"

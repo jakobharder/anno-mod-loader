@@ -24,6 +24,7 @@ using nlohmann::json;
 void help(const std::string& command = "") {
     if (command.empty()) {
         std::cout << "annomod: Anno Mod Kit\n"
+            "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
             "  annomod show <1800|117> <target> <GUID> [-o file]\n"
@@ -49,6 +50,9 @@ void help(const std::string& command = "") {
             "  -r, --decode    FC to AnnoFCConverter-compatible CF7\n"
             "  -w, --encode    CF7 to FC; preserves IDs\n"
             "  -y, --overwrite Replace existing output (never the input)\n";
+    } else if (command == "rdp") {
+        std::cout << "annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
+            "  Typed RDP particle arrays to/from raw .rdp.xml (simplification is handled by the editor).\n";
     } else if (command == "show") {
         std::cout << "annomod show <1800|117> <target> <GUID> [-o file]\n";
     } else if (command == "index") {
@@ -79,9 +83,9 @@ int execute(int argc, const char** argv) {
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index"};
-            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2}, {"fcVersion", 1},
+            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
-                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc"}}}.dump() << '\n';
+                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp"}}}.dump() << '\n';
         }
         return 0;
     }
@@ -89,6 +93,7 @@ int execute(int argc, const char** argv) {
     if (argc == 3 && (std::string(argv[2]) == "--help" || std::string(argv[2]) == "-h")) {
         help(command); return 0;
     }
+    if (command == "rdp") return rdpCommand(argc - 2, argv + 2);
     if (command == "fc") return fcCommand(argc - 2, argv + 2);
     const bool patch = command == "patch" || command == "diff" || command == "show";
     const bool data = command == "index" || command == "list" || command == "read" || command == "extract";

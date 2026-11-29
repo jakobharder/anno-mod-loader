@@ -47,3 +47,9 @@ AnnoFCConverter; frozen xmlops uses a different internal text representation.
 Do not route patch/diff through this codec or synchronize changes into xmlops.
 Run `python3 cmd/annomod/tests/fc_test.py /path/to/annomod` for conversion,
 validation and frozen-engine interoperability tests.
+
+The tooling RDP codec also lives in `//libs/annocodec`. It uses RDP-specific
+integer widths and leaves the frozen xmlops implementations unchanged.
+Run `python3 cmd/annomod/tests/rdp_test.py /path/to/annomod` for compatibility
+with the legacy FileDBReader fixture, abbreviated closing tags, malformed
+payload rejection and output preservation.

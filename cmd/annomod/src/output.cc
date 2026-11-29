@@ -1,3 +1,4 @@
+#include <string>
 #include "output.h"
 #include <random>
 #include <stdexcept>

@@ -74,3 +74,12 @@ py_test(
     data = [":annomod"] + glob(["tests/data/*"]),
     python_version = "PY3",
 )
+
+py_test(
+    name = "rdp-tests",
+    srcs = ["tests/rdp_test.py"],
+    main = "tests/rdp_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"] + glob(["tests/data/legacy.rdp*"]),
+    python_version = "PY3",
+)
