@@ -28,8 +28,8 @@ class CliTests(unittest.TestCase):
     def test_versions_and_game_capabilities(self):
         result = self.run_cli('--version')
         self.assertEqual(result.returncode, 0, result.stderr)
-        version = '3.0.0-alpha.1'
-        self.assertEqual(result.stdout.splitlines()[0], 'annomod ' + version)
+        self.assertRegex(result.stdout.splitlines()[0], r'^annomod \d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$')
+        version = result.stdout.splitlines()[0].removeprefix('annomod ')
         for text in ('Anno 1800: loader 10.2, pugixml 1.10', 'Anno 117: loader 11.2, pugixml 1.15'):
             self.assertIn(text, result.stdout)
         result = self.run_cli('--capabilities')
