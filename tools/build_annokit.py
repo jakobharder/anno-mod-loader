@@ -1,0 +1,83 @@
+"""Build annokit and its isolated static libraries without Bazel (macOS/Linux)."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def build(root, output, build_dir, fast_float=None, jobs=4):
+    compiler = os.environ.get('CXX', 'c++')
+    common = ['-std=c++17', '-O2', '-pthread']
+    if sys.platform == 'darwin' and fast_float:
+        common += ['-mmacosx-version-min=11.0']
+    includes = [root / 'third_party/spdlog/include']
+    interface = root / 'libs/modloader/include'
+    archives = []
+    build_dir.mkdir(parents=True, exist_ok=True)
+
+    def library(name, sources, headers, defines=()):
+        directory = build_dir / name
+        directory.mkdir(parents=True, exist_ok=True)
+        def compile_source(source):
+            obj = directory / (source.stem + '.o')
+            subprocess.run([compiler, *common, *['-D' + value for value in defines],
+                *['-I' + str(path) for path in [*includes, *headers]], '-c', str(source), '-o', str(obj)], check=True)
+            return obj
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            objects = list(pool.map(compile_source, sources))
+        archive = build_dir / ('lib' + name + '.a')
+        archive.unlink(missing_ok=True)
+        subprocess.run([os.environ.get('AR', 'ar'), 'rcs', str(archive), *map(str, objects)], check=True)
+        archives.append(archive)
+        return archive
+
+    parsers, engines, adapters = [], [], []
+    for game in (7, 8):
+        pugi = root / ('third_party/pugixml7/src' if game == 7 else 'third_party/pugixml/src')
+        if not (pugi / 'pugixml.cpp').exists():
+            raise RuntimeError('Initialize the pinned pugixml, spdlog and json submodules first')
+        defines = ['pugi=pugi' + str(game)]
+        parsers.append(library('pugi' + str(game), [pugi / 'pugixml.cpp'], [pugi], defines))
+        engine = root / ('libs/xmlops' + str(game))
+        sources = sorted((engine / 'src').glob('*.cc'))
+        headers = [engine / 'include', engine / 'src', pugi]
+        if fast_float:
+            # Keep the legacy engine source frozen; adapt only float from_chars for older libc++.
+            reader = engine / 'src/xml_filedb_reader.cc'
+            original = 'std::from_chars(value.data(), value.data() + value.size(), *reinterpret_cast<float*>(buffer.data()));'
+            code = reader.read_text()
+            if code.count(original) != 1:
+                raise RuntimeError('Unexpected FileDB float parser source')
+            generated = build_dir / ('xml_filedb_reader' + str(game) + '.cc')
+            generated.write_text('#include "fast_float/fast_float.h"\n' + code.replace(original, original.replace('std::', 'fast_float::', 1)))
+            sources = [generated if source == reader else source for source in sources]
+            headers.append(fast_float)
+        engines.append(library('xmlops' + str(game), sources, headers, defines))
+        adapter = root / ('cmd/annokit/modloader' + str(game))
+        adapters.append(library('modloader' + str(game), sorted(adapter.glob('*.cc')),
+            [*headers, interface, root / 'third_party/json/single_include'], defines))
+    frontend = library('annokit', sorted((root / 'cmd/annokit/src').glob('*.cc')),
+        [interface, root / 'third_party/json/single_include', root / 'third_party/pugixml/src'], ['pugi=pugi8'])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    flags = ['-static-libstdc++', '-static-libgcc'] if sys.platform == 'linux' else []
+    subprocess.run([compiler, *common, *flags, str(frontend), *map(str, adapters),
+        *map(str, engines), *map(str, parsers), '-lz', '-o', str(output)], check=True)
+    subprocess.run([str(output), '--version'], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--build-dir', type=Path)
+    parser.add_argument('--fast-float-include', type=Path, help='Pinned fast_float include directory for macOS 11 compatibility')
+    parser.add_argument('--jobs', type=int, default=4)
+    args = parser.parse_args()
+    if sys.platform == 'win32': parser.error('Use bazel build //cmd/annokit:annokit on Windows')
+    root = args.source.resolve()
+    build(root, args.output.resolve(), (args.build_dir or root / 'build-annokit').resolve(), args.fast_float_include, args.jobs)
+
+
+if __name__ == '__main__': main()

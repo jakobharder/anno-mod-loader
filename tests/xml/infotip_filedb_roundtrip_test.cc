@@ -1,7 +1,7 @@
 #include <catch2/catch.hpp>
 #include <pugixml.hpp>
 
-#include "libs/xml-operations/src/xml_filedb_reader.h"
+#include "libs/xmlops8/src/xml_filedb_reader.h"
 
 #include <algorithm>
 #include <cstring>
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-using namespace xmlops;
+using namespace xmlops8;
 
 TEST_CASE("ANNO 117 InfoTip FileDB preserves newer enum values, UTF-8 expressions and empty leaves") {
     pugi::xml_document input;

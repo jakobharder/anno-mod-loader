@@ -1,9 +1,8 @@
-name: Create Release
+name: Release annokit
 
 on:
   push:
-    tags:
-      - "v11.*"
+    tags: ["annokit-v*"]
 
 permissions:
   contents: read
@@ -13,10 +12,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-2022
-    permissions:
-      contents: write
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows-x64
+          - os: ubuntu-22.04
+            platform: linux-x64
+          - os: macos-14
+            platform: darwin-arm64
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
@@ -24,24 +30,59 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: bazelbuild/setup-bazelisk@v3
-
-      - name: Build tagged source
-        run: bazel build //cmd/xmltest:xmltest117 -c opt
-
-      - name: Test
-        run: bazel test //tests/xml/... //cmd/xmltest/... -c opt --test_output=errors
-
-      - name: Package and smoke test
-        run: python release/package.py --binary bazel-bin/cmd/xmltest/xmltest117.exe
-
+        if: runner.os != 'macOS'
+      - name: Build and test Windows
+        if: runner.os == 'Windows'
+        run: |
+          bazel build //cmd/annokit:annokit -c opt
+          bazel test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
+          python release/package.py --binary bazel-bin/cmd/annokit/annokit.exe --output dist/annokit-${{ matrix.platform }}.zip
+      - name: Build and test Linux
+        if: runner.os == 'Linux'
+        run: |
+          bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/annokit:annokit -c opt
+          bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
+          python3 release/package.py --binary bazel-bin/cmd/annokit/annokit --output dist/annokit-${{ matrix.platform }}.zip
+      - name: Build and test macOS
+        if: runner.os == 'macOS'
+        run: |
+          git clone https://github.com/fastfloat/fast_float.git "$RUNNER_TEMP/fast_float"
+          git -C "$RUNNER_TEMP/fast_float" checkout --detach 00c8c7b0d5c722d2212568d915a39ea73b08b973
+          python3 tools/build_annokit.py --output "$RUNNER_TEMP/annokit" --fast-float-include "$RUNNER_TEMP/fast_float/include"
+          python3 cmd/annokit/tests/cli_test.py "$RUNNER_TEMP/annokit"
+          python3 cmd/annokit/tests/prepatch_test.py "$RUNNER_TEMP/annokit"
+          python3 cmd/annokit/tests/defaults_test.py "$RUNNER_TEMP/annokit"
+          python3 cmd/annokit/tests/rda_test.py "$RUNNER_TEMP/annokit" 1800
+          python3 cmd/annokit/tests/rda_test.py "$RUNNER_TEMP/annokit" 117
+          python3 release/package.py --binary "$RUNNER_TEMP/annokit" --output dist/annokit-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT"
+      - name: Verify release version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python -c 'import os, zipfile, json, glob; z=zipfile.ZipFile(glob.glob("dist/*.zip")[0]); v=json.loads(z.read("provenance.json"))["version"]; assert os.environ["RELEASE_TAG"] == "annokit-v" + v'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: annokit-${{ matrix.platform }}
+          path: dist/annokit-*
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: annokit-*
+          path: dist
+          merge-multiple: true
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/xmltest.zip dist/xmltest.zip.sha256 \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "XML test tools $GITHUB_REF_NAME" \
-            --generate-notes
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --title "annokit ${RELEASE_TAG#annokit-v}" --generate-notes

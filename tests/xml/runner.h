@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-using namespace xmlops;
+using namespace xmlops8;
 
 class TestRunner
 {

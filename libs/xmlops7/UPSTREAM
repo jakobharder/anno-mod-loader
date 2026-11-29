@@ -1,0 +1,7 @@
+Anno 1800 XML operations
+https://github.com/jakobharder/anno-mod-loader
+Commit: d788d7bcaa083f1b99aafbaad92f98fb8d8bb36a
+Source: libs/xml-operations
+Namespace renamed from xmlops to xmlops7.
+Include path separators normalized for native platforms.
+Missing standalone standard includes supplied explicitly.

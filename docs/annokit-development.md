@@ -1,0 +1,38 @@
+# Build annokit
+
+```sh
+git submodule update --init --recursive
+bazel build //cmd/annokit:annokit -c opt
+bazel test //tests/xml/... //tests/xml7/... //cmd/annokit/... -c opt --test_output=errors
+```
+
+Windows requires Visual Studio C++ tools and Bazelisk. On Linux, add
+`--noworkspace_rc --bazelrc=.linux.bazelrc` immediately after `bazel`.
+
+Without Bazel on macOS/Linux (C++17 and system zlib headers required):
+
+```sh
+python3 tools/build_annokit.py --output /tmp/annokit
+```
+
+For macOS 11 compatibility, pass `--fast-float-include <pinned-fast_float>/include`.
+VSCode's native build recipe supplies its pinned fast_float automatically.
+
+From the sibling `vscode-anno` checkout:
+
+```sh
+npm run tools:build -- --only annokit --annokit-source ../anno-mod-loader
+npm run compile
+```
+
+Library targets: `//libs/xmlops7` and `//libs/xmlops8`. Their only dependencies
+are the matching parser and logging. Consumers must compile with the matching
+private `pugi=pugi7` or `pugi=pugi8` definition and include path. Never include
+both parser versions in one translation unit. Adapters live under
+`cmd/annokit/modloader7` and `modloader8`; their public interface has no parser types.
+
+Package the host executable:
+
+```sh
+python3 release/package.py --binary /tmp/annokit --output /tmp/annokit.zip
+```

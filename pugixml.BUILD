@@ -1,5 +1,6 @@
 cc_library(
     name = "pugixml",
+    local_defines = ["pugi=pugi8"],
     srcs = [
         "src/pugixml.cpp",
         "src/pugixml.hpp",

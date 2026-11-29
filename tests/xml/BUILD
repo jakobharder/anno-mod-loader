@@ -45,6 +45,7 @@ filegroup(
 
 cc_test(
     name = "xml-tests",
+    local_defines = ["pugi=pugi8"],
     srcs = [
         "main.cc",
         "runner.h",
@@ -62,7 +63,7 @@ cc_test(
         ],
     }),
     deps = [
-        "//libs/xml-operations",
+        "//libs/xmlops8",
         "@catch2//:catch2",
         "//third_party:json",
     ],
@@ -71,6 +72,7 @@ cc_test(
 # ANNO 117 InfoTip FileDB serializer preservation regression.
 cc_test(
     name = "infotip-filedb-regression",
+    local_defines = ["pugi=pugi8"],
     srcs = [
         "main.cc",
         "infotip_filedb_roundtrip_test.cc",
@@ -84,7 +86,7 @@ cc_test(
         ],
     }),
     deps = [
-        "//libs/xml-operations",
+        "//libs/xmlops8",
         "@catch2//:catch2",
         "@pugixml",
     ],

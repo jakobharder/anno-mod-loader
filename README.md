@@ -10,33 +10,19 @@ Many thanks to him for creating and maintaining that project for so long.
 >
 > You can find beginner friendly tutorials in the community [modding guide](https://github.com/anno-mods/modding-guide#readme).
 
-## Game-specific tools
+## annokit
 
-Use `xmltest1800.exe` for Anno 1800 and `xmltest117.exe` for Anno 117.
-The source branches are `release/1800` and `release/117`; loader versions remain
-10 and 11 respectively. xmltest has no separate version sequence.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for builds and local VS Code testing.
+One executable for Anno 1800 and Anno 117:
 
-## For Developers
+```sh
+annokit patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
+annokit patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
+annokit index 117 --source "/games/Anno 117" -o generated
+```
 
-You need Bazel, Visual Studio 2022 and that _should_ be it.
-You can checkout [`mail.yml` pipeline](./.github/workflows/main.yml) and see how it's done there.
+See [commands](docs/annokit.md) and [build instructions](docs/annokit-development.md).
 
-easy steps to sucess:
-
-- Install Visual Studio 2022 (community version is fine + C++ tools)
-- Install Bazel (I recommend going with Bazelisk here)
-- _optional_ fork this repo
-- clone this repo and its submodules:
-  `git submodule update --init --recursive`
-- open the folder in Visual Studio 2022
-- _optional_ make changes
-- open a command prompt (admin) & navigate to the workingdir
-- If you have installed another version of Visual Studio as well:
-  - `set BAZEL_VC=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC`
-  - this will use the correct build tools (if your VS 2022 install dir differ, please adapt)
-- use `bazel build ///...` to build the library and test program
-- use `bazel test //tests/xml:xml-tests` to run the unit tests
-- find the test program in your workingdir \bazel-bin\cmd\xmltest
-
-If you want to work on new features for XML operations, you can use xmltest for testing. As that is using the same code as the actualy file loader.
+`libs/xmlops7` and `libs/xmlops8` are independent game libraries. Each uses its own
+pugixml version; only the current parser is a submodule. The `modloader7` and
+`modloader8` adapters expose a parser-independent interface to annokit.
+Archive handling, indexing and CLI dependencies belong to annokit.
