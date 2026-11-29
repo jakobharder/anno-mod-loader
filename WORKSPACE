@@ -39,7 +39,10 @@ register_toolchains("@io_bazel//src/main/res:empty_rc_toolchain")
 # RDA directories and payloads use the zlib stream format.
 http_archive(
     name = "zlib",
-    urls = ["https://zlib.net/fossils/zlib-1.3.1.tar.gz"],
+    urls = [
+        "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz",
+        "https://zlib.net/fossils/zlib-1.3.1.tar.gz",
+    ],
     sha256 = "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
     strip_prefix = "zlib-1.3.1",
     build_file = "//:zlib.BUILD",
