@@ -1261,9 +1261,9 @@ both parser versions in one translation unit. Adapters live under
 <p>Set the tool version in <code>cmd/annomod/src/version.h</code>, then tag <code>v&lt;version&gt;</code>
 (e.g. <code>v3.0.0-alpha.1</code>). The release workflow builds all platforms and creates a
 draft. Embedded loader versions remain independent.</p>
-<p>To build the full tools bundle, use the Rust version pinned in
-<code>release/tools.lock.json</code>, plus Git, CMake and a C++ compiler:</p>
-<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/build_converters.py<span class="w"> </span>--output<span class="w"> </span>build/converters<span class="w"> </span>--cache<span class="w"> </span>build/converter-cache
+<p>The full tools bundle reuses converter releases pinned by URL and SHA-256 in
+<code>release/tools.lock.json</code>; no Rust or converter compilation is needed:</p>
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/fetch_converters.py<span class="w"> </span>--output<span class="w"> </span>build/converters<span class="w"> </span>--cache<span class="w"> </span>build/converter-cache
 python3<span class="w"> </span>release/bundle.py<span class="w"> </span>--annomod<span class="w"> </span>/tmp/annomod<span class="w"> </span>--converters<span class="w"> </span>build/converters<span class="w"> </span>--release-tag<span class="w"> </span>v3.0.0-alpha.1<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod-tools.zip
 </code></pre></div>
 <p>Pass <code>--extra-license &lt;fast_float&gt;/LICENSE-MIT</code> when packaging a macOS build
