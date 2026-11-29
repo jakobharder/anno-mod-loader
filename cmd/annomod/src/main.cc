@@ -12,6 +12,12 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 const modloader::Engine& forGame(const std::string& game) {
@@ -174,10 +180,37 @@ int execute(int argc, const char** argv) {
     return result;
 }
 }
-int main(int argc, const char** argv) {
+static int runCommand(int argc, const char** argv) {
     try { return execute(argc, argv); }
     catch (const std::exception& error) {
         std::cerr << "annomod: " << error.what() << '\n';
         return 1;
     }
 }
+
+#ifdef _WIN32
+// The filesystem APIs consume UTF-8 paths; narrow Windows argv uses the active
+// ANSI code page and loses non-ASCII filenames before u8path can interpret them.
+int wmain(int argc, wchar_t** wideArgv) {
+    try {
+        std::vector<std::string> arguments;
+        for (int i = 0; i < argc; ++i) {
+            const int size = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideArgv[i], -1, nullptr, 0, nullptr, nullptr);
+            if (!size) throw std::runtime_error("Cannot convert command-line argument to UTF-8");
+            std::string value(static_cast<size_t>(size), '\0');
+            if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wideArgv[i], -1, value.data(), size, nullptr, nullptr))
+                throw std::runtime_error("Cannot convert command-line argument to UTF-8");
+            value.pop_back();
+            arguments.push_back(std::move(value));
+        }
+        std::vector<const char*> argv;
+        for (const auto& value : arguments) argv.push_back(value.c_str());
+        return runCommand(argc, argv.data());
+    } catch (const std::exception& error) {
+        std::cerr << "annomod: " << error.what() << '\n';
+        return 1;
+    }
+}
+#else
+int main(int argc, const char** argv) { return runCommand(argc, argv); }
+#endif
