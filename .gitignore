@@ -52,3 +52,6 @@ compile_commands.json
 /build/
 /dist/
 !release/anno1800/xmltest1800.exe
+
+# macOS metadata
+.DS_Store
