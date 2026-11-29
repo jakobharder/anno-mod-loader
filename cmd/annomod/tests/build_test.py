@@ -88,6 +88,19 @@ class BuildTests(unittest.TestCase):
                 archive.writestr(name, content)
         return output.getvalue()
 
+    def test_long_paths_in_staging_and_packages(self):
+        self.source = self.root / ('source-' + 'a' * 65) / ('nested-' + 'b' * 65)
+        self.mod()
+        relative = 'data/' + 'assets/' * 8 + 'payload.bin'
+        self.write(relative, b'long path content')
+        self.build('--package', '{name}-{version}.zip')
+        cache = self.source / '.modcache/native-v1'
+        self.assertTrue(cache.is_dir())
+        self.assertGreater(len(str(cache / ('0' * 20) / 'stage-000000000000-0/output' / relative)), 260)
+        self.assertEqual((self.target / relative).read_bytes(), b'long path content')
+        with zipfile.ZipFile(next(self.output.glob('*.zip'))) as archive:
+            self.assertEqual(archive.read('[Test] Example/' + relative), b'long path content')
+
     def test_defaults_copy_game_files_generate_metadata_and_leave_sources_unchanged(self):
         self.mod()
         metadata = json.loads((self.source / 'modinfo.json').read_text())

@@ -1,6 +1,17 @@
 cc_binary(
     name = "annomod",
     linkstatic = True,
+    additional_linker_inputs = select({
+        "@bazel_tools//src/conditions:windows": ["annomod.manifest"],
+        "//conditions:default": [],
+    }),
+    linkopts = select({
+        "@bazel_tools//src/conditions:windows": [
+            "/MANIFEST:EMBED",
+            "/MANIFESTINPUT:$(location annomod.manifest)",
+        ],
+        "//conditions:default": [],
+    }),
     srcs = glob(["src/*.cc", "src/*.h"]),
     local_defines = ["pugi=pugi8"],
     deps = [
