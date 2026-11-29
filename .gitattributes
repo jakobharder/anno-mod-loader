@@ -1,2 +1,2 @@
-# Pinned license supplements are verified by their original SHA-256 bytes.
+# Keep redistribution notices byte-identical across release platforms.
 release/licenses/** -text

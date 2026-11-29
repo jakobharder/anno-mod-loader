@@ -69,14 +69,8 @@ jobs:
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 117
           python3 release/package_test.py
           python3 release/package.py --binary "$RUNNER_TEMP/annomod" --output dist/annomod-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT" --release-tag "$GITHUB_REF_NAME"
-      - name: Set up pinned Rust toolchain
-        shell: bash
-        run: |
-          toolchain="$(python -c 'import json; print(json.load(open("release/tools.lock.json"))["rustToolchain"])')"
-          rustup toolchain install "$toolchain" --profile minimal
-          rustup default "$toolchain"
-      - name: Build pinned converters and collect licenses
-        run: python tools/build_converters.py --output "$RUNNER_TEMP/converters" --cache "$RUNNER_TEMP/converter-cache"
+      - name: Fetch pinned converter release builds
+        run: python tools/fetch_converters.py --output "$RUNNER_TEMP/converters" --cache "$RUNNER_TEMP/converter-cache"
       - name: Package native build-tools bundle
         run: |
           case "$RUNNER_OS" in
@@ -96,7 +90,7 @@ jobs:
           python release/package_test.py
           python release/bundle_test.py
           python tools/tests/fetch_build_tools_test.py
-          python tools/tests/build_converters_test.py
+          python tools/tests/fetch_converters_test.py
       - uses: actions/upload-artifact@v4
         with:
           name: annomod-${{ matrix.platform }}

@@ -105,6 +105,9 @@ def package_bundle(binary, converters, output, release_tag, target=None, extra_l
         expected = lock['tools'][name]
         if any(entry.get(key) != expected[key] for key in ('version', 'repository', 'revision')) or entry.get('sourceModified'):
             raise ValueError('Bundle converter must match clean locked source: ' + name)
+        archive = expected.get('assets', {}).get(target)
+        if archive and (entry.get('archive_sha256') != archive['sha256'] or entry.get('archive_url') != archive['url']):
+            raise ValueError('Converter archive does not match release pin: ' + name)
     payload = {}
     for name, digest in metadata.get('files', {}).items():
         fetch.safe_name(name)

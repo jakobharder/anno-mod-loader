@@ -41,11 +41,11 @@ Set the tool version in `cmd/annomod/src/version.h`, then tag `v<version>`
 (e.g. `v3.0.0-alpha.1`). The release workflow builds all platforms and creates a
 draft. Embedded loader versions remain independent.
 
-To build the full tools bundle, use the Rust version pinned in
-`release/tools.lock.json`, plus Git, CMake and a C++ compiler:
+The full tools bundle reuses converter releases pinned by URL and SHA-256 in
+`release/tools.lock.json`; no Rust or converter compilation is needed:
 
 ```sh
-python3 tools/build_converters.py --output build/converters --cache build/converter-cache
+python3 tools/fetch_converters.py --output build/converters --cache build/converter-cache
 python3 release/bundle.py --annomod /tmp/annomod --converters build/converters --release-tag v3.0.0-alpha.1 --output /tmp/annomod-tools.zip
 ```
 

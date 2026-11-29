@@ -9,9 +9,9 @@ py_test(
 )
 
 py_test(
-    name = "build-converters-tests",
-    srcs = ["build_converters.py", "fetch_build_tools.py", "tests/build_converters_test.py"],
-    main = "tests/build_converters_test.py",
+    name = "fetch-converters-tests",
+    srcs = ["fetch_converters.py", "fetch_build_tools.py", "tests/fetch_converters_test.py"],
+    main = "tests/fetch_converters_test.py",
     imports = ["."],
     python_version = "PY3",
 )

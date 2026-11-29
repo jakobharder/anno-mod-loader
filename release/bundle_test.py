@@ -114,6 +114,16 @@ class BuildToolsBundle(unittest.TestCase):
             self.package()
         self.assertFalse(self.output.exists())
 
+    def test_converter_archive_must_match_release_pin(self):
+        self.lock['tools']['rdm4']['assets'] = {'darwin-arm64': {
+            'url': 'https://example.com/release.zip', 'sha256': 'd' * 64}}
+        (self.root / 'release/tools.lock.json').write_text(json.dumps(self.lock))
+        self.metadata['tools']['rdm4'].update(archive_url='https://example.com/release.zip', archive_sha256='e' * 64)
+        self.write_metadata()
+        with self.assertRaisesRegex(ValueError, 'archive does not match'):
+            self.package()
+        self.assertFalse(self.output.exists())
+
     def test_build_without_zip_support_is_rejected(self):
         def old_binary(args, **kwargs):
             result = self.check_output(args, **kwargs)
