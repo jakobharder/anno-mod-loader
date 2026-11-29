@@ -7,6 +7,7 @@
 #include "anno_xml.h"
 #include "parse_args.h"
 #include "version.h"
+#include "game_data.h"
 #include "mod_defaults.h"
 
 #include <cstdio>
@@ -230,10 +231,17 @@ int command_patch(const XmltestParameters& params, const std::string& patch_cont
 
 int main(int argc, const char **argv)
 {
+    if (argc == 2 && std::strcmp(argv[1], "--capabilities") == 0) {
+        std::cout << "{\"gameDataVersion\":2,\"commands\":[\"list\",\"read\",\"extract\",\"index\"]}\n";
+        return 0;
+    }
     if (argc == 2 && std::strcmp(argv[1], "--version") == 0) {
         std::printf("%s: Anno %s, loader %s\n", kToolName, kGameName, kLoaderVersion);
         return 0;
     }
+
+    const int dataResult = gameDataCommand(argc, argv);
+    if (dataResult >= 0) return dataResult;
 
     XmltestParameters params;
     if (!parseArguments(argc, argv, params)) {

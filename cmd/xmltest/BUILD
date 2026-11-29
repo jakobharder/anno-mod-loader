@@ -11,6 +11,7 @@ cc_binary(
         ],
     }),
     deps = [
+        "@zlib//:zlib",
         "//libs/xml-operations",
         "//third_party:json",
         "//third_party:spdlog",
@@ -30,6 +31,15 @@ py_test(
     name = "defaults-tests",
     srcs = ["tests/defaults_test.py"],
     main = "tests/defaults_test.py",
+    args = ["$(location :xmltest117)"],
+    data = [":xmltest117"],
+    python_version = "PY3",
+)
+
+py_test(
+    name = "rda-tests",
+    srcs = ["tests/rda_test.py"],
+    main = "tests/rda_test.py",
     args = ["$(location :xmltest117)"],
     data = [":xmltest117"],
     python_version = "PY3",

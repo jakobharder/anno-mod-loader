@@ -13,6 +13,10 @@ static void printUsage(FILE* out)
     fprintf(out, "%s: Anno %s, loader %s\n", kToolName, kGameName, kLoaderVersion);
 
     fprintf(out, "\nUsage: xmltest117.exe [options] target-xml patch-xml|GUID\n\n");
+    fprintf(out, "RDA: -c list|read|extract|index --source <rda|game|extracted> [options]\n");
+    fprintf(out, "     list: [--filter glob] [--json]; read: <game-relative-path>\n");
+    fprintf(out, "     extract: [--filter glob] -o directory\n");
+    fprintf(out, "     index: -o directory|- [--cache directory]\n\n");
     fprintf(out, "--version     Print the game and loader version.\n");
     fprintf(out, "-c=<command>  patch (default): output target-xml with patch-xml applied.\n");
     fprintf(out, "              show: output asset with GUID from target-xml.\n");

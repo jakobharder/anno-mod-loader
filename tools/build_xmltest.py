@@ -38,7 +38,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([
         os.environ.get("CXX", "c++"), "-std=c++17", "-O2", "-pthread",
-        *[f"-I{p}" for p in includes], *map(str, sources), "-o", str(output),
+        *[f"-I{p}" for p in includes], *map(str, sources), "-lz", "-o", str(output),
     ], check=True)
     subprocess.run([str(output), "--version"], check=True)
 

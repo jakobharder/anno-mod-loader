@@ -1,0 +1,221 @@
+#include "rda.h"
+#include "nlohmann/json.hpp"
+#include <zlib.h>
+#include <algorithm>
+#include <cctype>
+#include <codecvt>
+#include <cstring>
+#include <limits>
+#include <locale>
+#include <set>
+#include <stdexcept>
+
+namespace gamedata {
+namespace {
+constexpr uint64_t maxDirectory = 256ull * 1024 * 1024;
+constexpr uint64_t maxContent = 4ull * 1024 * 1024 * 1024;
+uint64_t number(const char* data, unsigned width) {
+    uint64_t value = 0;
+    for (unsigned i = 0; i < width; ++i) value |= uint64_t(static_cast<unsigned char>(data[i])) << (8 * i);
+    return value;
+}
+bool naturalLess(const fs::path& a, const fs::path& b) {
+    auto x = key(a.filename().u8string()), y = key(b.filename().u8string());
+    size_t i = 0, j = 0;
+    while (i < x.size() && j < y.size()) {
+        if (std::isdigit(static_cast<unsigned char>(x[i])) && std::isdigit(static_cast<unsigned char>(y[j]))) {
+            size_t ix = i, jy = j;
+            while (i < x.size() && std::isdigit(static_cast<unsigned char>(x[i]))) ++i;
+            while (j < y.size() && std::isdigit(static_cast<unsigned char>(y[j]))) ++j;
+            auto nx = x.substr(ix, i - ix), ny = y.substr(jy, j - jy);
+            auto zx = nx.find_first_not_of('0'), zy = ny.find_first_not_of('0');
+            nx = zx == std::string::npos ? "0" : nx.substr(zx);
+            ny = zy == std::string::npos ? "0" : ny.substr(zy);
+            if (nx.size() != ny.size()) return nx.size() < ny.size();
+            if (nx != ny) return nx < ny;
+        } else if (x[i] != y[j]) return x[i] < y[j];
+        else { ++i; ++j; }
+    }
+    return i == x.size() && j == y.size() ? x < y : i == x.size();
+}
+}
+std::string key(std::string path) {
+    std::replace(path.begin(), path.end(), '\\', '/');
+    std::transform(path.begin(), path.end(), path.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    return path;
+}
+std::string safePath(std::string path) {
+    std::replace(path.begin(), path.end(), '\\', '/');
+    if (path.empty() || path[0] == '/' || path.find(':') != std::string::npos || path.find('\0') != std::string::npos)
+        throw std::runtime_error("Invalid game-relative path: " + path);
+    for (const auto& part : fs::u8path(path)) if (part == "..") throw std::runtime_error("Invalid game-relative path: " + path);
+    return path;
+}
+std::vector<char> Archive::bytes(uint64_t offset, uint64_t count) {
+    if (offset > length || count > length - offset || count > maxContent)
+        throw std::runtime_error("RDA read outside archive: " + filename.u8string());
+    std::vector<char> result(static_cast<size_t>(count));
+    stream.clear(); stream.seekg(static_cast<std::streamoff>(offset));
+    if (count && !stream.read(result.data(), static_cast<std::streamsize>(count))) throw std::runtime_error("Truncated RDA: " + filename.u8string());
+    return result;
+}
+Archive::Archive(const fs::path& path) : filename(path), stream(path, std::ios::binary) {
+    if (!stream) throw std::runtime_error("Cannot open RDA: " + path.u8string());
+    length = fs::file_size(path);
+    auto magic = bytes(0, 36);
+    if (!std::memcmp(magic.data(), "Resource File V2.2", 18)) width = 8;
+    else {
+        const std::u16string expected = u"Resource File V2.0";
+        for (size_t i = 0; i < expected.size(); ++i)
+            if (number(magic.data() + i * 2, 2) != expected[i]) throw std::runtime_error("Unsupported RDA: " + path.u8string());
+        width = 4;
+    }
+}
+std::vector<char> Archive::decode(std::vector<char> data, uint64_t size, uint32_t flags) {
+    if (size > maxContent) throw std::runtime_error("RDA content exceeds supported size");
+    if (flags & 2) {
+        uint32_t state = width == 4 ? 0xA2C2A : 0x71C71C71;
+        for (size_t i = 0; i + 1 < data.size(); i += 2) {
+            state = state * 214013u + 2531011u;
+            auto word = number(data.data() + i, 2) ^ ((state >> 16) & 0x7fff);
+            data[i] = char(word); data[i + 1] = char(word >> 8);
+        }
+    }
+    if (flags & 1) {
+        std::vector<char> unpacked(static_cast<size_t>(size ? size : 1));
+        uLongf actual = static_cast<uLongf>(unpacked.size());
+        if (uncompress(reinterpret_cast<Bytef*>(unpacked.data()), &actual,
+            reinterpret_cast<const Bytef*>(data.data()), static_cast<uLong>(data.size())) != Z_OK || actual != size)
+            throw std::runtime_error("Invalid compressed RDA data: " + filename.u8string());
+        unpacked.resize(static_cast<size_t>(size));
+        return unpacked;
+    }
+    if (data.size() != size) throw std::runtime_error("Invalid RDA data size: " + filename.u8string());
+    return data;
+}
+const std::map<std::string, Entry>& Archive::directory() {
+    if (loaded) return entries;
+    auto first = bytes(width == 4 ? 1044 : 784, width);
+    uint64_t offset = number(first.data(), width);
+    std::set<uint64_t> visited;
+    while (offset < length) {
+        if (!visited.insert(offset).second) throw std::runtime_error("Cyclic RDA block chain");
+        auto header = bytes(offset, 8 + width * 3);
+        auto flags = uint32_t(number(header.data(), 4)), count = uint32_t(number(header.data() + 4, 4));
+        auto packed = number(header.data() + 8, width), size = number(header.data() + 8 + width, width);
+        if (flags & ~15u) throw std::runtime_error("Unsupported RDA block flags");
+        if (!(flags & 8)) {
+            uint64_t trailer = (flags & 4) ? width * 2 : 0;
+            if (size != uint64_t(count) * (520 + width * 5) || size > maxDirectory || packed > maxDirectory
+                || trailer > offset || packed > offset - trailer) throw std::runtime_error("Invalid RDA directory size");
+            auto directoryOffset = offset - trailer - packed;
+            auto data = decode(bytes(directoryOffset, packed), size, flags);
+            size_t block = SIZE_MAX;
+            if (flags & 4) {
+                auto sizes = bytes(offset - trailer, trailer);
+                auto blockPacked = number(sizes.data(), width), blockSize = number(sizes.data() + width, width);
+                if (blockPacked > directoryOffset || blockSize > maxContent) throw std::runtime_error("Invalid resident RDA block");
+                block = blocks.size(); blocks.push_back({directoryOffset - blockPacked, blockPacked, blockSize, flags});
+            }
+            for (uint32_t i = 0; i < count; ++i) {
+                const auto* item = data.data() + size_t(i) * (520 + width * 5);
+                std::u16string name;
+                for (size_t c = 0; c < 520; c += 2) {
+                    auto ch = char16_t(number(item + c, 2)); if (!ch) break; name.push_back(ch);
+                }
+                std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf8;
+                Entry entry;
+                entry.path = safePath(utf8.to_bytes(name));
+                entry.offset = number(item + 520, width); entry.packed = number(item + 520 + width, width);
+                entry.size = number(item + 520 + width * 2, width); entry.flags = flags; entry.block = block;
+                entries[key(entry.path)] = std::move(entry);
+            }
+        }
+        offset = number(header.data() + 8 + width * 2, width);
+    }
+    if (offset != length && offset != UINT32_MAX && offset != UINT64_MAX) throw std::runtime_error("RDA block points beyond archive");
+    loaded = true;
+    return entries;
+}
+std::vector<char> Archive::read(const Entry& entry) {
+    if (entry.block == SIZE_MAX) return decode(bytes(entry.offset, entry.packed), entry.size, entry.flags);
+    if (residentBlock != entry.block) {
+        const auto& block = blocks.at(entry.block);
+        resident = decode(bytes(block.offset, block.packed), block.size, block.flags); residentBlock = entry.block;
+    }
+    if (entry.offset > resident.size() || entry.size > resident.size() - entry.offset) throw std::runtime_error("File outside resident RDA block");
+    return {resident.begin() + entry.offset, resident.begin() + entry.offset + entry.size};
+}
+Source::Source(const fs::path& path) : root(fs::absolute(path)) {
+    if (fs::is_regular_file(root)) { archives.push_back(std::make_unique<Archive>(root)); return; }
+    if (!fs::is_directory(root)) throw std::runtime_error("Source does not exist: " + root.u8string());
+    if (fs::is_directory(root / "data/base/config/export") || fs::is_directory(root / "data/config/export/main/asset")) {
+        extracted = true; return;
+    }
+    auto collect = [](const fs::path& folder) {
+        std::vector<fs::path> result;
+        if (fs::is_directory(folder)) for (const auto& item : fs::directory_iterator(folder))
+            if (item.is_regular_file() && key(item.path().extension().u8string()) == ".rda") result.push_back(item.path());
+        return result;
+    };
+    auto files = collect(root);
+    if (files.empty()) files = collect(root / "maindata");
+    if (files.empty() && fs::is_directory(root / "data")) { extracted = true; return; }
+    if (files.empty()) throw std::runtime_error("No RDA archives or extracted data in " + root.u8string());
+    std::sort(files.begin(), files.end(), naturalLess);
+    for (const auto& file : files) archives.push_back(std::make_unique<Archive>(file));
+}
+void Source::loadDiskFiles() {
+    if (!diskFiles.empty()) return;
+    for (const auto& file : fs::recursive_directory_iterator(root / "data")) if (file.is_regular_file())
+        diskFiles[key(file.path().lexically_relative(root).generic_u8string())] = file.path();
+}
+std::vector<char> Source::read(const std::string& path, bool optional) {
+    auto normalized = key(safePath(path));
+    if (extracted) {
+        auto actual = root / fs::u8path(safePath(path));
+        if (!fs::is_regular_file(actual)) { loadDiskFiles(); auto found = diskFiles.find(normalized); if (found != diskFiles.end()) actual = found->second; }
+        if (fs::is_regular_file(actual)) {
+            auto size = fs::file_size(actual);
+            if (size > maxContent) throw std::runtime_error("File exceeds supported size");
+            std::vector<char> data(static_cast<size_t>(size)); std::ifstream input(actual, std::ios::binary);
+            if (size && !input.read(data.data(), static_cast<std::streamsize>(size))) throw std::runtime_error("Cannot read " + actual.u8string());
+            return data;
+        }
+    } else for (auto i = archives.rbegin(); i != archives.rend(); ++i) {
+        // 117 config files can only be overridden by numbered config patches.
+        auto archiveName = key((*i)->filename.filename().u8string());
+        if (normalized.rfind("data/base/config/", 0) == 0 && archives.size() > 1
+            && archiveName != "config.rda" && archiveName.rfind("zz_patchfiles_", 0) != 0) continue;
+        const auto& files = (*i)->directory(); auto found = files.find(normalized);
+        if (found != files.end()) return (*i)->read(found->second);
+    }
+    if (optional) return {};
+    throw std::runtime_error("Game data does not contain " + path);
+}
+std::vector<File> Source::list() {
+    std::map<std::string, File> files;
+    if (extracted) {
+        loadDiskFiles(); for (const auto& file : diskFiles)
+            files[file.first] = {file.second.lexically_relative(root).generic_u8string(), file.second, fs::file_size(file.second)};
+    } else for (const auto& archive : archives) for (const auto& file : archive->directory())
+        files[file.first] = {file.second.path, archive->filename, file.second.size};
+    std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
+}
+std::string Source::signature(const std::vector<std::string>& required) {
+    nlohmann::json files = nlohmann::json::array();
+    auto add = [&](const fs::path& file) { files.push_back({file.u8string(), fs::file_size(file), fs::last_write_time(file).time_since_epoch().count()}); };
+    if (extracted) {
+        for (const auto& relative : required) {
+            auto path = root / fs::u8path(relative);
+            if (!fs::is_regular_file(path)) {
+                loadDiskFiles(); auto found = diskFiles.find(key(relative));
+                if (found != diskFiles.end()) path = found->second;
+            }
+            if (fs::is_regular_file(path)) add(path);
+            else files.push_back({relative, "missing"});
+        }
+    } else for (const auto& archive : archives) add(archive->filename);
+    return files.dump();
+}
+}

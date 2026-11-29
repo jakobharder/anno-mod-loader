@@ -70,3 +70,72 @@ Run either tool without arguments to print usage.
 Check diagnostics and the result alongside the game's [mod-loader.log](./debug.md).
 
 Note: The 117 tool uses [modinfo defaults](./options.md#options-file) and treats the main mod and explicit `-p` mods as active. It does not read the game's user options or activation list.
+
+## Read Game Archives
+
+The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
+encrypted and memory-resident blocks. `--source` accepts a single `.rda`, a folder
+of archives, a game installation containing `maindata/`, or extracted data with
+`data/` at its root. No extraction is needed before indexing.
+
+```sh
+xmltest117 -c list --source "/games/Anno 117" --filter "data/base/config/**"
+xmltest117 -c list --source config.rda --json
+xmltest117 -c read --source "/games/Anno 117" data/base/config/export/assets.xml
+xmltest117 -c extract --source config.rda --filter "**/*.xml" -o extracted
+xmltest117 -c index --source "/games/Anno 117" -o generated --cache .xmltest-cache
+```
+
+Use `xmltest1800` and its game-relative paths for Anno 1800. Existing patch,
+show and diff invocations are unchanged. `--capabilities` returns machine-readable
+feature versions so integrations can retain compatibility with older binaries.
+
+`list` reads archive directories without decompressing file contents. Paths use
+forward slashes; `--json` adds uncompressed sizes and source archive paths.
+A folder represents the effective tree: higher numbered archives override lower
+ones per file. Anno 117 configuration reads use `config.rda` followed by numbered
+`zz_patchfiles_*.rda` patches. Single archives expose only their own files.
+
+`--filter` is repeatable for `list` and `extract`; filters are combined with OR.
+Globs match the complete path without case sensitivity: `*` matches within a
+segment, `?` matches one character, and `**` spans directories. Without filters,
+all files are included. Extraction preserves game-relative paths and overwrites
+matching destination files. Empty matches return an error. Unsafe archive paths
+and symlinks below the extraction destination are rejected.
+
+`read` accepts exactly one game-relative filename and writes its original bytes
+to stdout. Diagnostics go to stderr and errors return a nonzero exit status.
+
+### GUID and Template Database
+
+`index` reads the winning `assets.xml`, `templates.xml`, property definitions,
+property defaults and datasets directly into memory in one process. It writes
+`database.json` below `-o`; `-o -` writes JSON to stdout instead. It works with
+extracted sources too, which makes archive/extracted results comparable.
+
+The version 2 JSON object contains:
+
+- `formatVersion`, `game`, `language: "english"` and `templatesResolved: true`.
+- `assets`: GUID, optional name, effective template, base-asset GUID, and serialized
+  property names. xmltest resolves vanilla template inheritance once, including
+  forward references. Cycles and missing bases remain without a template.
+  `baseAsset` remains available for inherited property capabilities.
+- `metadata`: `templates`, `properties` and `datasets` as `[key, value]` arrays,
+  compatible with the extension's serialized metadata Maps. Fields include types,
+  reference restrictions, bounds and defaults; inferred fields remain marked as
+  incomplete rather than becoming authoritative declarations.
+- `texts`: English localization GUID-to-text mappings from `texts_english.xml`,
+  when present. These IDs remain separate from asset GUIDs.
+
+There is one index format, always using English localization. VS Code uses the
+resolved vanilla templates as a fixed baseline and resolves mod-defined asset
+inheritance within the active mod context. Changing a vanilla base through a mod
+does not cause the editor to recalculate templates of vanilla descendants.
+
+`--cache <directory>` persists the database and validates source file paths,
+sizes and modification times before reuse. Missing, changed or unreadable caches
+rebuild; cache write failures do not prevent indexing. Required definition files
+must exist; English localization is optional. Individual files and resident
+blocks are limited to 4 GiB.
+
+For builds, tests and packaging, see [xmltest development](xmltest-development.md).
