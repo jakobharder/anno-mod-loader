@@ -5,6 +5,7 @@ cc_binary(
     local_defines = ["pugi=pugi8"],
     deps = [
         "//libs/modloader:interface",
+        "//libs/annocodec",
         "//cmd/annomod/modloader7",
         "//cmd/annomod/modloader8",
         "//third_party:json",
@@ -63,4 +64,13 @@ filegroup(
     name = "adapter_io",
     srcs = ["adapter_io.h"],
     visibility = ["//cmd/annomod:__subpackages__"],
+)
+
+py_test(
+    name = "fc-tests",
+    srcs = ["tests/fc_test.py"],
+    main = "tests/fc_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"] + glob(["tests/data/*"]),
+    python_version = "PY3",
 )

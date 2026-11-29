@@ -40,3 +40,10 @@ python3 release/package.py --binary /tmp/annomod --output /tmp/annomod.zip
 Release tags use `annomod-YYYY-MM-DD`; append `-<short commit>` for another build
 on the same date. annomod has no separate version. Each engine keeps its full
 loader version in `xmlops_version.h`; package provenance records the source commit.
+
+Tooling FC conversion lives in `//libs/annocodec`, with no dependency from
+xmlops or the game loader. Its CF7 format includes the length prefix used by
+AnnoFCConverter; frozen xmlops uses a different internal text representation.
+Do not route patch/diff through this codec or synchronize changes into xmlops.
+Run `python3 cmd/annomod/tests/fc_test.py /path/to/annomod` for conversion,
+validation and frozen-engine interoperability tests.

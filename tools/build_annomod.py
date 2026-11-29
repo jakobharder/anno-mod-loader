@@ -58,12 +58,14 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
         adapter = root / ('cmd/annomod/modloader' + str(game))
         adapters.append(library('modloader' + str(game), sorted(adapter.glob('*.cc')),
             [*headers, interface, root / 'third_party/json/single_include'], defines))
+    codec = library('annocodec', sorted((root / 'libs/annocodec').glob('*.cc')),
+        [root / 'third_party/pugixml/src'], ['pugi=pugi8'])
     frontend = library('annomod', sorted((root / 'cmd/annomod/src').glob('*.cc')),
         [interface, root / 'third_party/json/single_include', root / 'third_party/pugixml/src'], ['pugi=pugi8'])
     output.parent.mkdir(parents=True, exist_ok=True)
     flags = ['-static-libstdc++', '-static-libgcc'] if sys.platform == 'linux' else []
     subprocess.run([compiler, *common, *flags, str(frontend), *map(str, adapters),
-        *map(str, engines), *map(str, parsers), '-lz', '-o', str(output)], check=True)
+        *map(str, engines), str(codec), *map(str, parsers), '-lz', '-o', str(output)], check=True)
     subprocess.run([str(output), '--version'], check=True)
 
 

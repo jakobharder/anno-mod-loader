@@ -38,7 +38,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(set(game['commands']), {'patch', 'diff', 'show', 'index'})
 
     def test_help_for_every_command(self):
-        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract'):
+        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc'):
             with self.subTest(command=command):
                 result = self.run_cli(command, '--help')
                 self.assertEqual(result.returncode, 0, result.stderr)

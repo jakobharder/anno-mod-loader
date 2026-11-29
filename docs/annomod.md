@@ -99,3 +99,26 @@ must exist; English localization is optional. Individual files and resident
 blocks are limited to 4 GiB.
 
 For builds, tests and packaging, see [build instructions](annomod-development.md).
+
+## Convert FC and CF7
+
+```sh
+annomod fc --decode feedback.fc -o feedback.cf7
+annomod fc --encode feedback.cf7 -o feedback.fc --overwrite
+```
+
+Aliases `-r`, `-w`, `-o` and `-y` match the FC/CF7 options used by
+AnnoFCConverter. Without `-o`, the output uses the input basename with `.cf7`
+or `.fc`. Existing outputs require `--overwrite`; input files (including aliases)
+can never be overwritten. Failed conversions preserve existing outputs.
+
+CF7 retains AnnoFCConverter's `CDATA[<byte count> <signed int32> ...]`
+representation. Counts must match the payload and be divisible by four.
+The codec preserves surrounding XML text, whitespace and IDs; it does not run
+`$auto` ID repair. FC data is explicitly little-endian. Only FC/CF7 conversion
+is provided, not AnnoFCConverter's other game formats.
+
+Conversion uses the tooling-only `libs/annocodec` library. The in-game
+`xmlops7` and `xmlops8` readers/writers remain unchanged, and patch/diff continue
+to use those frozen implementations and their existing text representation.
+`--capabilities` advertises `fcVersion: 1` and the `fc` command.

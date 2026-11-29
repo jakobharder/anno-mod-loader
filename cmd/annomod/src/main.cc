@@ -1,6 +1,7 @@
 #include "modloader/engine.h"
 #include "game_data.h"
 #include "output.h"
+#include "fc_command.h"
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <filesystem>
@@ -23,6 +24,7 @@ using nlohmann::json;
 void help(const std::string& command = "") {
     if (command.empty()) {
         std::cout << "annomod: Anno Mod Kit\n"
+            "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
             "  annomod show <1800|117> <target> <GUID> [-o file]\n"
             "  annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
@@ -42,6 +44,11 @@ void help(const std::string& command = "") {
             "  -i, --stdin-path path     Read this mod-relative patch/include from stdin\n"
             "  -s, --no-output           Apply without writing (patch only)\n"
             "  -v, --verbose             Debug diagnostics and timings\n";
+    } else if (command == "fc") {
+        std::cout << "annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
+            "  -r, --decode    FC to AnnoFCConverter-compatible CF7\n"
+            "  -w, --encode    CF7 to FC; preserves IDs\n"
+            "  -y, --overwrite Replace existing output (never the input)\n";
     } else if (command == "show") {
         std::cout << "annomod show <1800|117> <target> <GUID> [-o file]\n";
     } else if (command == "index") {
@@ -72,9 +79,9 @@ int execute(int argc, const char** argv) {
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index"};
-            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2},
+            std::cout << json{{"tool", "annomod"}, {"gameDataVersion", 2}, {"fcVersion", 1},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
-                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract"}}}.dump() << '\n';
+                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc"}}}.dump() << '\n';
         }
         return 0;
     }
@@ -82,6 +89,7 @@ int execute(int argc, const char** argv) {
     if (argc == 3 && (std::string(argv[2]) == "--help" || std::string(argv[2]) == "-h")) {
         help(command); return 0;
     }
+    if (command == "fc") return fcCommand(argc - 2, argv + 2);
     const bool patch = command == "patch" || command == "diff" || command == "show";
     const bool data = command == "index" || command == "list" || command == "read" || command == "extract";
     if (!patch && !data) throw std::runtime_error("Unknown command '" + command + "'");

@@ -1,0 +1,1 @@
+legacy.fc was generated from legacy.cf7 using AnnoFCConverter 1.4.0, source commit 58226f3358186c509c3c4ffaa4e73f5ad22a077a (the VS Code portable build). It is an independent compatibility oracle, not output from annocodec. The legacy writer removes newlines.
