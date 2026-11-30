@@ -1,0 +1,16 @@
+<AssetList>
+   <Global>Remove globally</Global>
+   <Assets>
+      <Asset>
+         <Values>
+            <Standard>
+               <GUID>123</GUID>
+            </Standard>
+            <TestProperty>
+               <Local>Remove locally</Local>
+               <Keep>Yes</Keep>
+            </TestProperty>
+         </Values>
+      </Asset>
+   </Assets>
+</AssetList>

@@ -608,10 +608,12 @@ XmlLookup::Result XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
             node_);
     }
 
-    // An absolute branch can escape the indexed root (for example A | //B), so
-    // preserve generic XPath evaluation for those expressions.
+    // A union can contain a branch that escapes the indexed root (for example
+    // A | /B), so preserve generic XPath evaluation for union expressions and
+    // descendant searches.
     if (index && (!guid_.empty() || !property_.empty()) &&
-        speculative_path_.find("//") == std::string::npos) {
+        speculative_path_.find("//") == std::string::npos &&
+        speculative_path_.find('|') == std::string::npos) {
         try {
             auto indexed_path = speculative_path_;
             if (indexed_path.rfind("self::node()[", 0) == 0) {
