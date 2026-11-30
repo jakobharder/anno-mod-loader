@@ -10,11 +10,34 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace fs = std::filesystem;
 
 namespace xmlops8 {
+
+class XmlOperationIndex
+{
+public:
+    void AddSubtree(pugi::xml_node node);
+    void RemoveSubtree(pugi::xml_node node);
+    [[nodiscard]] std::vector<pugi::xml_node> FindGuid(std::shared_ptr<pugi::xml_document> doc,
+        const std::string& guid);
+    [[nodiscard]] std::vector<pugi::xml_node> FindProperty(std::shared_ptr<pugi::xml_document> doc,
+        const std::string& property);
+
+private:
+    bool built_ = false;
+    pugi::xml_document* document_ = nullptr;
+    using node_map_t = std::unordered_map<pugi::xml_node_struct*, pugi::xml_node>;
+    std::unordered_map<std::string, node_map_t> guids_;
+    std::unordered_map<std::string, node_map_t> properties_;
+
+    void Build(std::shared_ptr<pugi::xml_document> doc);
+    void AddAsset(pugi::xml_node asset);
+    void RemoveAsset(pugi::xml_node asset);
+};
 
 enum XmlPatchType {
     Generic, // not used atm
@@ -126,7 +149,8 @@ public:
     /// @param assetNode Start search here. Resulting asset is stored back.
     [[nodiscard]] XmlLookup::Result Select(std::shared_ptr<pugi::xml_document> doc,
         std::optional<pugi::xml_node> lookup_origin = {},
-        std::optional<pugi::xml_node>* assetNode = nullptr) const;
+        std::optional<pugi::xml_node>* assetNode = nullptr,
+        XmlOperationIndex* index = nullptr) const;
 
     [[nodiscard]] bool IsEmpty() const { return empty_path_; };
     [[nodiscard]] bool IsNegative() const { return negative_; };
@@ -190,7 +214,8 @@ public:
 
     [[nodiscard]] Type GetType() const { return type_; }
 
-    void Apply(std::shared_ptr<pugi::xml_document> doc, const XmlPatchType patch_type = XmlPatchType::Assets, const bool log_times = true);
+    void Apply(std::shared_ptr<pugi::xml_document> doc, const XmlPatchType patch_type = XmlPatchType::Assets,
+        const bool log_times = true, XmlOperationIndex* index = nullptr);
 
 public:
     static std::vector<XmlOperation> GetXmlOperations(
@@ -230,6 +255,7 @@ private:
     std::string template_;
 
     std::vector<XmlOperation> group_;
+    XmlOperationIndex* index_ = nullptr;
 
     /// @brief Check Condition XPath. Can use GUID attribute.
     //         True when nodes are found.

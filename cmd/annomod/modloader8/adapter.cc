@@ -56,7 +56,7 @@ bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) 
 }
 
 void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPath, const fs::path& patchPath,
-    const ModEnvironment& environment)
+    const ModEnvironment& environment, XmlOperationIndex* index)
 {
     XmlPatchType patch_type = XmlPatchType::Assets;
     fs::path mainPatchFile = patchPath;
@@ -96,7 +96,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
         absolute_mod_path, mod_id, &environment.variables);
     auto operations = XmlOperation::GetXmlOperations(context, mainPatchFile);
     for (auto& operation : operations) {
-        operation.Apply(doc, patch_type);
+        operation.Apply(doc, patch_type, true, index);
     }
     context->LogSlowOperationSummary();
 }
@@ -122,21 +122,22 @@ int command_show(const Parameters& params, std::ostream& out) {
 }
 
 std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params,
-    const ModEnvironment& environment) {
+    const ModEnvironment& environment, XmlOperationIndex* index) {
     // Dependency preparation logs at info; the main patch uses the requested verbosity.
     set_log_level(false);
     auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
-        apply_patch(doc, dep, patch_game_path, environment);
+        apply_patch(doc, dep, patch_game_path, environment, index);
     }
     set_log_level(params.verbose);
     return doc;
 }
 
 std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> doc,
-    const Parameters& params, const std::string& patch_content, const ModEnvironment& environment) {
+    const Parameters& params, const std::string& patch_content, const ModEnvironment& environment,
+    XmlOperationIndex* index) {
 
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
@@ -182,7 +183,7 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     auto start = std::chrono::high_resolution_clock::now();
     auto operations = XmlOperation::GetXmlOperations(context, game_path);
     for (auto& operation : operations) {
-        operation.Apply(doc, patch_type);
+        operation.Apply(doc, patch_type, true, index);
     }
     context->LogSlowOperationSummary();
 
@@ -203,10 +204,11 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
-    auto doc = _get_prepatched(params, environment);
+    XmlOperationIndex index;
+    auto doc = _get_prepatched(params, environment, &index);
     auto prepatched_doc = std::make_shared<pugi::xml_document>();
     prepatched_doc->reset(*doc);
-    doc = _patch(doc, params, patch_content, environment);
+    doc = _patch(doc, params, patch_content, environment, &index);
 
     const auto inner_extension = params.patchPath.stem().extension();
     const std::string root = prepatched_doc->document_element().name();
@@ -247,8 +249,9 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
-    auto doc = _get_prepatched(params, environment);
-    doc = _patch(doc, params, patch_content, environment);
+    XmlOperationIndex index;
+    auto doc = _get_prepatched(params, environment, &index);
+    doc = _patch(doc, params, patch_content, environment, &index);
 
     if (!params.skipOutput) {
         XmlAutoSerializer::write(doc.get(), out, params.outputFile, true);

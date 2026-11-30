@@ -45,7 +45,7 @@ public:
 
     void ApplyPatches() {
         for (auto& operation : xml_operations_) {
-            operation.Apply(input_doc_);
+            operation.Apply(input_doc_, XmlPatchType::Assets, true, &index_);
         }
     }
 
@@ -90,5 +90,6 @@ public:
 private:
     std::vector<XmlOperation> xml_operations_;
     std::shared_ptr<pugi::xml_document> input_doc_ = nullptr;
+    XmlOperationIndex index_;
     std::ostringstream test_log_;
 };
