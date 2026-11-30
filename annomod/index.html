@@ -1393,7 +1393,8 @@ annomod<span class="w"> </span>diff<span class="w"> </span><span class="m">117</
 annomod<span class="w"> </span>show<span class="w"> </span><span class="m">1800</span><span class="w"> </span>assets.xml<span class="w"> </span><span class="m">1000017</span>
 </code></pre></div>
 <p>Patch accepts the selected engine's supported XML and binary target formats.
-Diff prints changed assets before and after patching, separated by <code>##annodiff##</code>.</p>
+Diff prints changed assets before and after patching, separated by <code>##annodiff##</code>.
+Other XML targets show the full document.</p>
 <table>
 <thead>
 <tr>
@@ -1402,6 +1403,10 @@ Diff prints changed assets before and after patching, separated by <code>##annod
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>--source path</code></td>
+<td>Read the target from an RDA, archive folder, game installation or extracted data.</td>
+</tr>
 <tr>
 <td><code>-m</code>, <code>--mod path</code></td>
 <td>Mod root; repeat for additional include search roots. Default: working directory.</td>
@@ -1432,6 +1437,13 @@ Diff prints changed assets before and after patching, separated by <code>##annod
 </tr>
 </tbody>
 </table>
+<p>Targets can be ordinary files or <code>archive.rda:game-relative/path</code> references.
+Use <code>--source</code> with a game-relative target to select the winning patch archive:</p>
+<div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>show<span class="w"> </span><span class="m">1800</span><span class="w"> </span><span class="s2">"maindata/data33.rda:data/config/export/main/asset/assets.xml"</span><span class="w"> </span><span class="m">1000017</span>
+annomod<span class="w"> </span>diff<span class="w"> </span><span class="m">117</span><span class="w"> </span>data/base/config/export/assets.xml<span class="w"> </span>my-mod/data/base/config/export/assets.xml<span class="w"> </span>--source<span class="w"> </span><span class="s2">"/games/Anno 117"</span><span class="w"> </span>-m<span class="w"> </span>my-mod
+</code></pre></div>
+<p>Archive contents are read in memory; no extracted target file is written.
+Do not combine an archive-qualified target with <code>--source</code>.</p>
 <p>117 uses modinfo defaults and considers the main mod and explicit prepatch mods
 active. It does not read the game's user options or activation list.</p>
 <p>Outputs cannot overwrite inputs; failed operations preserve existing output files.

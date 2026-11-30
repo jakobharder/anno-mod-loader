@@ -1258,13 +1258,14 @@ are the matching parser and logging. Consumers must compile with the matching
 private <code>pugi=pugi7</code> or <code>pugi=pugi8</code> definition and include path. Never include
 both parser versions in one translation unit. Adapters live under
 <code>cmd/annomod/modloader7</code> and <code>modloader8</code>; their public interface has no parser types.</p>
-<p>Package the host executable:</p>
+<p>Package only the host executable for local use:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>release/package.py<span class="w"> </span>--binary<span class="w"> </span>/tmp/annomod<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod.zip
 </code></pre></div>
 <p>Set the tool version in <code>cmd/annomod/src/version.h</code>, then tag <code>v&lt;version&gt;</code>
 (e.g. <code>v3.0.0-alpha.1</code>). The release workflow builds all platforms and creates a
 draft. Embedded loader versions remain independent.</p>
-<p>The full tools bundle reuses converter releases pinned by URL and SHA-256 in
+<p>Published releases contain one tools bundle and checksum per platform.
+The tools bundle reuses converter releases pinned by URL and SHA-256 in
 <code>release/tools.lock.json</code>; no Rust or converter compilation is needed:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/fetch_converters.py<span class="w"> </span>--output<span class="w"> </span>build/converters<span class="w"> </span>--cache<span class="w"> </span>build/converter-cache
 python3<span class="w"> </span>release/bundle.py<span class="w"> </span>--annomod<span class="w"> </span>/tmp/annomod<span class="w"> </span>--converters<span class="w"> </span>build/converters<span class="w"> </span>--release-tag<span class="w"> </span>v3.0.0-alpha.1<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod-tools.zip
