@@ -120,7 +120,8 @@ pugi::xml_node XmlOperationContext::GetRoot() const
 template<typename... Args>
 void XmlOperationContext::Debug(std::string_view msg, const Args &... args) const
 {
-    spdlog::debug(msg, args...);
+    // fmt v8 checks literal format strings at compile time in C++20; msg is only known at runtime here.
+    spdlog::debug(fmt::runtime(msg), args...);
 }
 
 void XmlOperationContext::Debug(std::string_view msg, pugi::xml_node node) const
