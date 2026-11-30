@@ -52,7 +52,7 @@ bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) 
 #ifndef _WIN32
     auto stricmp = [](auto a, auto b) { return strcasecmp(a, b); };
 #endif
-    return stricmp(a.string().c_str(), b.string().c_str()) == 0;
+    return stricmp(a.u8string().c_str(), b.u8string().c_str()) == 0;
 }
 
 void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPath, const fs::path& patchPath,
@@ -67,13 +67,13 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
     else if (patchPath.filename() != "export.bin.xml"
         && patchPath.stem().extension() != ".fc"
         && patchPath.stem().extension() != ".cfg"
-        && (patchPath.filename().string().find("template") != std::string::npos
-            || patchPath.filename().string().rfind("assets", 0) == 0
+        && (patchPath.filename().u8string().find("template") != std::string::npos
+            || patchPath.filename().u8string().rfind("assets", 0) == 0
             || patchPath.stem().extension() == ".include"
             || std::string(doc->document_element().name()) == "AssetList"
             || std::string(doc->document_element().name()) == "Assets"
             || std::string(doc->document_element().name()) == "Templates")) {
-        if (patchPath.filename().string().find("template") == std::string::npos) {
+        if (patchPath.filename().u8string().find("template") == std::string::npos) {
             mainPatchFile = "data/base/config/export/assets.xml";
         }
         else {
@@ -87,7 +87,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
     if (!fs::exists(fullPath)) {
         return;
     }
-    spdlog::info("Prepatch: {}", fullPath.string());
+    spdlog::info("Prepatch: {}", fullPath.u8string());
 
     const auto mod_id = environment.ModID(modPath);
 
@@ -105,10 +105,10 @@ int command_show(const Parameters& params, std::ostream& out) {
     auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     std::string xpath;
     if (XmlAutoSerializer::getFormat(params.targetPath) == XmlAutoSerializerFormat::FormatInfoTips) {
-        xpath = "//InfoTipData[Guid='" + params.patchPath.string() + "']";
+        xpath = "//InfoTipData[Guid='" + params.patchPath.u8string() + "']";
     }
     else {
-        xpath = "//Asset[Values/Standard/GUID='" + params.patchPath.string() + "']";
+        xpath = "//Asset[Values/Standard/GUID='" + params.patchPath.u8string() + "']";
     }
 
     if (!target_doc) throw std::runtime_error("Could not read patch target");
@@ -140,14 +140,14 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
 
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
-    spdlog::debug("Game Path: {}", game_path.string());
+    spdlog::debug("Game Path: {}", game_path.u8string());
     const auto mod_id = environment.ModID(mod_path);
     const auto& variables = environment.variables;
 
     auto loader = [&mod_path, &mod_id, &variables, &patch_content, &params](const fs::path& file_path) {
         std::vector<char> buffer;
         size_t size;
-        spdlog::debug("Include: {}", file_path.string());
+        spdlog::debug("Include: {}", file_path.u8string());
 
         // handle additional paths
         fs::path search_path = mod_path;
@@ -164,7 +164,7 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
 
         // read found (or just mod_path)
         if (!XmlOperationContext::ReadFile(search_path / file_path, buffer, size)) {
-            LogError(LogContext{LogType::FileOpen, mod_id}, "Failed to open {}", file_path.string());
+            LogError(LogContext{LogType::FileOpen, mod_id}, "Failed to open {}", file_path.u8string());
             return std::shared_ptr<XmlOperationContext>{};
         }
         return std::make_shared<XmlOperationContext>(buffer.data(), size, file_path, mod_id, &variables);
@@ -195,10 +195,10 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
 }
 
 int command_diff(const Parameters& params, const std::string& patch_content, std::ostream& out) {
-    spdlog::debug("Target: {}", params.targetPath.string());
-    spdlog::debug("Patch: {}", params.patchPath.string());
+    spdlog::debug("Target: {}", params.targetPath.u8string());
+    spdlog::debug("Patch: {}", params.patchPath.u8string());
     for (auto& path : params.modPaths) {
-        spdlog::debug("Mod path: {}", path.string());
+        spdlog::debug("Mod path: {}", path.u8string());
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
@@ -239,10 +239,10 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
 }
 
 int command_patch(const Parameters& params, const std::string& patch_content, std::ostream& out) {
-    spdlog::debug("Target: {}", params.targetPath.string());
-    spdlog::debug("Patch: {}", params.patchPath.string());
+    spdlog::debug("Target: {}", params.targetPath.u8string());
+    spdlog::debug("Patch: {}", params.patchPath.u8string());
     for (auto& path : params.modPaths) {
-        spdlog::debug("Mod path: {}", path.string());
+        spdlog::debug("Mod path: {}", path.u8string());
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
