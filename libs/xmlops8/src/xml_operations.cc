@@ -1,7 +1,7 @@
 #include "xml_operations.h"
 
-#include "spdlog/spdlog.h"
 #include "str_helper.h"
+#include "xml_logging.h"
 #include "xml_pugi_helper.h"
 
 #include <algorithm>
@@ -18,10 +18,8 @@ namespace xmlops8 {
 XmlOperationContext::XmlOperationContext(const fs::path& mod_relative_path,
                                          const fs::path& mod_base_path,
                                          std::string_view mod_id,
-                                         const std::map<std::string, std::string>* variables,
-                                         std::string_view mod_name) : mod_id_(mod_id)
+                                         const std::map<std::string, std::string>* variables) : mod_id_(mod_id)
 {
-    mod_name_ = mod_name.empty() ? mod_base_path.filename().string() : mod_name;
     mod_base_path_ = mod_base_path;
     variables_ = variables;
 
@@ -30,12 +28,12 @@ XmlOperationContext::XmlOperationContext(const fs::path& mod_relative_path,
         size_t size;
         if (!ReadFile(mod_base_path / file_path, buffer, size)) {
             const auto file_path_str = file_path.string();
-            spdlog::error("{}: Failed to open {}", this->mod_name_, file_path_str);
+            logging::Error(LogContext{ LogType::FileOpen, this->mod_id_ }, "Failed to open {}", file_path_str);
             return std::shared_ptr<XmlOperationContext>{};
         }
         return std::make_shared<XmlOperationContext>(buffer.data(), size, file_path,
             this->mod_id_, this->variables_,
-            this->mod_name_, *this->include_loader_);
+            *this->include_loader_);
     };
 
     const auto loaded = (*include_loader_)(mod_relative_path);
@@ -51,11 +49,8 @@ XmlOperationContext::XmlOperationContext(const char* buffer, size_t size,
                                          const fs::path& doc_path,
                                          std::string_view mod_id,
                                          const std::map<std::string, std::string>* variables,
-                                         std::string_view mod_name,
                                          std::optional<include_loader_t> include_loader) : mod_id_(mod_id)
-{
-    mod_name_ = mod_name;
-    variables_ = variables;
+{    variables_ = variables;
 
     include_loader_ = include_loader;
     doc_path_ = doc_path.generic_string();
@@ -67,8 +62,8 @@ XmlOperationContext::XmlOperationContext(const char* buffer, size_t size,
     if (!parse_result) {
         const auto line = this->GetLine(parse_result.offset);
         const auto desc = parse_result.description();
-        spdlog::error("{}: Failed to parse: {} ({}:{})",
-                      mod_name, desc, doc_path_, line);
+        logging::Error(LogContext{ LogType::XmlParse, mod_id }, "Failed to parse: {} ({}:{})",
+                       desc, doc_path_, line);
     }
 }
 
@@ -80,7 +75,6 @@ std::shared_ptr<XmlOperationContext> XmlOperationContext::OpenInclude(const fs::
 
     auto include = (*include_loader_)(file_path);
     if (include) {
-        include->mod_name_ = mod_name_;
         include->include_loader_ = this->include_loader_;
     }
     return include;
@@ -96,12 +90,12 @@ pugi::xml_node XmlOperationContext::GetRoot() const
 {
     auto root = doc_ ? doc_->root() : pugi::xml_node{};
     if (!root) {
-        Error("Failed to get root element");
+        Error(LogType::XmlParse, "Failed to get root element");
         return {};
     }
 
     if (!root.first_child() || !pugih::equals(root.first_child(), "ModOps")) {
-        Error("Doesn't contain ModOps root node");
+        Error(LogType::XmlParse, "Doesn't contain ModOps root node");
         return {};
     }
 
@@ -111,25 +105,25 @@ pugi::xml_node XmlOperationContext::GetRoot() const
 template<typename... Args>
 void XmlOperationContext::Debug(std::string_view msg, const Args &... args) const
 {
-    spdlog::debug(msg, args...);
+    logging::LogRuntime(logging::Level::Debug, LogContext{ LogType::General, mod_id_ }, msg, args...);
 }
 
 void XmlOperationContext::Debug(std::string_view msg, pugi::xml_node node) const
 {
     const auto line = node ? GetLine(node) : 0;
-    spdlog::debug("{}: {} ({}:{})", mod_name_, msg, doc_path_, line);
+    logging::Debug(LogContext{ LogType::General, mod_id_ }, "{} ({}:{})", msg, doc_path_, line);
 }
 
-void XmlOperationContext::Warn(std::string_view msg, pugi::xml_node node) const
+void XmlOperationContext::Warn(LogType type, std::string_view msg, pugi::xml_node node) const
 {
     const auto line = node ? GetLine(node) : 0;
-    spdlog::warn("{}: {} ({}:{})", mod_name_, msg, doc_path_, line);
+    logging::Warn(LogContext{ type, mod_id_ }, "{} ({}:{})", msg, doc_path_, line);
 }
 
-void XmlOperationContext::Error(std::string_view msg, pugi::xml_node node) const
+void XmlOperationContext::Error(LogType type, std::string_view msg, pugi::xml_node node) const
 {
     const auto line = node ? GetLine(node) : 0;
-    spdlog::error("{}: {} ({}:{})", mod_name_, msg, doc_path_, line);
+    logging::Error(LogContext{ type, mod_id_ }, "{} ({}:{})", msg, doc_path_, line);
 }
 
 bool XmlOperationContext::ReadFile(const fs::path& file_path, std::vector<char>& buffer, size_t& size)
@@ -302,7 +296,7 @@ void XmlLookup::ReadPath(std::string prop_path,
                 }
             }
             else {
-                context_->Warn("Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
+                context_->Warn(LogType::XPathError, "Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
             }
         }
         else if (sscanf(prop_path.c_str(), "//Assets[Asset/Values/Standard/GUID='%d']", &g) > 0) {
@@ -323,7 +317,7 @@ void XmlLookup::ReadPath(std::string prop_path,
                 path_ = "//Asset/Values[Standard/GUID='" + guid + "']";
             }
             else {
-                context_->Warn("Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
+                context_->Warn(LogType::XPathError, "Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
             }
         }
         else if (sscanf(prop_path.c_str(), "//Values[Standard/GUID='%d']", &g) > 0) {
@@ -336,7 +330,7 @@ void XmlLookup::ReadPath(std::string prop_path,
                 path_ = "//Values[Standard/GUID='" + guid + "']";
             }
             else {
-                context_->Warn("Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
+                context_->Warn(LogType::XPathError, "Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
             }
         }
     }
@@ -481,11 +475,11 @@ void XmlOperation::ReadType(pugi::xml_node node)
 
     const auto setType = [this, &path_set](Type type, const char* path) {
         if (path_set) {
-            context_->Error("Cannot specify \"Path\" twice.", node_);
+            context_->Error(LogType::ModOpSyntax, "Cannot specify \"Path\" twice.", node_);
             return;
         }
         if (type_ != Type::None) {
-            context_->Error("Cannot specify \"Type\" twice.", node_);
+            context_->Error(LogType::ModOpSyntax, "Cannot specify \"Type\" twice.", node_);
             return;
         }
 
@@ -500,7 +494,7 @@ void XmlOperation::ReadType(pugi::xml_node node)
             const auto type = attr.as_string();
 
             if (type_ != Type::None) {
-                context_->Error("Cannot specify \"Type\" twice.", node_);
+                context_->Error(LogType::ModOpSyntax, "Cannot specify \"Type\" twice.", node_);
                 continue;
             }
 
@@ -525,12 +519,12 @@ void XmlOperation::ReadType(pugi::xml_node node)
                 type_ = Type::Merge;
             } else {
                 type_ = Type::None;
-                context_->Error(std::string{ "Unknown ModOp " } + type, node_);
+                context_->Error(LogType::ModOpSyntax, std::string{ "Unknown ModOp " } + type, node_);
             }
         }
         else if (pugih::equals(attr, "Path")) {
             if (path_set) {
-                context_->Error("Cannot specify \"Path\" twice.", node_);
+                context_->Error(LogType::ModOpSyntax, "Cannot specify \"Path\" twice.", node_);
                 continue;
             }
 
@@ -727,7 +721,7 @@ std::optional<pugi::xml_node> XmlLookup::PrepareLookupNode(
         *query = pugi::xpath_query{ path.c_str(), variables_ };
     }
     catch (const pugi::xpath_exception& e) {
-        context_->Error("Failed to parse path \"" + path_ + "\": " + e.what(), node_);
+        context_->Error(LogType::XPathError, "Failed to parse path \"" + path_ + "\": " + e.what(), node_);
         return {};
     }
 
@@ -749,9 +743,9 @@ pugi::xpath_node_set XmlLookup::ReadGuidNodes(std::shared_ptr<pugi::xml_document
                 }
             }
         } catch (const pugi::xpath_exception& e) {
-            context_->Error("Speculative path failed to find node with path \"" + GetPath() +
+            context_->Error(LogType::NodeNotFound, "Speculative path failed to find node with path \"" + GetPath() +
                        "\" " + speculative_path_, node_);
-            context_->Error(e.what());
+            context_->Error(LogType::XPathError, e.what());
         }
     }
 
@@ -771,9 +765,9 @@ pugi::xpath_node_set XmlLookup::ReadTemplateNodes(std::shared_ptr<pugi::xml_docu
                 results = node->select_nodes(speculative_path_.c_str());
             }
         } catch (const pugi::xpath_exception& e) {
-            context_->Error("Speculative path failed to find node with path \"" + GetPath() +
+            context_->Error(LogType::NodeNotFound, "Speculative path failed to find node with path \"" + GetPath() +
                        "\" " + speculative_path_, node_);
-            context_->Error(e.what());
+            context_->Error(LogType::XPathError, e.what());
         }
     }
     return results;
@@ -839,7 +833,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         results = path_.Select(doc, {}, &cached_node);
     }
     catch (const pugi::xpath_exception &e) {
-        context_->Error("Failed to select path \"" + path_.GetPath() + "\": " + e.what());
+        context_->Error(LogType::XPathError, "Failed to select path \"" + path_.GetPath() + "\": " + e.what());
         content_result.free();
         if (wrapper) {
             doc->remove_child(*wrapper);
@@ -852,7 +846,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
             context_->Debug("No matching node for Path \"{}\"", path_.GetPath());
         }
         else {
-            context_->Warn("No matching node for Path \"" + path_.GetPath() + "\"", node_);
+            context_->Warn(LogType::NodeNotFound, "No matching node for Path \"" + path_.GetPath() + "\"", node_);
         }
         results.free();
         content_result.free();
@@ -936,7 +930,7 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperations(
                 const auto property = GetXmlPropString(node, "Property");
                 std::vector<std::string> guids;
                 if (!temp.empty() + !guid.empty() + !property.empty() > 1) {
-                    doc->Error("You can use only one of `GUID`, `Property` or `Template`", node);
+                    doc->Error(LogType::ModOpSyntax, "You can use only one of `GUID`, `Property` or `Template`", node);
                 }
                 if (!guid.empty()) {
                     std::vector<std::string> guids = str::split(guid, ',');
@@ -972,7 +966,7 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperations(
                 auto group_op = XmlOperation{doc, node};
                 const auto include_context = doc->OpenInclude(relative_include_path);
                 if (!include_context || include_context->GetGenericPath().empty()) {
-                    doc->Error("Include file missing or empty: " + relative_include_path.string(), node);
+                    doc->Error(LogType::FileOpen, "Include file missing or empty: " + relative_include_path.string(), node);
                 }
                 else {
                     group_op.group_ = GetXmlOperations(include_context, game_path);
@@ -986,7 +980,6 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperations(
 }
 
 std::vector<XmlOperation> XmlOperation::GetXmlOperationsFromFile(const fs::path&    file_path,
-                                                                 std::string_view   mod_name,
                                                                  std::string_view   mod_id,
                                                                  const std::map<std::string, std::string>* variables,
                                                                  const fs::path&    game_path,
@@ -994,7 +987,7 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperationsFromFile(const fs::path&
 {
     const auto mod_relative_path = file_path.lexically_relative(mod_path);
     return GetXmlOperations(std::make_shared<XmlOperationContext>
-        (mod_relative_path, mod_path, mod_id, variables, mod_name),
+        (mod_relative_path, mod_path, mod_id, variables),
         game_path);
 }
 
@@ -1081,7 +1074,7 @@ pugi::xml_node XmlOperation::ResolveModValue(std::shared_ptr<pugi::xml_document>
                     }
                 }
                 if (selects_ancestor) {
-                    context_->Warn("\"" + lookup.GetPath() + "\" selects the ModValue's own parent", node_);
+                    context_->Warn(LogType::XPathError, "\"" + lookup.GetPath() + "\" selects the ModValue's own parent", node_);
                     if (wrapper) {
                         doc->remove_child(*wrapper);
                     }
@@ -1105,7 +1098,7 @@ pugi::xml_node XmlOperation::ResolveModValue(std::shared_ptr<pugi::xml_document>
                     }
                 }
                 else {
-                    context_->Warn("Nothing matches \"" + lookup.GetPath() + "\"");
+                    context_->Warn(LogType::NodeNotFound, "Nothing matches \"" + lookup.GetPath() + "\"");
                 }
 
                 if (wrapper) {
@@ -1187,7 +1180,7 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                 }
                 catch (const std::exception& e) {
                     // TODO not found is OK, are there other errors?
-                    context_->Warn("ModItem \"" + xpath_query + "\" not found: " + e.what(), cur_node);
+                    context_->Warn(LogType::NodeNotFound, "ModItem \"" + xpath_query + "\" not found: " + e.what(), cur_node);
                 }
 
                 cur_node.remove_attribute("Merge");
@@ -1204,14 +1197,14 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                         }
                         catch (const std::exception& e) {
                             // TODO possible?
-                            context_->Warn("ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
+                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
                         }
                         if (inserter) {
                             pugih::copy_after(cur_node, inserter).set_name("Item");
                             append_missing = false;
                         }
                         else {
-                            context_->Warn("ModItem Append=\"" + xpath_query + "\" not found", cur_node);
+                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found", cur_node);
                         }
                     }
                     else if (const auto& prepend = pugih::attrib(cur_node, "Prepend"); prepend) {
@@ -1224,14 +1217,14 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                         }
                         catch (const std::exception& e) {
                             // TODO possible?
-                            context_->Warn("ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
+                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
                         }
                         if (inserter) {
                             pugih::copy_before(cur_node, inserter).set_name("Item");
                             append_missing = false;
                         }
                         else {
-                            context_->Warn("ModItem Append=\"" + xpath_query + "\" not found", cur_node);
+                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found", cur_node);
                         }
                     }
                     else {
@@ -1240,11 +1233,11 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                 }
             }
             else {
-                context_->Warn("ModItem needs attribute 'Merge'", cur_node);
+                context_->Warn(LogType::ModOpSyntax, "ModItem needs attribute 'Merge'", cur_node);
             }
         }
         else if (!indexing_allowed) {
-            context_->Warn(std::string{name} + " is not allowed after ModItem", cur_node);
+            context_->Warn(LogType::ModOpSyntax, std::string{name} + " is not allowed after ModItem", cur_node);
             continue;
         }
         else {
@@ -1286,12 +1279,12 @@ void XmlOperation::ModOpAdd(std::shared_ptr<pugi::xml_document> doc,
                 results = lookup.Select(doc, {}, &cached_node);
             }
             catch (const pugi::xpath_exception &e) {
-                context_->Error("Failed to select path \"" + lookup.GetPath() + "\": " + e.what());
+                context_->Error(LogType::XPathError, "Failed to select path \"" + lookup.GetPath() + "\": " + e.what());
                 continue;
             }
 
             if (results.IsEmpty()) {
-                context_->Warn("BaseAssetGUID not found \"" + lookup.GetPath() + "\"", base_asset);
+                context_->Warn(LogType::NodeNotFound, "BaseAssetGUID not found \"" + lookup.GetPath() + "\"", base_asset);
             }
 
             for (auto& base_node : results.Nodes()) {
@@ -1336,7 +1329,7 @@ void XmlOperation::ModOpMerge(std::shared_ptr<pugi::xml_document> doc,
 
     auto result = lookup.Select(doc, lookup_origin);
     if (result.IsEmpty()) {
-        context_->Warn("Content \"" + lookup.GetPath() + "\" not found", node_); // TODO node_
+        context_->Warn(LogType::NodeNotFound, "Content \"" + lookup.GetPath() + "\" not found", node_); // TODO node_
         return XmlLookup::Result();
     }
 
@@ -1349,7 +1342,7 @@ void XmlOperation::ModOpMerge(std::shared_ptr<pugi::xml_document> doc,
             }
             auto mod_op_content = output_wrapper->select_node(content_tag);
             if (!mod_op_content) {
-                context_->Warn("ModOps with 'Content' attribute must be empty or contain '<ModOpContent />'", node_); // TODO node_
+                context_->Warn(LogType::ModOpSyntax, "ModOps with 'Content' attribute must be empty or contain '<ModOpContent />'", node_); // TODO node_
                 break;
             }
             else {
@@ -1385,7 +1378,7 @@ bool XmlOperation::CheckCondition(std::shared_ptr<pugi::xml_document> doc, std::
     const bool matching = result.IsMatch();
     result.free();
     if (condition_.IsNegative() == matching) {
-        context_->Debug("Condition {} ({}) doesn't match in {} ({}:{})", condition_.GetPath(), matching, context_->GetName(),
+        context_->Debug("Condition {} ({}) doesn't match in {} ({}:{})", condition_.GetPath(), matching, context_->GetModID(),
                    context_->GetGenericPath(), context_->GetLine(node_));
         return false;
     }

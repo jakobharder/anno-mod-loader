@@ -4,6 +4,8 @@ cc_library(
     includes = [
         "json/single_include",
     ],
+    # nlohmann json 3.11.2 trips MSVC C7692 on rewritten comparisons in C++20 mode; use its classic operators.
+    defines = ["JSON_HAS_THREE_WAY_COMPARISON=0"],
     visibility = ["//visibility:public"],
 )
 

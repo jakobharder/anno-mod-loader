@@ -1,5 +1,7 @@
 #include <charconv>
 #include <codecvt>
+#include <cstring>
+#include <format>
 #include <functional>
 #include <fstream>
 #include <iostream>
@@ -8,12 +10,11 @@
 #include <memory>
 #include <sstream>
 
-#include <spdlog/fmt/fmt.h>
 #include <pugixml.hpp>
 
 #include "xml_fc_reader.h"
 
-namespace fmt_alias = fmt;
+namespace fmt_alias = std;
 namespace fs = std::filesystem;
 
 namespace xmlops8 {
@@ -106,7 +107,7 @@ void FcWriter::fix_ids(pugi::xml_document* doc) {
     std::map<int, int> auto_id_map;
 
     for (auto node : doc->select_nodes("//Id")) {
-        if (strncmp(node.node().child_value(), "$auto", 5) == 0) {
+        if (std::strncmp(node.node().child_value(), "$auto", 5) == 0) {
             int id;
             if (sscanf(node.node().child_value(), "$auto(%d)", &id) > 0) {
                 auto already_mapped = auto_id_map.find(id);

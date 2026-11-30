@@ -91,3 +91,25 @@ cc_test(
         "@pugixml",
     ],
 )
+
+# Logger: file format, structured callback and mod id assignment.
+cc_test(
+    name = "logging-tests",
+    local_defines = ["pugi=pugi8"],
+    srcs = [
+        "main.cc",
+        "logging_test.cc",
+    ],
+    includes = ["."],
+    linkopts = select({
+        "@bazel_tools//src/conditions:windows": [],
+        "//conditions:default": [
+            "-lstdc++fs",
+            "-ldl",
+        ],
+    }),
+    deps = [
+        "//libs/xmlops8",
+        "@catch2//:catch2",
+    ],
+)

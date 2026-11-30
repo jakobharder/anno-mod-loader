@@ -9,9 +9,11 @@ import sys
 
 def build(root, output, build_dir, fast_float=None, jobs=4):
     compiler = os.environ.get('CXX', 'c++')
-    common = ['-std=c++17', '-O2', '-pthread']
-    if sys.platform == 'darwin' and fast_float:
-        common += ['-mmacosx-version-min=11.0']
+    # Match Bazel: retain char-based UTF-8 paths and json's classic comparisons.
+    common = ['-std=c++20', '-fno-char8_t', '-DJSON_HAS_THREE_WAY_COMPARISON=0', '-O2', '-pthread']
+    if sys.platform == 'darwin':
+        # libc++'s floating-point std::format support requires macOS 13.3.
+        common += ['-mmacosx-version-min=13.3']
     includes = [root, root / 'third_party/spdlog/include']
     interface = root / 'libs/modloader/include'
     archives = []
@@ -67,7 +69,7 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
     for source in sorted((yaml_root / 'src').glob('*.c')):
         obj = yaml_dir / (source.stem + '.o')
         subprocess.run([os.environ.get('CC', 'cc'), '-std=c99', '-O2',
-            *(['-mmacosx-version-min=11.0'] if sys.platform == 'darwin' and fast_float else []),
+            *(['-mmacosx-version-min=13.3'] if sys.platform == 'darwin' else []),
             '-DYAML_DECLARE_STATIC', '-DHAVE_CONFIG_H=1', '-I' + str(yaml_root / 'include'),
             '-c', str(source), '-o', str(obj)], check=True)
         yaml_objects.append(obj)
@@ -91,7 +93,7 @@ def main():
     parser.add_argument('--source', type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--build-dir', type=Path)
-    parser.add_argument('--fast-float-include', type=Path, help='Pinned fast_float include directory for macOS 11 compatibility')
+    parser.add_argument('--fast-float-include', type=Path, help='Optional pinned fast_float include directory for the legacy FileDB parsers')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if sys.platform == 'win32': parser.error('Use bazel build //cmd/annomod:annomod on Windows')
