@@ -3,3 +3,5 @@ build --cxxopt='-std=c++20'
 build --cxxopt='-fno-char8_t'
 # Keep each adapter's parser headers private with Bazel 6.5.
 build --experimental_cc_implementation_deps
+# Do not require users to install the build compiler's C++ runtime.
+build --linkopt=-static-libstdc++ --linkopt=-static-libgcc

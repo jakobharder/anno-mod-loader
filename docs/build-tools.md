@@ -6,11 +6,12 @@ render_macros: false
 
 Download `annomod-tools-<platform>.zip` from [releases](https://github.com/jakobharder/anno-mod-loader/releases).
 Bundles contain annomod, rdm4 and annotex for Windows x64, Linux x64 or macOS arm64.
+Linux bundles require glibc 2.35 or newer (Ubuntu 22.04+).
 
 To install and verify a pinned release:
 
 ```sh
-python3 tools/fetch_build_tools.py --version v3.0.0 --output .tools
+python3 tools/fetch_build_tools.py --version v3.0.1 --output .tools
 ```
 
 For GitHub Actions:

@@ -19,7 +19,7 @@ jobs:
         include:
           - os: windows-2022
             platform: windows-x64
-          - os: ubuntu-24.04
+          - os: ubuntu-22.04
             platform: linux-x64
           - os: macos-15
             platform: darwin-arm64
@@ -43,6 +43,12 @@ jobs:
         run: |
           bazel build //cmd/annomod:annomod -c opt
           bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
+      - name: Install Linux compiler
+        if: runner.os == 'Linux'
+        run: |
+          sudo add-apt-repository --yes ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install --yes gcc-13 g++-13
       - name: Build and test Linux
         if: runner.os == 'Linux'
         env:
@@ -86,6 +92,9 @@ jobs:
         run: |
           python tools/fetch_build_tools.py --version "$GITHUB_REF_NAME" --output "$RUNNER_TEMP/installed tools" --archive "dist/annomod-tools-${{ matrix.platform }}.zip"
           python release/bundle.py --verify-dir "$RUNNER_TEMP/installed tools" --release-tag "$GITHUB_REF_NAME"
+      - name: Verify Linux runtime baseline
+        if: runner.os == 'Linux'
+        run: python tools/verify_linux_runtime.py "$RUNNER_TEMP/installed tools/annomod" "$RUNNER_TEMP/installed tools/rdm4-bin" "$RUNNER_TEMP/installed tools/annotex"
       - name: Test release and installer contracts
         run: |
           python release/package_test.py
