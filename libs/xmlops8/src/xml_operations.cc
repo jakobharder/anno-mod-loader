@@ -60,6 +60,8 @@ XmlOperationContext::XmlOperationContext(const char* buffer, size_t size,
 
     auto parse_result = doc_->load_buffer(buffer, size);
     if (!parse_result) {
+        // pugixml can retain nodes parsed before the error.
+        doc_.reset();
         const auto line = this->GetLine(parse_result.offset);
         const auto desc = parse_result.description();
         logging::Error(LogContext{ LogType::XmlParse, mod_id }, "Failed to parse: {} ({}:{})",
@@ -88,12 +90,11 @@ size_t XmlOperationContext::GetLine(ptrdiff_t offset) const
 
 pugi::xml_node XmlOperationContext::GetRoot() const
 {
-    auto root = doc_ ? doc_->root() : pugi::xml_node{};
-    if (!root) {
-        Error(LogType::XmlParse, "Failed to get root element");
+    if (!doc_) {
         return {};
     }
 
+    const auto root = doc_->root();
     if (!root.first_child() || !pugih::equals(root.first_child(), "ModOps")) {
         Error(LogType::XmlParse, "Doesn't contain ModOps root node");
         return {};

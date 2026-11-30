@@ -1,0 +1,8 @@
+{
+    "name": "Malformed main patch applies no operations",
+    "issuesExpected": "1",
+    "expected": [
+        "/Root[count(*)=1 and Original='keep']",
+        "!/Root/Partial"
+    ]
+}
