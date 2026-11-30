@@ -12,6 +12,7 @@
 #include <map>
 #include <regex>
 #include <string>
+#include <unordered_set>
 
 namespace xmlops8 {
 
@@ -818,7 +819,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
     std::optional<pugi::xml_node> wrapper;
     std::vector<pugi::xml_node> content_nodes;
     XmlLookup::Result content_result;
-    if (content_.IsEmpty() && nodes_) {
+    if (nodes_ && content_.IsEmpty()) {
         content_nodes.insert(content_nodes.end(), nodes_->begin(), nodes_->end());
     }
     else if (GetType() != XmlOperation::Type::Remove && !content_.IsEmpty()) {
@@ -857,8 +858,57 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         return logTime(type_ == Type::Asset ? "Asset" : "ModOp");
     }
 
-    for (pugi::xpath_node xnode : results.Nodes()) {
-        pugi::xml_node game_node = xnode.node();
+    const auto& targets = results.Nodes();
+    const bool replace = type_ == Type::Replace;
+    const bool filter_overlaps = (replace || type_ == Type::Remove) && targets.size() > 1;
+    const bool check_content = replace && !content_result.IsEmpty();
+    std::vector<bool> covered_targets;
+    std::optional<pugi::xml_document> content_snapshot;
+    if (filter_overlaps || check_content) {
+        // Plan against the original tree while every XPath node handle is still valid.
+        std::unordered_set<pugi::xml_node_struct*> selected;
+        selected.reserve(targets.size());
+        for (auto target : targets) {
+            const auto node = target.node();
+            if (node.parent()) {
+                selected.insert(node.internal_object());
+            }
+        }
+
+        const auto within_target = [&selected](pugi::xml_node node) {
+            for (; node; node = node.parent()) {
+                if (selected.count(node.internal_object())) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        if (filter_overlaps) {
+            covered_targets.resize(targets.size());
+            for (size_t i = 0; i < targets.size(); ++i) {
+                covered_targets[i] = within_target(targets[i].node().parent());
+            }
+        }
+        if (check_content) {
+            // Keep borrowed content alive outside the document being edited.
+            pugi::xml_node snapshot_root;
+            for (auto& node : content_nodes) {
+                if (within_target(node)) {
+                    if (!snapshot_root) {
+                        snapshot_root = content_snapshot.emplace().append_child("Content");
+                    }
+                    node = snapshot_root.append_copy(node);
+                }
+            }
+        }
+    }
+
+    for (size_t i = 0; i < targets.size(); ++i) {
+        if (!covered_targets.empty() && covered_targets[i]) {
+            continue;
+        }
+        pugi::xml_node game_node = targets[i].node();
 
         if (GetType() == XmlOperation::Type::Merge) {
             ModOpMerge(doc, game_node, content_nodes, cached_node, patch_type);

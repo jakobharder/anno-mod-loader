@@ -1,0 +1,4 @@
+<Root>
+    <Parent><Child>remove</Child></Parent>
+    <Keep><Child>keep</Child></Keep>
+</Root>

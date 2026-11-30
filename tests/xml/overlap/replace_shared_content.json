@@ -1,0 +1,7 @@
+{
+    "name": "Replace can reuse Content from an earlier target",
+    "expected": [
+        "/Root[count(*)=2 and count(Payload[@Key='source'][Value='keep'])=2]",
+        "!/Root/First | /Root/Second"
+    ]
+}

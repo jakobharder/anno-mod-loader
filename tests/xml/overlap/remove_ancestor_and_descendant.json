@@ -1,0 +1,7 @@
+{
+    "name": "Remove handles overlapping XPath targets",
+    "expected": [
+        "/Root[count(*)=1]/Keep[Child='keep']",
+        "!/Root/Parent"
+    ]
+}
