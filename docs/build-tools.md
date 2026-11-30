@@ -10,7 +10,7 @@ Bundles contain annomod, rdm4 and annotex for Windows x64, Linux x64 or macOS ar
 To install and verify a pinned release:
 
 ```sh
-python3 tools/fetch_build_tools.py --version v3.0.0-alpha.1 --output .tools
+python3 tools/fetch_build_tools.py --version v3.0.0 --output .tools
 ```
 
 For GitHub Actions:

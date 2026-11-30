@@ -123,4 +123,4 @@ jobs:
           version="${RELEASE_TAG#v}"
           prerelease=()
           if [[ "$is_prerelease" == true ]]; then prerelease=(--prerelease); fi
-          gh release create "$RELEASE_TAG" dist/annomod-tools-*.zip dist/annomod-tools-*.zip.sha256 --verify-tag --draft "${prerelease[@]}" --title "Anno Mod Kit v${version}" --generate-notes
+          gh release create "$RELEASE_TAG" dist/annomod-tools-*.zip dist/annomod-tools-*.zip.sha256 --verify-tag --draft "${prerelease[@]}" --title "annomod v${version}" --generate-notes
