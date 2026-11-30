@@ -43,7 +43,6 @@ jobs:
         run: |
           bazel build //cmd/annomod:annomod -c opt
           bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
-          python release/package.py --binary bazel-bin/cmd/annomod/annomod.exe --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test Linux
         if: runner.os == 'Linux'
         env:
@@ -52,7 +51,6 @@ jobs:
         run: |
           bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/annomod:annomod -c opt
           bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
-          python3 release/package.py --binary bazel-bin/cmd/annomod/annomod --output dist/annomod-${{ matrix.platform }}.zip --release-tag "$GITHUB_REF_NAME"
       - name: Build and test macOS
         if: runner.os == 'macOS'
         run: |
@@ -62,6 +60,7 @@ jobs:
           python3 cmd/annomod/tests/rdp_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/fc_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/archive_target_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_zip_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_glob_test.py "$RUNNER_TEMP/annomod"
@@ -71,7 +70,6 @@ jobs:
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 1800
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 117
           python3 release/package_test.py
-          python3 release/package.py --binary "$RUNNER_TEMP/annomod" --output dist/annomod-${{ matrix.platform }}.zip --extra-license "$RUNNER_TEMP/fast_float/LICENSE-MIT" --release-tag "$GITHUB_REF_NAME"
       - name: Fetch pinned converter release builds
         run: python tools/fetch_converters.py --output "$RUNNER_TEMP/converters" --cache "$RUNNER_TEMP/converter-cache"
       - name: Package native build-tools bundle
@@ -96,8 +94,10 @@ jobs:
           python tools/tests/fetch_converters_test.py
       - uses: actions/upload-artifact@v4
         with:
-          name: annomod-${{ matrix.platform }}
-          path: dist/annomod-*
+          name: annomod-tools-${{ matrix.platform }}
+          path: |
+            dist/annomod-tools-${{ matrix.platform }}.zip
+            dist/annomod-tools-${{ matrix.platform }}.zip.sha256
           if-no-files-found: error
   release:
     needs: build
@@ -123,4 +123,4 @@ jobs:
           version="${RELEASE_TAG#v}"
           prerelease=()
           if [[ "$is_prerelease" == true ]]; then prerelease=(--prerelease); fi
-          gh release create "$RELEASE_TAG" dist/* --verify-tag --draft "${prerelease[@]}" --title "Anno Mod Kit v${version}" --generate-notes
+          gh release create "$RELEASE_TAG" dist/annomod-tools-*.zip dist/annomod-tools-*.zip.sha256 --verify-tag --draft "${prerelease[@]}" --title "Anno Mod Kit v${version}" --generate-notes
