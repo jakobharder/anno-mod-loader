@@ -996,7 +996,7 @@ pugi::xpath_node_set XmlLookup::ReadTemplateNodes(std::shared_ptr<pugi::xml_docu
 void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType patch_type,
     const bool log_times, XmlOperationIndex* index)
 {
-    index_ = index;
+    index_ = patch_type == XmlPatchType::Assets ? index : nullptr;
     auto start = std::chrono::high_resolution_clock::now();
     auto logTime = [&start, &log_times, this](const char* group = "ModOp") {
         if (log_times) {
@@ -1019,7 +1019,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         do {
             const bool log_times_group = log_times && remaining_repeats == max_repeat_;
             for (auto& modop : group_) {
-                modop.Apply(doc, patch_type, log_times_group, index);
+                modop.Apply(doc, patch_type, log_times_group, index_);
             }
             remaining_repeats--;
         } while (remaining_repeats > 0 && CheckCondition(doc, cached_node));

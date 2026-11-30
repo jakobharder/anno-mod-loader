@@ -43,9 +43,9 @@ public:
         }
     }
 
-    void ApplyPatches() {
+    void ApplyPatches(XmlPatchType patch_type = XmlPatchType::Assets) {
         for (auto& operation : xml_operations_) {
-            operation.Apply(input_doc_, XmlPatchType::Assets, true, &index_);
+            operation.Apply(input_doc_, patch_type, true, &index_);
         }
     }
 

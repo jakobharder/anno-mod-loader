@@ -1,0 +1,7 @@
+{
+    "name": "InfoTip GUID lookup is not routed through the asset index",
+    "patchType": "InfoTips",
+    "expected": [
+        "/InfoTips/InfoTipData[Guid='123456789']/Added[text()='Yes']"
+    ]
+}

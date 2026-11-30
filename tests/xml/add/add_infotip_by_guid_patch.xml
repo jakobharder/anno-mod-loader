@@ -1,0 +1,5 @@
+<ModOps>
+   <ModOp Type="add" GUID="123456789" Path=".">
+      <Added>Yes</Added>
+   </ModOp>
+</ModOps>

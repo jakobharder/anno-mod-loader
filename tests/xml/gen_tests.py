@@ -39,7 +39,8 @@ def main():
 
 
 
-                    f.write("runner.ApplyPatches();\n")
+                    patch_type = data.get("patchType", "Assets")
+                    f.write(f"runner.ApplyPatches(XmlPatchType::{patch_type});\n")
                     f.write("INFO(runner.DumpXml());")
                     f.write("INFO(runner.DumpLog());")
 
