@@ -288,7 +288,7 @@ void XmlOperationIndex::Build(std::shared_ptr<pugi::xml_document> doc)
 {
     guids_.clear();
     properties_.clear();
-    document_ = doc.get();
+    document_ = doc;
     built_ = true;
     AddSubtree(doc->root());
 }
@@ -354,7 +354,7 @@ void XmlOperationIndex::RemoveSubtree(pugi::xml_node node)
 std::vector<pugi::xml_node> XmlOperationIndex::FindGuid(std::shared_ptr<pugi::xml_document> doc,
     const std::string& guid)
 {
-    if (!built_ || document_ != doc.get()) {
+    if (!built_ || document_.lock() != doc) {
         Build(doc);
     }
     const auto entry = guids_.find(guid);
@@ -369,7 +369,7 @@ std::vector<pugi::xml_node> XmlOperationIndex::FindGuid(std::shared_ptr<pugi::xm
 std::vector<pugi::xml_node> XmlOperationIndex::FindProperty(std::shared_ptr<pugi::xml_document> doc,
     const std::string& property)
 {
-    if (!built_ || document_ != doc.get()) {
+    if (!built_ || document_.lock() != doc) {
         Build(doc);
     }
     const auto entry = properties_.find(property);

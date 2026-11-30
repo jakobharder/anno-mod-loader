@@ -29,7 +29,7 @@ public:
 
 private:
     bool built_ = false;
-    pugi::xml_document* document_ = nullptr;
+    std::weak_ptr<pugi::xml_document> document_;
     using node_map_t = std::unordered_map<pugi::xml_node_struct*, pugi::xml_node>;
     std::unordered_map<std::string, node_map_t> guids_;
     std::unordered_map<std::string, node_map_t> properties_;
