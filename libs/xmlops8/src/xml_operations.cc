@@ -226,6 +226,22 @@ void EraseNode(Map& map, const std::string& key, pugi::xml_node node)
     }
 }
 
+void SortDocumentOrder(std::vector<pugi::xml_node>& nodes)
+{
+    std::vector<pugi::xpath_node> xpath_nodes;
+    xpath_nodes.reserve(nodes.size());
+    for (const auto node : nodes) {
+        xpath_nodes.emplace_back(node);
+    }
+    pugi::xpath_node_set ordered{xpath_nodes.data(), xpath_nodes.data() + xpath_nodes.size()};
+    ordered.sort();
+    nodes.clear();
+    nodes.reserve(ordered.size());
+    for (const auto node : ordered) {
+        nodes.push_back(node.node());
+    }
+}
+
 } // namespace
 
 void XmlOperationIndex::Build(std::shared_ptr<pugi::xml_document> doc)
@@ -306,6 +322,7 @@ std::vector<pugi::xml_node> XmlOperationIndex::FindGuid(std::shared_ptr<pugi::xm
     if (entry != guids_.end()) {
         for (const auto& [_, node] : entry->second) result.push_back(node);
     }
+    SortDocumentOrder(result);
     return result;
 }
 
@@ -608,6 +625,9 @@ XmlLookup::Result XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
                 std::vector<pugi::xpath_node> nodes;
                 auto roots = !guid_.empty() ? index->FindGuid(doc, guid_)
                                             : index->FindProperty(doc, property_);
+                if (!guid_.empty() && roots.size() > 1) {
+                    roots.resize(1);
+                }
                 if (assetNode) {
                     *assetNode = roots.empty() ? std::optional<pugi::xml_node>{}
                                                : std::optional<pugi::xml_node>{AssetAncestor(roots.front())};
