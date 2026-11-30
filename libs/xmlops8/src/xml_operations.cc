@@ -242,6 +242,46 @@ void SortDocumentOrder(std::vector<pugi::xml_node>& nodes)
     }
 }
 
+class IndexMutation
+{
+public:
+    IndexMutation(XmlOperationIndex* index, pugi::xml_node target, XmlOperation::Type type) : index_(index)
+    {
+        if (!index_) {
+            return;
+        }
+
+        root_ = AssetAncestor(target);
+        if (root_) {
+            restore_ = root_ != target || (type != XmlOperation::Type::Remove && type != XmlOperation::Type::Replace);
+        }
+        else if (type == XmlOperation::Type::Merge || type == XmlOperation::Type::Remove ||
+                 type == XmlOperation::Type::Replace) {
+            root_ = target;
+            restore_ = type == XmlOperation::Type::Merge;
+        }
+
+        if (root_) {
+            index_->RemoveSubtree(root_);
+        }
+    }
+
+    IndexMutation(const IndexMutation&) = delete;
+    IndexMutation& operator=(const IndexMutation&) = delete;
+
+    ~IndexMutation()
+    {
+        if (index_ && root_ && restore_) {
+            index_->AddSubtree(root_);
+        }
+    }
+
+private:
+    XmlOperationIndex* index_ = nullptr;
+    pugi::xml_node root_;
+    bool restore_ = false;
+};
+
 } // namespace
 
 void XmlOperationIndex::Build(std::shared_ptr<pugi::xml_document> doc)
@@ -1151,14 +1191,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
             continue;
         }
         pugi::xml_node game_node = targets[i].node();
-        const auto indexed_asset = index_ ? AssetAncestor(game_node) : pugi::xml_node{};
-        const bool target_is_asset = indexed_asset == game_node;
-        if (indexed_asset) {
-            index_->RemoveSubtree(indexed_asset);
-        }
-        else if (index_ && (type_ == Type::Merge || type_ == Type::Remove || type_ == Type::Replace)) {
-            index_->RemoveSubtree(game_node);
-        }
+        IndexMutation index_mutation{index_, game_node, type_};
 
         if (GetType() == XmlOperation::Type::Merge) {
             ModOpMerge(doc, game_node, content_nodes, cached_node, patch_type);
@@ -1201,13 +1234,6 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
                 if (index_) index_->AddSubtree(result_node);
             }
             pugih::remove(game_node);
-        }
-
-        if (index_ && indexed_asset && (!target_is_asset || (type_ != Type::Remove && type_ != Type::Replace))) {
-            index_->AddSubtree(indexed_asset);
-        }
-        else if (index_ && !indexed_asset && type_ == Type::Merge) {
-            index_->AddSubtree(game_node);
         }
     }
 
