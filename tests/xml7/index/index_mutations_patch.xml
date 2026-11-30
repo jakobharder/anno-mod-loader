@@ -1,0 +1,30 @@
+<ModOps>
+  <ModOp GUID="100" Type="add" Path="Values/Standard">
+    <IndexBuilt />
+  </ModOp>
+  <ModOp GUID="100" Type="replace" Path="Values/Standard/GUID">
+    <GUID>200</GUID>
+  </ModOp>
+  <ModOp GUID="200" Type="add" Path="Values/Standard">
+    <RenamedGuidFound />
+  </ModOp>
+  <ModOp GUID="100" Type="add" Path="Values/Standard" AllowNoMatch="1">
+    <StaleGuidFound />
+  </ModOp>
+  <ModOp Type="add" Path="/AssetList/Assets">
+    <Asset>
+      <Values>
+        <Standard>
+          <GUID>300</GUID>
+        </Standard>
+      </Values>
+    </Asset>
+  </ModOp>
+  <ModOp GUID="300" Type="add" Path="Values/Standard">
+    <AddedGuidFound />
+  </ModOp>
+  <ModOp GUID="200" Type="remove" Path="/" />
+  <ModOp GUID="200" Type="add" Path="Values/Standard" AllowNoMatch="1">
+    <RemovedGuidFound />
+  </ModOp>
+</ModOps>

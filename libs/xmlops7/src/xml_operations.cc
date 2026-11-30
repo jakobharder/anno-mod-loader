@@ -164,6 +164,150 @@ XmlOperationContext::offset_data_t XmlOperationContext::BuildOffsetData(const ch
     return result;
 }
 
+namespace {
+
+bool IsAsset(pugi::xml_node node)
+{
+#ifdef _WIN32
+    return _stricmp(node.name(), "Asset") == 0;
+#else
+    return strcasecmp(node.name(), "Asset") == 0;
+#endif
+}
+
+pugi::xml_node AssetAncestor(pugi::xml_node node)
+{
+    for (; node; node = node.parent()) {
+        if (IsAsset(node)) {
+            return node;
+        }
+    }
+    return {};
+}
+
+void AddUncoveredSubtree(XmlOperationIndex* index, pugi::xml_node node)
+{
+    if (index && !AssetAncestor(node.parent())) {
+        index->AddSubtree(node);
+    }
+}
+
+} // namespace
+
+void XmlOperationIndex::Build(std::shared_ptr<pugi::xml_document> doc)
+{
+    guids_.clear();
+    document_ = doc;
+    built_ = true;
+    AddSubtree(doc->root());
+}
+
+void XmlOperationIndex::AddAsset(pugi::xml_node asset)
+{
+    const auto guid = asset.child("Values").child("Standard").child("GUID");
+    if (guid) {
+        guids_[guid.child_value()][asset.internal_object()] = asset;
+    }
+}
+
+void XmlOperationIndex::RemoveAsset(pugi::xml_node asset)
+{
+    const auto guid = asset.child("Values").child("Standard").child("GUID");
+    if (!guid) {
+        return;
+    }
+    const auto entry = guids_.find(guid.child_value());
+    if (entry == guids_.end()) {
+        return;
+    }
+    entry->second.erase(asset.internal_object());
+    if (entry->second.empty()) {
+        guids_.erase(entry);
+    }
+}
+
+void XmlOperationIndex::AddSubtree(pugi::xml_node node)
+{
+    if (!built_ || !node) {
+        return;
+    }
+    if (IsAsset(node)) {
+        AddAsset(node);
+        return;
+    }
+    for (const auto child : node.children()) {
+        AddSubtree(child);
+    }
+}
+
+void XmlOperationIndex::RemoveSubtree(pugi::xml_node node)
+{
+    if (!built_ || !node) {
+        return;
+    }
+    if (IsAsset(node)) {
+        RemoveAsset(node);
+        return;
+    }
+    for (const auto child : node.children()) {
+        RemoveSubtree(child);
+    }
+}
+
+std::optional<pugi::xml_node> XmlOperationIndex::FindUniqueGuid(
+    std::shared_ptr<pugi::xml_document> doc, const std::string& guid)
+{
+    if (!built_ || document_.lock() != doc) {
+        Build(doc);
+    }
+    const auto entry = guids_.find(guid);
+    if (entry == guids_.end() || entry->second.size() != 1) {
+        return {};
+    }
+    return entry->second.begin()->second;
+}
+
+namespace {
+
+class IndexMutation
+{
+public:
+    IndexMutation(XmlOperationIndex* index, pugi::xml_node target, XmlOperation::Type type) : index_(index)
+    {
+        if (!index_) {
+            return;
+        }
+        root_ = AssetAncestor(target);
+        if (root_) {
+            restore_ = root_ != target || (type != XmlOperation::Remove && type != XmlOperation::Replace);
+        }
+        else if (type == XmlOperation::Merge || type == XmlOperation::Remove || type == XmlOperation::Replace) {
+            root_ = target;
+            restore_ = type == XmlOperation::Merge;
+        }
+        if (root_) {
+            index_->RemoveSubtree(root_);
+        }
+    }
+
+    IndexMutation(const IndexMutation&) = delete;
+    IndexMutation& operator=(const IndexMutation&) = delete;
+
+    ~IndexMutation()
+    {
+        if (index_ && root_ && restore_) {
+            index_->AddSubtree(root_);
+        }
+    }
+
+private:
+    XmlOperationIndex* index_ = nullptr;
+    pugi::xml_node root_;
+    bool restore_ = false;
+};
+
+} // namespace
+
 XmlLookup::XmlLookup() { }
 
 XmlLookup::XmlLookup(const std::string& path,
@@ -209,10 +353,11 @@ XmlLookup::XmlLookup(const std::string& path,
     ReadPath(read_path, guid_, template_);
 }
 
-pugi::xpath_node_set XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc, std::optional<pugi::xml_node>* assetNode, bool strict) const
+pugi::xpath_node_set XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
+    std::optional<pugi::xml_node>* assetNode, bool strict, XmlOperationIndex* index) const
 {
     try {
-        auto results = ReadGuidNodes(doc, assetNode);
+        auto results = ReadGuidNodes(doc, assetNode, index);
         if (!results.empty() || (strict && !guid_.empty())) {
             return results;
         }
@@ -523,7 +668,8 @@ std::optional<pugi::xml_node> XmlLookup::FindTemplate(std::shared_ptr<pugi::xml_
     return FindTemplate(temp, doc->root());
 }
 
-pugi::xpath_node_set XmlLookup::ReadGuidNodes(std::shared_ptr<pugi::xml_document> doc, std::optional<pugi::xml_node>* assetNode) const
+pugi::xpath_node_set XmlLookup::ReadGuidNodes(std::shared_ptr<pugi::xml_document> doc,
+    std::optional<pugi::xml_node>* assetNode, XmlOperationIndex* index) const
 {
     pugi::xpath_node_set results;
     std::optional<pugi::xml_node> node;
@@ -531,7 +677,9 @@ pugi::xpath_node_set XmlLookup::ReadGuidNodes(std::shared_ptr<pugi::xml_document
     if (!guid_.empty()) {
         try {
             auto cached = (assetNode && *assetNode) ? FindAsset(guid_, **assetNode) : std::optional<pugi::xml_node>{};
-            node = cached ? cached : FindAsset(guid_, doc->root());
+            auto indexed = (!cached && index) ? index->FindUniqueGuid(doc, guid_) : std::optional<pugi::xml_node>{};
+            auto verified = indexed ? FindAsset(guid_, *indexed) : std::optional<pugi::xml_node>{};
+            node = cached ? cached : (verified ? verified : FindAsset(guid_, doc->root()));
             if (node) {
                 if (speculative_path_ != "*") {
                     results = node->select_nodes(speculative_path_.c_str());
@@ -568,8 +716,10 @@ pugi::xpath_node_set XmlLookup::ReadTemplateNodes(std::shared_ptr<pugi::xml_docu
     return results;
 }
 
-void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set<std::string>& mod_ids)
+void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc,
+    const std::set<std::string>& mod_ids, XmlOperationIndex* index)
 {
+    index_ = index;
     auto start = std::chrono::high_resolution_clock::now();
     auto logTime = [&start, this](const char* group = "ModOp") {
         auto end = std::chrono::high_resolution_clock::now();
@@ -586,7 +736,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set
     if (type_ == Type::Group) {
         // logTime();
         for (auto& modop : group_) {
-            modop.Apply(doc, mod_ids);
+            modop.Apply(doc, mod_ids, index_);
         }
         logTime("Group");
         return;
@@ -596,7 +746,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set
 
     std::vector<pugi::xml_node> content_nodes;
     if (type_ != Type::Remove && !content_.IsEmpty()) {
-        pugi::xpath_node_set result = content_.Select(doc);
+        pugi::xpath_node_set result = content_.Select(doc, nullptr, false, index_);
         if (result.empty()) {
             doc_->Warn("No matching node for path \"" + content_.GetPath() + "\"", node_);
             return logTime();
@@ -632,7 +782,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set
 
     try {
         doc_->Debug("Looking up {}", path_.GetPath());
-        auto results = path_.Select(doc, &cachedNode);
+        auto results = path_.Select(doc, &cachedNode, false, index_);
         if (results.empty()) {
             if (allow_no_match_) {
                 doc_->Debug("No matching node for Path \"{}\"", path_.GetPath());
@@ -648,6 +798,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set
 
         for (pugi::xpath_node xnode : results) {
             pugi::xml_node game_node = xnode.node();
+            IndexMutation index_mutation{index_, game_node, type_};
             if (GetType() == XmlOperation::Type::Merge) {
                 if (!content_nodes.empty() && content_nodes.size() == 1 &&
                     strcmp(content_nodes.begin()->name(), game_node.name()) == 0) {
@@ -661,20 +812,24 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, const std::set
             } else if (GetType() == XmlOperation::Type::AddNextSibling) {
                 for (auto &&node : content_nodes) {
                     game_node = game_node.parent().insert_copy_after(node, game_node);
+                    AddUncoveredSubtree(index_, game_node);
                 }
             } else if (GetType() == XmlOperation::Type::AddPrevSibling) {
                 for (auto &&node : content_nodes) {
-                    game_node.parent().insert_copy_before(node, game_node);
+                    auto result_node = game_node.parent().insert_copy_before(node, game_node);
+                    AddUncoveredSubtree(index_, result_node);
                 }
             } else if (GetType() == XmlOperation::Type::Add) {
                 for (auto &node : content_nodes) {
-                    game_node.append_copy(node);
+                    auto result_node = game_node.append_copy(node);
+                    AddUncoveredSubtree(index_, result_node);
                 }
             } else if (GetType() == XmlOperation::Type::Remove) {
                 game_node.parent().remove_child(game_node);
             } else if (GetType() == XmlOperation::Type::Replace) {
                 for (auto &node : content_nodes) {
-                    game_node.parent().insert_copy_after(node, game_node);
+                    auto result_node = game_node.parent().insert_copy_after(node, game_node);
+                    AddUncoveredSubtree(index_, result_node);
                 }
                 game_node.parent().remove_child(game_node);
             }
@@ -848,7 +1003,8 @@ void XmlOperation::RecursiveMerge(pugi::xml_node game_node, pugi::xml_node patch
             }
         }
         else {
-            root_node.append_copy(cur_node);
+            auto result_node = root_node.append_copy(cur_node);
+            AddUncoveredSubtree(index_, result_node);
         }
     }
 }
@@ -865,7 +1021,7 @@ bool XmlOperation::CheckCondition(std::shared_ptr<pugi::xml_document> doc, std::
         matching = mod_ids.end() != mod_ids.find(condition_.GetPath());
     }
     else {
-        matching = !condition_.Select(doc, &cachedNode, true).empty();
+        matching = !condition_.Select(doc, &cachedNode, true, index_).empty();
     }
 
     if (condition_.IsNegative() == matching) {

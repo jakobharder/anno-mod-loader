@@ -37,6 +37,13 @@ def main():
                             f.write("mod_ids.insert(\"" + modid + "\");\n")
 
                     f.write("runner.ApplyPatches(mod_ids);\n")
+                    f.write("TestRunner baseline(\"%s\", \"%s\", \"%s\");\n" %
+                            (os.path.join("tests", "xml7", test_type).replace(
+                                "\\", "/"), base_name_input.replace("\\", "/"),
+                             base_name_patch.replace("\\", "/")))
+                    f.write("baseline.ApplyPatches(mod_ids, false);\n")
+                    f.write("CHECK(runner.DumpXml() == baseline.DumpXml());")
+                    f.write("CHECK(runner.DumpIssues() == baseline.DumpIssues());")
                     f.write("INFO(runner.DumpXml());")
                     f.write("INFO(runner.DumpLog());")
 

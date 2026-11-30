@@ -35,13 +35,13 @@ public:
         }
     }
 
-    void ApplyPatches(const std::set<std::string>& mod_ids) {
+    void ApplyPatches(const std::set<std::string>& mod_ids, bool use_index = true) {
         for (auto& id: mod_ids) {
             spdlog::debug("{}", id);
         }
 
         for (auto& operation : xml_operations_) {
-            operation.Apply(input_doc_, mod_ids);
+            operation.Apply(input_doc_, mod_ids, use_index ? &index_ : nullptr);
         }
     }
 
@@ -80,11 +80,24 @@ public:
         return test_log_.str();
     }
 
+    std::string DumpIssues() {
+        std::string result;
+        std::istringstream lines{test_log_.str()};
+        for (std::string line; std::getline(lines, line);) {
+            if (line.find("[warning]") != std::string::npos ||
+                line.find("[error]") != std::string::npos) {
+                result += line + '\n';
+            }
+        }
+        return result;
+    }
+
     ~TestRunner() {
         spdlog::drop("test_logger");
     }
 private:
     std::vector<XmlOperation> xml_operations_;
     std::shared_ptr<pugi::xml_document> input_doc_ = nullptr;
+    XmlOperationIndex index_;
     std::ostringstream test_log_;
 };
