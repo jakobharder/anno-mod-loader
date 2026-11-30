@@ -11,6 +11,8 @@
 
 namespace xmlops7 {
 
+constexpr size_t kMaxModOpTargets = 5000;
+
 std::vector<std::string> StrSplit(const std::string& input, char delimiter) {
     std::vector<std::string> result;
 
@@ -793,6 +795,14 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc,
             else {
                 doc_->Warn("No matching node for Path \"" + path_.GetPath() + "\"", node_);
             }
+            if (wrapper) {
+                doc->remove_child(*wrapper);
+            }
+            return logTime();
+        }
+        if (results.size() > kMaxModOpTargets) {
+            doc_->Error("ModOp Path \"" + path_.GetPath() + "\" selected " +
+                std::to_string(results.size()) + " nodes; refusing to modify more than 5000 targets", node_);
             if (wrapper) {
                 doc->remove_child(*wrapper);
             }

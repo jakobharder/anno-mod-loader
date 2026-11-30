@@ -32,6 +32,8 @@ bool IsSlowAssetGuidPath(std::string_view path)
 
 } // namespace
 
+constexpr size_t kMaxModOpTargets = 5000;
+
 XmlOperationContext::XmlOperationContext(const fs::path& mod_relative_path,
                                          const fs::path& mod_base_path,
                                          std::string_view mod_id,
@@ -1145,6 +1147,17 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
     }
 
     const auto& targets = results.Nodes();
+    if (targets.size() > kMaxModOpTargets) {
+        context_->Error(LogType::ExcessiveTargets,
+            "ModOp Path \"" + path_.GetPath() + "\" selected " + std::to_string(targets.size()) +
+            " nodes; refusing to modify more than 5000 targets", node_);
+        results.free();
+        content_result.free();
+        if (wrapper) {
+            doc->remove_child(*wrapper);
+        }
+        return logTime(type_ == Type::Asset ? "Asset" : "ModOp");
+    }
     const bool replace = type_ == Type::Replace;
     const bool filter_overlaps = (replace || type_ == Type::Remove) && targets.size() > 1;
     const bool check_content = replace && !content_result.IsEmpty();

@@ -19,6 +19,7 @@ enum class LogType : std::uint8_t {
     ModOpSyntax,      // invalid ModOp structure: unknown op, duplicate or conflicting attributes
     XPathError,       // invalid xpath or failed path evaluation
     NodeNotFound,     // path or lookup matched nothing
+    ExcessiveTargets, // ModOp path selected an unusually large mutation target set
     ModInfo,          // modinfo.json missing or invalid
     MissingDependency, // other_mod_id is the missing dependency
     Incompatible,     // other_mod_id is the conflicting mod
