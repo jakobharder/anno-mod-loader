@@ -10,7 +10,7 @@ Bundles contain annomod, rdm4 and annotex for Windows x64, Linux x64 or macOS ar
 To install and verify a pinned release:
 
 ```sh
-python3 tools/fetch_build_tools.py --version v3.0.0-alpha.1 --output .tools
+python3 tools/fetch_build_tools.py --version v3.0.0 --output .tools
 ```
 
 For GitHub Actions:
@@ -27,6 +27,7 @@ For GitHub Actions:
 Use `mods/` for normal packages (`{name}-{version}.zip`), `shared/` for standalone
 shared packages (`{id}.zip`), and `sub/` for bundled components. Either selection
 may be empty. Packaging checks README version notes; ordinary builds do not.
+Generated CFG/IFO/FC XML uses CRLF; copied files retain their original bytes.
 
 See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for action inputs
 and its tools pin, [anno-modio-upload](https://github.com/jakobharder/anno-modio-upload)

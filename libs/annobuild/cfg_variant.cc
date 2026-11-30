@@ -1,4 +1,4 @@
-#include "build.h"
+#include "internal.h"
 #include "libs/annocodec/fc.h"
 #include <yaml.h>
 #include <pugixml.hpp>
@@ -268,7 +268,7 @@ void loadXml(pugi::xml_document& doc, const fs::path& path) {
 std::string xmlText(const pugi::xml_document& doc) {
     std::ostringstream stream;
     doc.save(stream,"",pugi::format_raw | pugi::format_no_declaration);
-    return stream.str();
+    return xmlCrlf(stream.str());
 }
 fs::path stem(const fs::path& path, const std::string& ending) {
     auto name=path.filename().u8string();

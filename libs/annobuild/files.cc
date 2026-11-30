@@ -7,6 +7,17 @@
 #include <stdexcept>
 
 namespace annobuild {
+std::string xmlCrlf(const std::string& text) {
+    std::string result;
+    result.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] == '\r' || text[i] == '\n') {
+            if (text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') ++i;
+            result += "\r\n";
+        } else result += text[i];
+    }
+    return result;
+}
 std::string readFile(const fs::path& path) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) throw std::runtime_error("Cannot read " + path.u8string());
