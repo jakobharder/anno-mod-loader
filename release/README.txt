@@ -4,13 +4,14 @@ Run annomod --help for commands and annomod --version for the tool and embedded 
 Use annomod.exe on Windows. Extract this ZIP before running it.
 annomod uses semantic versioning from v3, as the successor to xmltest2.
 Embedded loader versions remain independent of the annomod version.
-provenance.json records the tool version, engine versions, build revision and executable SHA-256.
-Third-party licenses are under licenses/.
-
-The optional annomod-tools-<platform>.zip bundle also contains rdm4-bin and annotex.
-Its manifest.json records all tool versions, source revisions and payload SHA-256s.
+Releases provide one annomod-tools-<platform>.zip bundle containing annomod,
+rdm4-bin and annotex. manifest.json records tool versions, source revisions and
+payload SHA-256s. Third-party licenses are under licenses/.
 Use tools/fetch_build_tools.py or the setup-annomod action to verify and install it.
-Bundle version pins all three executables together; see docs/build-tools.md.
+See docs/build-tools.md for setup.
+
+Local annomod-only packages use provenance.json to record the tool version,
+engine versions, build revision and executable SHA-256.
 
 Build and optionally archive mods in one command:
   annomod build "mods/**/modinfo.json" --output out --package "{name}-{version}.zip"

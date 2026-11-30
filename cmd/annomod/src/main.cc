@@ -1,5 +1,8 @@
 #include "modloader/engine.h"
 #include "game_data.h"
+#include "rda.h"
+#include <algorithm>
+#include <cctype>
 #include "output.h"
 #include "fc_command.h"
 #include "version.h"
@@ -36,7 +39,7 @@ void help(const std::string& command = "") {
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
-            "  annomod show <1800|117> <target> <GUID> [-o file]\n"
+            "  annomod show <1800|117> <target> <GUID> [-o file] [--source path]\n"
             "  annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
             "  annomod list --source <source> [--filter glob] [--json]\n"
             "  annomod read --source <source> <game-relative-path>\n"
@@ -62,6 +65,7 @@ void help(const std::string& command = "") {
             "Development.DeployPath (or legacy out) uses ${annoMods} for --output.\n";
     } else if (command == "patch" || command == "diff") {
         std::cout << "annomod " << command << " <1800|117> <target> <patch> [options]\n"
+            "  --source path            Read target from RDA/game/extracted source\n"
             "  -m, --mod directory       Mod root (repeatable; default: working directory)\n"
             "  -p, --prepatch directory  Apply prerequisite mod first (repeatable, ordered)\n"
             "  -o, --output file         Output (patch default: patched.<target extension>; diff: stdout)\n"
@@ -78,7 +82,7 @@ void help(const std::string& command = "") {
         std::cout << "annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  Typed RDP particle arrays to/from raw .rdp.xml (simplification is handled by the editor).\n";
     } else if (command == "show") {
-        std::cout << "annomod show <1800|117> <target> <GUID> [-o file]\n";
+        std::cout << "annomod show <1800|117> <target> <GUID> [-o file] [--source path]\n";
     } else if (command == "index") {
         std::cout << "annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
             "Combined assets, resolved vanilla templates, metadata and English texts.\n";
@@ -107,7 +111,7 @@ int execute(int argc, const char** argv) {
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index", "build"};
-            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1},
+            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
                 {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build"}}}.dump() << '\n';
         }
@@ -136,6 +140,7 @@ int execute(int argc, const char** argv) {
     modloader::Request request;
     request.command = command == "show" ? modloader::Action::Show :
         command == "diff" ? modloader::Action::Diff : modloader::Action::Patch;
+    std::filesystem::path source;
     std::vector<std::string> positional;
     std::set<std::string> supplied;
     bool stdinMain = false, literal = false;
@@ -151,6 +156,7 @@ int execute(int argc, const char** argv) {
         if (literal) positional.push_back(arg);
         else if (arg == "--") literal = true;
         else if (arg == "-o" || arg == "--output") { once("output"); request.outputFile = std::filesystem::u8path(value()); }
+        else if (arg == "--source") { once("source"); source = std::filesystem::u8path(value()); }
         else if (arg == "-m" || arg == "--mod") {
             if (command == "show") throw std::runtime_error("--mod is only valid for patch/diff");
             request.modPaths.push_back(std::filesystem::u8path(value()));
@@ -171,7 +177,21 @@ int execute(int argc, const char** argv) {
     }
     if (positional.size() != 2) throw std::runtime_error("Specify target and " + std::string(command == "show" ? "GUID" : "patch file"));
     if (request.skipOutput && !request.outputFile.empty()) throw std::runtime_error("--no-output and --output cannot be combined");
-    request.targetPath = std::filesystem::u8path(positional[0]);
+    // Recognize the archive delimiter before treating the target as a native path.
+    // In particular, the drive colon in C:\games\data.rda:member is not a delimiter.
+    auto target = positional[0], folded = target;
+    std::transform(folded.begin(), folded.end(), folded.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+    const auto delimiter = folded.find(".rda:");
+    if (delimiter != std::string::npos) {
+        if (!source.empty()) throw std::runtime_error("Use either --source or an archive-qualified target");
+        source = std::filesystem::u8path(target.substr(0, delimiter + 4));
+        target = target.substr(delimiter + 5);
+        if (!std::filesystem::is_regular_file(source)) throw std::runtime_error("Cannot read archive " + source.u8string());
+    }
+    request.targetPath = std::filesystem::u8path(source.empty() ? target : gamedata::safePath(target));
+    if (!source.empty()) {
+        request.readTarget = [source, target] { return gamedata::Source(source).read(target); };
+    }
     request.patchPath = std::filesystem::u8path(positional[1]);
     if (command == "show" && (positional[1].empty() || positional[1].find_first_not_of("0123456789") != std::string::npos))
         throw std::runtime_error("GUID must contain only digits");
@@ -182,10 +202,23 @@ int execute(int argc, const char** argv) {
     std::string content;
     if (request.useStdin) content.assign(std::istreambuf_iterator<char>(std::cin), {});
     if (!request.skipOutput && !request.outputFile.empty()) {
-        for (const auto& input : {request.targetPath, command == "show" ? request.targetPath : request.patchPath}) {
+        for (const auto& input : {source.empty() ? request.targetPath : source,
+                                 command == "show" ? (source.empty() ? request.targetPath : source) : request.patchPath}) {
             std::error_code error;
             if (std::filesystem::equivalent(request.outputFile, input, error))
                 throw std::runtime_error("Output must not overwrite an input file");
+        }
+    }
+    if (!request.skipOutput && !request.outputFile.empty() && std::filesystem::exists(request.outputFile)
+        && !source.empty() && std::filesystem::is_directory(source)) {
+        // Output may not replace any source entry, including an archive discovered under maindata.
+        std::set<std::filesystem::path> inputs;
+        for (const auto& input : gamedata::Source(source).inputs()) inputs.insert(input);
+        inputs.insert(source / request.targetPath);
+        for (const auto& input : inputs) {
+            std::error_code error;
+            if (std::filesystem::equivalent(request.outputFile, input, error))
+                throw std::runtime_error("Output must not overwrite a source file");
         }
     }
     std::unique_ptr<OutputFile> output;

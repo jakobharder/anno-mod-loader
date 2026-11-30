@@ -34,7 +34,7 @@ private `pugi=pugi7` or `pugi=pugi8` definition and include path. Never include
 both parser versions in one translation unit. Adapters live under
 `cmd/annomod/modloader7` and `modloader8`; their public interface has no parser types.
 
-Package the host executable:
+Package only the host executable for local use:
 
 ```sh
 python3 release/package.py --binary /tmp/annomod --output /tmp/annomod.zip
@@ -44,7 +44,8 @@ Set the tool version in `cmd/annomod/src/version.h`, then tag `v<version>`
 (e.g. `v3.0.0-alpha.1`). The release workflow builds all platforms and creates a
 draft. Embedded loader versions remain independent.
 
-The full tools bundle reuses converter releases pinned by URL and SHA-256 in
+Published releases contain one tools bundle and checksum per platform.
+The tools bundle reuses converter releases pinned by URL and SHA-256 in
 `release/tools.lock.json`; no Rust or converter compilation is needed:
 
 ```sh

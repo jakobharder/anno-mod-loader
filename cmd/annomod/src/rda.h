@@ -46,6 +46,7 @@ public:
     explicit Source(const fs::path& path);
     std::vector<char> read(const std::string& path, bool optional = false);
     std::vector<File> list();
+    std::vector<fs::path> inputs();
     std::string signature(const std::vector<std::string>& paths);
 private:
     fs::path root;

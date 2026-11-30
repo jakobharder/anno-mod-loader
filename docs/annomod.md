@@ -14,9 +14,11 @@ annomod show 1800 assets.xml 1000017
 
 Patch accepts the selected engine's supported XML and binary target formats.
 Diff prints changed assets before and after patching, separated by `##annodiff##`.
+Other XML targets show the full document.
 
 Option | Description
 --- | ---
+`--source path` | Read the target from an RDA, archive folder, game installation or extracted data.
 `-m`, `--mod path` | Mod root; repeat for additional include search roots. Default: working directory.
 `-p`, `--prepatch path` | Apply prerequisite mods first, in the supplied order.
 `-o`, `--output path` | Patch output defaults to `patched` plus the target extension; diff/show default to stdout.
@@ -24,6 +26,17 @@ Option | Description
 `--stdin` | Read the named patch from stdin.
 `-i`, `--stdin-path path` | Read a specific mod-relative patch/include from stdin instead.
 `-v`, `--verbose` | Detailed diagnostics and timings.
+
+Targets can be ordinary files or `archive.rda:game-relative/path` references.
+Use `--source` with a game-relative target to select the winning patch archive:
+
+```sh
+annomod show 1800 "maindata/data33.rda:data/config/export/main/asset/assets.xml" 1000017
+annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/export/assets.xml --source "/games/Anno 117" -m my-mod
+```
+
+Archive contents are read in memory; no extracted target file is written.
+Do not combine an archive-qualified target with `--source`.
 
 117 uses modinfo defaults and considers the main mod and explicit prepatch mods
 active. It does not read the game's user options or activation list.

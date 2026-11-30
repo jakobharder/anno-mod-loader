@@ -1,6 +1,7 @@
 #pragma once
 // Private tool helpers: compiled separately against each adapter's parser.
 #include "pugixml.hpp"
+#include "modloader/engine.h"
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/base_sink.h>
 #include <atomic>
@@ -42,17 +43,22 @@ private:
 };
 
 template<class Serializer>
-std::shared_ptr<pugi::xml_document> readTarget(const std::filesystem::path& path) {
-    if (!std::filesystem::is_regular_file(path)) throw std::runtime_error("Cannot read target " + path.u8string());
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) throw std::runtime_error("Cannot read target " + path.u8string());
-    const auto length = file.tellg();
-    if (length < 0 || static_cast<std::uintmax_t>(length) > static_cast<std::uintmax_t>(std::numeric_limits<std::streamsize>::max()))
-        throw std::runtime_error("Cannot determine target size " + path.u8string());
-    std::vector<char> data(static_cast<size_t>(length));
-    file.seekg(0);
-    if (!file.read(data.data(), static_cast<std::streamsize>(data.size())))
-        throw std::runtime_error("Cannot read target " + path.u8string());
+std::shared_ptr<pugi::xml_document> readTarget(const modloader::Request& request) {
+    const auto& path = request.targetPath;
+    std::vector<char> data;
+    if (request.readTarget) data = request.readTarget();
+    else {
+        if (!std::filesystem::is_regular_file(path)) throw std::runtime_error("Cannot read target " + path.u8string());
+        std::ifstream file(path, std::ios::binary | std::ios::ate);
+        if (!file) throw std::runtime_error("Cannot read target " + path.u8string());
+        const auto length = file.tellg();
+        if (length < 0 || static_cast<std::uintmax_t>(length) > static_cast<std::uintmax_t>(std::numeric_limits<std::streamsize>::max()))
+            throw std::runtime_error("Cannot determine target size " + path.u8string());
+        data.resize(static_cast<size_t>(length));
+        file.seekg(0);
+        if (!file.read(data.data(), static_cast<std::streamsize>(data.size())))
+            throw std::runtime_error("Cannot read target " + path.u8string());
+    }
     if (path.filename() == "export.bin" || path.extension() == ".fc") {
         auto document = Serializer::read(data.data(), data.size(), path);
         if (!document) throw std::runtime_error("Cannot decode target " + path.u8string());
