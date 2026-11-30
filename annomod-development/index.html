@@ -1241,11 +1241,14 @@ bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span
 </code></pre></div>
 <p>Windows requires Visual Studio C++ tools and Bazelisk. On Linux, add
 <code>--noworkspace_rc --bazelrc=.linux.bazelrc</code> immediately after <code>bazel</code>.</p>
-<p>Without Bazel on macOS/Linux (C/C++17 compilers and system zlib headers required):</p>
+<p>Without Bazel on macOS/Linux (C++20 compilers with <code>std::format</code> support and
+system zlib headers required; use GCC 13 or newer on Linux):</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/build_annomod.py<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod
 </code></pre></div>
-<p>For macOS 11 compatibility, pass <code>--fast-float-include &lt;pinned-fast_float&gt;/include</code>.
-VSCode's native build recipe supplies its pinned fast_float automatically.</p>
+<p>macOS builds require macOS 13.3 or newer for libc++'s floating-point formatting.
+<code>--fast-float-include &lt;pinned-fast_float&gt;/include</code> optionally supplies the legacy
+FileDB float parser; VSCode's native build recipe supplies its pinned fast_float
+automatically.</p>
 <p>From the sibling <code>vscode-anno</code> checkout:</p>
 <div class="highlight"><pre><span></span><code>npm<span class="w"> </span>run<span class="w"> </span>tools:build<span class="w"> </span>--<span class="w"> </span>--only<span class="w"> </span>annomod<span class="w"> </span>--annomod-source<span class="w"> </span>../anno-mod-loader
 npm<span class="w"> </span>run<span class="w"> </span>compile
