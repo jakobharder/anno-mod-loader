@@ -278,7 +278,7 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
             return false;
         }), files.end());
         if (action == "static") for (const auto& file : files) { checkCancelled(); writeFile(output / file, readFile(mod.root / file)); }
-        else if (action == "cf7") for (const auto& file : files) { checkCancelled(); auto target = file; target.replace_extension(".fc"); writeFile(output / target, annocodec::encodeFc(readFile(mod.root / file))); }
+        else if (action == "cf7") for (const auto& file : files) { checkCancelled(); auto target = file; target.replace_extension(".fc"); writeFile(output / target, annocodec::encodeFc(xmlCrlf(readFile(mod.root / file)))); }
         else if (action == "cfgyaml") convertCfgYaml(context, files, entry);
         else if (action == "rdpxml") convertRdp(context, files, entry);
         else if (action == "gltf") convertGltf(context, files, entry);

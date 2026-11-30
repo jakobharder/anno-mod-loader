@@ -1,5 +1,6 @@
 """Native CFG YAML variants and raw/simplified RDP build integration."""
 import json
+import struct
 from pathlib import Path
 import subprocess
 import sys
@@ -55,6 +56,33 @@ class BuildConverters(unittest.TestCase):
         result = self.run_cli(command, '--decode', source, '-o', target, '--overwrite')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return target.read_text()
+
+    def test_generated_xml_uses_crlf_and_preserves_fc_payloads_and_static_files(self):
+        mixed = '<Config>\n<Value>base</Value>\r<Empty/>\r\n</Config>\n'
+        self.write('data/base.cfg', '').write_bytes(mixed.encode())
+        self.write('data/base.ifo', '').write_bytes(mixed.encode())
+        cf7 = b'<DummyRoot>\n<Payload>CDATA[12 10 13 2573]</Payload>\r</DummyRoot>\r\n'
+        self.write('data/base.cf7', '').write_bytes(cf7)
+        self.write('data/variant.cfg.yaml', 'variant: {source: base.cfg}')
+        self.write('data/copied.xml', '').write_bytes(mixed.encode())
+        self.write('data/copied.fc', '').write_bytes(b'unchanged\n\r\r\n\x00')
+        self.metadata([{'action': 'cfgyaml', 'pattern': 'data/*.cfg.yaml'},
+                       {'action': 'cf7', 'pattern': 'data/base.cf7'},
+                       {'action': 'static', 'pattern': 'data/copied.*'}])
+        self.build()
+        payload = b'CDATA[' + struct.pack('<4i', 12, 10, 13, 2573) + b']'
+        for name in ('variant.cfg', 'variant.ifo', 'variant.fc', 'base.fc'):
+            with self.subTest(name=name):
+                data = self.output(name).read_bytes()
+                if name.endswith('.fc'):
+                    self.assertEqual(data.count(payload), 1)
+                    data = data.replace(payload, b'payload')
+                self.assertIn(b'\r\n', data)
+                text = data.replace(b'\r\n', b'')
+                self.assertNotIn(b'\r', text)
+                self.assertNotIn(b'\n', text)
+        for name in ('copied.xml', 'copied.fc'):
+            self.assertEqual(self.output(name).read_bytes(), (self.mod / 'data' / name).read_bytes())
 
     def test_flow_yaml_anchors_set_all_add_first_remove_first_and_fragments(self):
         self.write('data/base.cfg', '<Config><Groups><Config><Name>roof</Name><Value>old</Value><Drop>x</Drop></Config><Config><Name>roof</Name><Value>old</Value><Drop>y</Drop></Config></Groups></Config><Other>keep</Other>')

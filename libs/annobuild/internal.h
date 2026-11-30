@@ -13,6 +13,8 @@ public:
     CancellationScope& operator=(const CancellationScope&) = delete;
 };
 void checkCancelled();
+// Normalize generated XML text before encoding any binary payloads.
+std::string xmlCrlf(const std::string& text);
 fs::path executableDirectory();
 fs::path executablePath();
 fs::path resolveTool(const std::string& name, const fs::path& overridePath);
