@@ -1,7 +1,5 @@
 #include "pugixml.hpp"
-#include "spdlog/sinks/ostream_sink.h"
-#include "spdlog/spdlog.h"
-
+#include "libs/xmlops8/src/xml_logging.h"
 #include "xml_operations.h"
 
 #include "catch2/catch.hpp"
@@ -22,20 +20,18 @@ public:
     TestRunner(std::string_view mod_base_path, std::string_view input, std::string_view patch,
             std::map<std::string, std::string>* mod_options) {
         {
-            auto sink = std::make_shared<spdlog::sinks::ostream_sink_st>(test_log_);
-            auto test_logger = std::make_shared<spdlog::logger>("test_logger", sink);
-            test_logger->set_pattern("[%l] %v");
-            test_logger->set_level(spdlog::level::debug);
-            spdlog::set_default_logger(test_logger);
+            logging::SetSink(logging::MakeStreamSink(test_log_));
+            logging::SetTimestamps(false);
+            logging::SetLevel(logging::Level::Debug);
         }
         {
             mod_options->emplace(std::string{"test-mod"}, std::string{"true"});
 
             for (auto& option : *mod_options) {
-                spdlog::debug("Option ${}={}", option.first, option.second);
+                logging::Debug("Option ${}={}", option.first, option.second);
             }
 
-            xml_operations_ = XmlOperation::GetXmlOperationsFromFile(fs::absolute(patch), "",
+            xml_operations_ = XmlOperation::GetXmlOperationsFromFile(fs::absolute(patch),
                 "test-mod",
                 mod_options,
                 input,
@@ -89,7 +85,7 @@ public:
     }
 
     ~TestRunner() {
-        spdlog::drop("test_logger");
+        logging::Reset();
     }
 private:
     std::vector<XmlOperation> xml_operations_;

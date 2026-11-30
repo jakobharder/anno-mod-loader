@@ -1,0 +1,151 @@
+#include "xml_operations.h"
+#include "xml_operations_log.h"
+#include "libs/xmlops8/src/xml_logging.h"
+
+#include "catch2/catch.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+struct Entry {
+    xmlops8::LogLevel level;
+    xmlops8::LogType type;
+    std::string mod_id;
+    std::string other_mod_id;
+    std::string message;
+};
+
+// Restores logger defaults (stdout, Info, no observer) when a test ends.
+struct LoggerGuard {
+    ~LoggerGuard() { xmlops8::logging::Reset(); }
+};
+
+std::string ReadAll(const std::filesystem::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    std::stringstream content;
+    content << file.rdbuf();
+    return content.str();
+}
+
+} // namespace
+
+TEST_CASE("log file lines keep the established format", "[logging]")
+{
+    LoggerGuard guard;
+    const auto root = std::filesystem::temp_directory_path() / "xmlops-logging-test";
+    const auto path = root / "nested" / "mod-loader.log";
+
+    REQUIRE(xmlops8::InitLog(path));
+    xmlops8::LogInfo({ .mod_id = "" }, "a {} message {0}");
+    xmlops8::LogWarn({ .mod_id = "my-mod" }, "warned");
+    xmlops8::LogError({ .mod_id = "" }, "failed");
+    xmlops8::logging::Debug("not written");
+    xmlops8::logging::Reset(); // closes the file
+
+    const auto content = ReadAll(path);
+#ifdef _WIN32
+    const std::string eol = "\r\n";
+#else
+    const std::string eol = "\n";
+#endif
+    const std::regex line(R"(\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}\] \[(\w+)\] ([^\r\n]*))");
+    std::vector<std::pair<std::string, std::string>> parsed;
+    for (std::sregex_iterator it(content.begin(), content.end(), line), end; it != end; ++it) {
+        parsed.emplace_back((*it)[1], (*it)[2]);
+    }
+
+    REQUIRE(parsed.size() == 3);
+    CHECK(parsed[0] == std::make_pair(std::string("info"), std::string("a {} message {0}"))); // verbatim
+    CHECK(parsed[1] == std::make_pair(std::string("warning"), std::string("my-mod: warned"))); // mod id prefix
+    CHECK(parsed[2] == std::make_pair(std::string("error"), std::string("failed")));
+    CHECK(content.size() >= eol.size());
+    CHECK(content.compare(content.size() - eol.size(), eol.size(), eol) == 0);
+
+    std::filesystem::remove_all(root);
+}
+
+TEST_CASE("init reports an unopenable log file", "[logging]")
+{
+    LoggerGuard guard;
+    const auto root = std::filesystem::temp_directory_path() / "xmlops-logging-test-dir";
+    std::filesystem::create_directories(root);
+    CHECK_FALSE(xmlops8::InitLog(root)); // a directory can't be opened as file
+    std::filesystem::remove_all(root);
+}
+
+TEST_CASE("log callback receives level, mod id and message", "[logging]")
+{
+    LoggerGuard guard;
+    std::ostringstream text;
+    xmlops8::logging::SetSink(xmlops8::logging::MakeStreamSink(text));
+    xmlops8::logging::SetTimestamps(false);
+
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    xmlops8::LogInfo({ .mod_id = "" }, "generic");
+    xmlops8::LogWarn({ .mod_id = "mod-a" }, "problem {}");
+    xmlops8::LogError({ .mod_id = "mod-b" }, "boom");
+    xmlops8::LogError({ xmlops8::LogType::Incompatible, "mod-c", "mod-x" }, "{}: {} {}", "formatted", 42, std::string_view{"args"});
+    xmlops8::logging::Debug("below level"); // filtered like in the file
+
+    REQUIRE(entries.size() == 4);
+    CHECK(entries[3].mod_id == "mod-c");
+    CHECK(entries[3].type == xmlops8::LogType::Incompatible);
+    CHECK(entries[3].other_mod_id == "mod-x");
+    CHECK(entries[0].type == xmlops8::LogType::General);
+    CHECK(entries[0].other_mod_id.empty());
+    CHECK(entries[3].message == "formatted: 42 args");
+    CHECK(entries[0].level == xmlops8::LogLevel::Info);
+    CHECK(entries[0].mod_id.empty());
+    CHECK(entries[0].message == "generic");
+    CHECK(entries[1].level == xmlops8::LogLevel::Warning);
+    CHECK(entries[1].mod_id == "mod-a");
+    CHECK(entries[1].message == "problem {}");
+    CHECK(entries[2].level == xmlops8::LogLevel::Error);
+    CHECK(entries[2].mod_id == "mod-b");
+    CHECK(entries[2].message == "boom");
+
+    // The line has the mod id prefix, the callback message doesn't.
+    CHECK(text.str().find("[warning] mod-a: problem {}") != std::string::npos);
+    CHECK(text.str().find("[info] generic") != std::string::npos);
+
+    xmlops8::SetLogCallback({});
+    xmlops8::LogError({ .mod_id = "mod-d" }, "after removal");
+    CHECK(entries.size() == 4);
+}
+
+TEST_CASE("xml operation messages are assigned to their mod", "[logging]")
+{
+    LoggerGuard guard;
+    std::ostringstream text;
+    xmlops8::logging::SetSink(xmlops8::logging::MakeStreamSink(text));
+    xmlops8::logging::SetTimestamps(false);
+
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    const std::string broken = "<ModOps><Unclosed></ModOps";
+    std::map<std::string, std::string> variables;
+    xmlops8::XmlOperationContext context(broken.data(), broken.size(), "data/a.xml", "my-mod-id", &variables);
+
+    REQUIRE(entries.size() == 1);
+    CHECK(entries[0].level == xmlops8::LogLevel::Error);
+    CHECK(entries[0].mod_id == "my-mod-id");
+    CHECK(entries[0].type == xmlops8::LogType::XmlParse);
+    CHECK(entries[0].message.rfind("Failed to parse: ", 0) == 0);
+    CHECK(entries[0].message.find("(data/a.xml:") != std::string::npos);
+    CHECK(text.str().find("[error] my-mod-id: " + entries[0].message) == 0);
+}

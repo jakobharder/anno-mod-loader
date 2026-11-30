@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pugixml.hpp"
+#include "xml_operations_log.h"
 
 #include <filesystem>
 #include <functional>
@@ -29,13 +30,11 @@ public:
     XmlOperationContext(const fs::path& mod_relative_path,
                         const fs::path& mod_base_path,
                         std::string_view mod_id,
-                        const std::map<std::string, std::string>* variables,
-                        std::string_view mod_name = {});
+                        const std::map<std::string, std::string>* variables);
     XmlOperationContext(const char* buffer, size_t size,
                         const fs::path& doc_path,
                         std::string_view mod_id,
                         const std::map<std::string, std::string>* variables,
-                        std::string_view mod_name = {},
                         std::optional<include_loader_t> include_loader = {});
 
     [[nodiscard]] std::shared_ptr<XmlOperationContext> OpenInclude(const fs::path& file_path) const;
@@ -49,19 +48,17 @@ public:
     [[nodiscard]] pugi::xml_node GetRoot() const;
     [[nodiscard]] fs::path GetPath() const { return doc_path_; }
     [[nodiscard]] const std::string& GetGenericPath() const { return doc_path_; }
-    [[nodiscard]] const std::string& GetName() const { return mod_name_; }
     [[nodiscard]] const std::map<std::string, std::string>* GetVariables() const { return variables_; }
     [[nodiscard]] const std::string& GetModID() const { return mod_id_; };
 
     template<typename... Args> void Debug(std::string_view msg, const Args &... args) const;
     void Debug(std::string_view msg, pugi::xml_node node) const;
-    void Warn(std::string_view msg, pugi::xml_node node = {}) const;
-    void Error(std::string_view msg, pugi::xml_node node = {}) const;
+    void Warn(LogType type, std::string_view msg, pugi::xml_node node = {}) const;
+    void Error(LogType type, std::string_view msg, pugi::xml_node node = {}) const;
 
     [[nodiscard]] static bool ReadFile(const fs::path& file_path, std::vector<char>& buffer, size_t& size);
 
 private:
-    std::string mod_name_;
     std::filesystem::path mod_base_path_;
 
     const std::string mod_id_;
@@ -190,7 +187,6 @@ public:
         std::optional<pugi::xml_object_range<pugi::xml_node_iterator>> nodes = {});
     static std::vector<XmlOperation> GetXmlOperationsFromFile(
         const fs::path&     file_path,
-        std::string_view    mod_name,
         std::string_view    mod_id,
         const std::map<std::string, std::string>* variables,
         const fs::path&     game_path,

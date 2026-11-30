@@ -2,6 +2,7 @@
 #include <array>
 #include <charconv>
 #include <codecvt>
+#include <format>
 #include <functional>
 #include <fstream>
 #include <iostream>
@@ -14,12 +15,11 @@
 #include <string_view>
 #include <system_error>
 
-#include <spdlog/fmt/fmt.h>
 #include <pugixml.hpp>
 
 #include "xml_filedb_reader.h"
 
-namespace fmt_alias = fmt;
+namespace fmt_alias = std;
 namespace fs = std::filesystem;
 
 namespace xmlops8 {

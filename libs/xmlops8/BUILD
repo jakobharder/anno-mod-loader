@@ -4,6 +4,6 @@ cc_library(
     hdrs = glob(["include/**/*.h", "src/**/*.h"]),
     includes = ["include"],
     local_defines = ["pugi=pugi8"],
-    deps = ["//third_party:spdlog", "@pugixml"],
+    deps = ["@pugixml"],
     visibility = ["//visibility:public"],
 )

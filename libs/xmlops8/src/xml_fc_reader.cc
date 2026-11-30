@@ -1,5 +1,6 @@
 #include <charconv>
 #include <codecvt>
+#include <format>
 #include <functional>
 #include <fstream>
 #include <iostream>
@@ -8,12 +9,11 @@
 #include <memory>
 #include <sstream>
 
-#include <spdlog/fmt/fmt.h>
 #include <pugixml.hpp>
 
 #include "xml_fc_reader.h"
 
-namespace fmt_alias = fmt;
+namespace fmt_alias = std;
 namespace fs = std::filesystem;
 
 namespace xmlops8 {

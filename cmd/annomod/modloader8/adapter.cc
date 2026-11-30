@@ -1,6 +1,7 @@
 #include "xml_operations.h"
 #include "xmlops_version.h"
 #include "xml_auto_serializer.h"
+#include "libs/xmlops8/src/xml_logging.h"
 
 #include "pugixml.hpp"
 #include "spdlog/spdlog.h"
@@ -23,6 +24,29 @@
 namespace modloader8_detail {
 using namespace xmlops8;
 using Parameters = modloader::Request;
+
+// annomod's own messages go through spdlog, the library has its own logger (same line format, stdout).
+// Keep both at the same verbosity.
+void set_log_level(bool verbose) {
+    spdlog::set_level(verbose ? spdlog::level::debug : spdlog::level::info);
+    logging::SetLevel(verbose ? logging::Level::Debug : logging::Level::Info);
+}
+
+// Remembers whether xmlops8 logged an error (the counterpart of modloader_tools::Diagnostics for the library logger).
+class LibraryErrors {
+public:
+    LibraryErrors() {
+        SetLogCallback([this](LogLevel level, const LogContext&, std::string_view) {
+            if (level == LogLevel::Error) failed_ = true;
+        });
+    }
+    LibraryErrors(const LibraryErrors&) = delete;
+    LibraryErrors& operator=(const LibraryErrors&) = delete;
+    ~LibraryErrors() { SetLogCallback({}); }
+    bool failed() const { return failed_; }
+private:
+    bool failed_ = false;
+};
 
 bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) {
 #ifndef _WIN32
@@ -63,7 +87,6 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
 
     auto operations = XmlOperation::GetXmlOperationsFromFile(fullPath,
         mod_id,
-        mod_id,
         &environment.variables,
         mainPatchFile,
         fs::absolute(modPath));
@@ -95,14 +118,14 @@ int command_show(const Parameters& params, std::ostream& out) {
 std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params,
     const ModEnvironment& environment) {
     // Dependency preparation logs at info; the main patch uses the requested verbosity.
-    spdlog::set_level(spdlog::level::info);
+    set_log_level(false);
     auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
         apply_patch(doc, dep, patch_game_path, environment);
     }
-    spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
+    set_log_level(params.verbose);
     return doc;
 }
 
@@ -112,11 +135,10 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
     spdlog::debug("Game Path: {}", game_path.string());
-    const auto mod_name = "annomod";
     const auto mod_id = environment.ModID(mod_path);
     const auto& variables = environment.variables;
 
-    auto loader = [&mod_path, &mod_id, &variables, &mod_name, &patch_content, &params](const fs::path& file_path) {
+    auto loader = [&mod_path, &mod_id, &variables, &patch_content, &params](const fs::path& file_path) {
         std::vector<char> buffer;
         size_t size;
         spdlog::debug("Include: {}", file_path.string());
@@ -131,19 +153,19 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
         }
 
         if (params.useStdin && path_equal(file_path, params.stdinPath)) {
-            return std::make_shared<XmlOperationContext>(patch_content.data(), patch_content.size(), file_path, mod_id, &variables, mod_name);
+            return std::make_shared<XmlOperationContext>(patch_content.data(), patch_content.size(), file_path, mod_id, &variables);
         }
 
         // read found (or just mod_path)
         if (!XmlOperationContext::ReadFile(search_path / file_path, buffer, size)) {
-            spdlog::error("{}: Failed to open {}", mod_name, file_path.string());
+            LogError(LogContext{LogType::FileOpen, mod_id}, "Failed to open {}", file_path.string());
             return std::shared_ptr<XmlOperationContext>{};
         }
-        return std::make_shared<XmlOperationContext>(buffer.data(), size, file_path, mod_id, &variables, mod_name);
+        return std::make_shared<XmlOperationContext>(buffer.data(), size, file_path, mod_id, &variables);
     };
     auto context = (params.useStdin && path_equal(game_path, params.stdinPath)) ?
-        std::make_shared<XmlOperationContext>(patch_content.data(), patch_content.size(), game_path, mod_id, &variables, mod_name, loader) :
-        std::make_shared<XmlOperationContext>(game_path, mod_path, mod_id, &variables, mod_name);
+        std::make_shared<XmlOperationContext>(patch_content.data(), patch_content.size(), game_path, mod_id, &variables, loader) :
+        std::make_shared<XmlOperationContext>(game_path, mod_path, mod_id, &variables);
     context->SetLoader(loader);
 
     XmlPatchType patch_type = XmlPatchType::Assets;
@@ -227,13 +249,15 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
     modloader_tools::Diagnostics diagnostics;
-    spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
+    // Errors logged by xmlops8 bypass spdlog (and thus `diagnostics`), count them via the library callback.
+    LibraryErrors library_errors;
+    set_log_level(params.verbose);
     try {
         int result;
         if (params.command == modloader::Action::Show) result = command_show(params, out);
         else if (params.command == modloader::Action::Diff) result = command_diff(params, patch_content, out);
         else result = command_patch(params, patch_content, out);
-        return result || diagnostics.failed() ? 1 : 0;
+        return result || diagnostics.failed() || library_errors.failed() ? 1 : 0;
     } catch (const std::exception& error) {
         spdlog::error("{}", error.what());
         return 1;
