@@ -16,6 +16,22 @@
 
 namespace xmlops8 {
 
+namespace {
+
+constexpr std::string_view kSlowAssetGuidPattern = "//Asset[Values/Standard/GUID='";
+
+bool IsSlowAssetGuidPath(std::string_view path)
+{
+    const auto begin = path.find(kSlowAssetGuidPattern);
+    if (begin == std::string_view::npos) {
+        return false;
+    }
+    const auto guid_begin = begin + kSlowAssetGuidPattern.size();
+    return path.find("']", guid_begin) != std::string_view::npos;
+}
+
+} // namespace
+
 XmlOperationContext::XmlOperationContext(const fs::path& mod_relative_path,
                                          const fs::path& mod_base_path,
                                          std::string_view mod_id,
@@ -79,6 +95,7 @@ std::shared_ptr<XmlOperationContext> XmlOperationContext::OpenInclude(const fs::
     auto include = (*include_loader_)(file_path);
     if (include) {
         include->include_loader_ = this->include_loader_;
+        include->slow_operations_ = this->slow_operations_;
     }
     return include;
 }
@@ -126,6 +143,32 @@ void XmlOperationContext::Error(LogType type, std::string_view msg, pugi::xml_no
 {
     const auto line = node ? GetLine(node) : 0;
     logging::Error(LogContext{ type, mod_id_ }, "{} ({}:{})", msg, doc_path_, line);
+}
+
+void XmlOperationContext::TrackSlowOperation(std::string_view pattern, std::string_view warning,
+    pugi::xml_node node) const
+{
+    slow_operations_->count++;
+    if (slow_operations_->warned_patterns.emplace(pattern).second) {
+        Warn(LogType::Performance, warning, node);
+    }
+}
+
+void XmlOperationContext::WarnSlowOperationSummary() const
+{
+    if (slow_operations_->summary_logged) {
+        return;
+    }
+    slow_operations_->summary_logged = true;
+    if (slow_operations_->count > 10) {
+        logging::Warn(LogContext{ LogType::Performance, mod_id_ },
+            "This mod harms your loading time with {} slow operations.", slow_operations_->count);
+    }
+}
+
+size_t XmlOperationContext::GetSlowOperationCount() const
+{
+    return slow_operations_->count;
 }
 
 bool XmlOperationContext::ReadFile(const fs::path& file_path, std::vector<char>& buffer, size_t& size)
@@ -181,6 +224,8 @@ XmlLookup::XmlLookup(const std::string& path,
     negative_ = !path.empty() && path[0] == '!';
 
     std::string read_path = negative_ ? path.substr(1) : path;
+
+    slow_asset_guid_path_ = IsSlowAssetGuidPath(read_path);
 
     if (!read_path.empty() && (read_path.front() == '$' || read_path.front() == '#')) {
         path_ = read_path.substr(0);
@@ -412,6 +457,12 @@ XmlLookup::Result XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
     std::optional<pugi::xml_node> lookup_origin,
     std::optional<pugi::xml_node>* assetNode) const
 {
+    if (slow_asset_guid_path_) {
+        context_->TrackSlowOperation("asset-guid-predicate",
+            "Slow XPath pattern \"//Asset[Values/Standard/GUID='…']\" scans the full asset tree. Prefer the GUID helper when possible.",
+            node_);
+    }
+
     pugi::xpath_query query;
     auto node = PrepareLookupNode(doc, lookup_origin, &query, assetNode);
     if (node) {

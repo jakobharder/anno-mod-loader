@@ -149,3 +149,68 @@ TEST_CASE("xml operation messages are assigned to their mod", "[logging]")
     CHECK(entries[0].message.find("(data/a.xml:") != std::string::npos);
     CHECK(text.str().find("[error] my-mod-id: " + entries[0].message) == 0);
 }
+
+TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][performance]")
+{
+    LoggerGuard guard;
+    std::ostringstream text;
+    xmlops8::logging::SetSink(xmlops8::logging::MakeStreamSink(text));
+    xmlops8::logging::SetTimestamps(false);
+
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    std::string patch = "<ModOps>";
+    for (int i = 0; i < 11; ++i) {
+        patch += R"(<ModOp Type="add" Path="//Asset[Values/Standard/GUID='1']"><Marker /></ModOp>)";
+    }
+    patch += "</ModOps>";
+
+    std::map<std::string, std::string> variables;
+    auto context = std::make_shared<xmlops8::XmlOperationContext>(
+        patch.data(), patch.size(), "data/base/config/export/assets.xml", "slow-mod", &variables);
+    auto operations = xmlops8::XmlOperation::GetXmlOperations(context, "data/base/config/export/assets.xml");
+    auto target = std::make_shared<pugi::xml_document>();
+    REQUIRE(target->load_string("<AssetList><Asset><Values><Standard><GUID>1</GUID></Standard></Values></Asset></AssetList>"));
+
+    for (auto& operation : operations) {
+        operation.Apply(target, xmlops8::XmlPatchType::Assets, false);
+    }
+    context->WarnSlowOperationSummary();
+    context->WarnSlowOperationSummary();
+
+    REQUIRE(context->GetSlowOperationCount() == 11);
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].level == xmlops8::LogLevel::Warning);
+    CHECK(entries[0].type == xmlops8::LogType::Performance);
+    CHECK(entries[0].mod_id == "slow-mod");
+    CHECK(entries[0].message.find("Slow XPath pattern") == 0);
+    CHECK(entries[0].message.find("assets.xml:1") != std::string::npos);
+    CHECK(entries[1].level == xmlops8::LogLevel::Warning);
+    CHECK(entries[1].type == xmlops8::LogType::Performance);
+    CHECK(entries[1].message == "This mod harms your loading time with 11 slow operations.");
+}
+
+TEST_CASE("slow operation summary requires more than ten operations", "[logging][performance]")
+{
+    LoggerGuard guard;
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    const std::string patch = "<ModOps />";
+    std::map<std::string, std::string> variables;
+    xmlops8::XmlOperationContext context(
+        patch.data(), patch.size(), "data/base/config/export/assets.xml", "small-mod", &variables);
+    for (int i = 0; i < 10; ++i) {
+        context.TrackSlowOperation("future-pattern", "Future slow pattern");
+    }
+    context.WarnSlowOperationSummary();
+
+    REQUIRE(context.GetSlowOperationCount() == 10);
+    REQUIRE(entries.size() == 1);
+    CHECK(entries[0].message.find("Future slow pattern") == 0);
+}
