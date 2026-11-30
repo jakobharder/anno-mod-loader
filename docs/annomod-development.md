@@ -9,14 +9,17 @@ bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //to
 Windows requires Visual Studio C++ tools and Bazelisk. On Linux, add
 `--noworkspace_rc --bazelrc=.linux.bazelrc` immediately after `bazel`.
 
-Without Bazel on macOS/Linux (C/C++17 compilers and system zlib headers required):
+Without Bazel on macOS/Linux (C++20 compilers with `std::format` support and
+system zlib headers required; use GCC 13 or newer on Linux):
 
 ```sh
 python3 tools/build_annomod.py --output /tmp/annomod
 ```
 
-For macOS 11 compatibility, pass `--fast-float-include <pinned-fast_float>/include`.
-VSCode's native build recipe supplies its pinned fast_float automatically.
+macOS builds require macOS 13.3 or newer for libc++'s floating-point formatting.
+`--fast-float-include <pinned-fast_float>/include` optionally supplies the legacy
+FileDB float parser; VSCode's native build recipe supplies its pinned fast_float
+automatically.
 
 From the sibling `vscode-anno` checkout:
 
