@@ -906,13 +906,22 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
 
 std::vector<XmlOperation> XmlOperation::GetXmlOperations(
     std::shared_ptr<XmlOperationContext> doc,
-    const fs::path& game_path,
+    const fs::path& /*game_path*/,
     std::optional<pugi::xml_object_range<pugi::xml_node_iterator>> nodes)
 {
     if (!doc) {
         return {};
     }
 
+    std::set<fs::path> active_includes{doc->GetPath().lexically_normal()};
+    return ReadXmlOperations(doc, nodes, active_includes);
+}
+
+std::vector<XmlOperation> XmlOperation::ReadXmlOperations(
+    std::shared_ptr<XmlOperationContext> doc,
+    std::optional<pugi::xml_object_range<pugi::xml_node_iterator>> nodes,
+    std::set<fs::path>& active_includes)
+{
     if (!nodes) {
         auto root = doc->GetRoot();
         if (!root) {
@@ -954,7 +963,7 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperations(
             }
             else if (pugih::equals(node, "Group")) {
                 auto group_op = XmlOperation{doc, node};
-                group_op.group_ = GetXmlOperations(doc, game_path, node.children());
+                group_op.group_ = ReadXmlOperations(doc, node.children(), active_includes);
                 mod_operations.push_back(group_op);
             }
             else if (pugih::equals(node, "Include")) {
@@ -967,13 +976,21 @@ std::vector<XmlOperation> XmlOperation::GetXmlOperations(
                     relative_include_path = (doc->GetPath().parent_path() / file).lexically_normal();
                 }
 
+                const auto include_key = relative_include_path.lexically_normal();
+                if (active_includes.count(include_key)) {
+                    doc->Error(LogType::ModOpSyntax, "Circular include: " + include_key.string(), node);
+                    continue;
+                }
+
                 auto group_op = XmlOperation{doc, node};
                 const auto include_context = doc->OpenInclude(relative_include_path);
                 if (!include_context || include_context->GetGenericPath().empty()) {
                     doc->Error(LogType::FileOpen, "Include file missing or empty: " + relative_include_path.string(), node);
                 }
                 else {
-                    group_op.group_ = GetXmlOperations(include_context, game_path);
+                    active_includes.insert(include_key);
+                    group_op.group_ = ReadXmlOperations(include_context, {}, active_includes);
+                    active_includes.erase(include_key);
                     mod_operations.push_back(group_op);
                 }
             }

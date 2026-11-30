@@ -193,6 +193,11 @@ public:
         const fs::path&     mod_path);
 
 private:
+    static std::vector<XmlOperation> ReadXmlOperations(
+        std::shared_ptr<XmlOperationContext> doc,
+        std::optional<pugi::xml_object_range<pugi::xml_node_iterator>> nodes,
+        std::set<fs::path>& active_includes);
+
     Type        type_;
     bool        skip_values_;
     std::string path_attribute_;
