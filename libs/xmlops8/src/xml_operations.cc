@@ -887,8 +887,13 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         } else if (GetType() == XmlOperation::Type::Remove) {
             pugih::remove(game_node);
         } else if (GetType() == XmlOperation::Type::Replace) {
+            // Keep the original before the new nodes while resolving their ModValues.
+            auto parent = game_node.parent();
+            const auto next_sibling = game_node.next_sibling();
             for (auto &node : content_nodes) {
-                auto result_node = pugih::copy_after(node, game_node);
+                auto result_node = next_sibling
+                    ? parent.insert_copy_before(node, next_sibling)
+                    : parent.append_copy(node);
                 ResolveModValue(doc, result_node, cached_node, patch_type);
             }
             pugih::remove(game_node);
