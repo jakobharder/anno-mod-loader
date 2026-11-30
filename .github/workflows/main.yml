@@ -42,17 +42,33 @@ jobs:
           if-no-files-found: error
 
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+    env:
+      CC: gcc-13
+      CXX: g++-13
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: "recursive"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - uses: bazelbuild/setup-bazelisk@v3
+
+      - name: Install compiler
+        run: |
+          sudo add-apt-repository --yes ppa:ubuntu-toolchain-r/test
+          sudo apt-get update
+          sudo apt-get install --yes gcc-13 g++-13
 
       - name: Build
         run: |
           bazel --noworkspace_rc --bazelrc=.linux.bazelrc build //cmd/... //tests/... -c opt
+
+      - name: Verify runtime baseline
+        run: python3 tools/verify_linux_runtime.py bazel-bin/cmd/annomod/annomod
 
       - name: Test
         run: bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
