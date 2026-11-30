@@ -34,7 +34,13 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
     fs::path mainPatchFile = patchPath;
     if (patchPath.filename() != "export.bin.xml"
         && patchPath.stem().extension() != ".fc"
-        && patchPath.stem().extension() != ".cfg") {
+        && patchPath.stem().extension() != ".cfg"
+        && (patchPath.filename().string().find("template") != std::string::npos
+            || patchPath.filename().string().rfind("assets", 0) == 0
+            || patchPath.stem().extension() == ".include"
+            || std::string(doc->document_element().name()) == "AssetList"
+            || std::string(doc->document_element().name()) == "Assets"
+            || std::string(doc->document_element().name()) == "Templates")) {
         if (patchPath.filename().string().find("template") == std::string::npos) {
             mainPatchFile = "data/config/export/main/asset/assets.xml";
         }
@@ -58,7 +64,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
-    auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
+    auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     const auto xpath = "//Asset[Values/Standard/GUID='" + params.patchPath.string() + "']";
     if (!target_doc) throw std::runtime_error("Could not read patch target");
     const auto nodes = target_doc->select_nodes(xpath.c_str());
@@ -73,7 +79,7 @@ int command_show(const Parameters& params, std::ostream& out) {
 std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params) {
     // Dependency preparation logs at info; the main patch uses the requested verbosity.
     spdlog::set_level(spdlog::level::info);
-    auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params.targetPath);
+    auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
@@ -149,7 +155,10 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     doc = _patch(doc, params, patch_content);
 
     const auto inner_extension = params.patchPath.stem().extension();
-    if (inner_extension == L".cfg" || inner_extension == L".fc") {
+    const std::string root = prepatched_doc->document_element().name();
+    if (inner_extension == L".cfg" || inner_extension == L".fc"
+        || (root != "AssetList" && root != "Assets" && root != "Texts" && root != "TextExport"
+            && root != "Templates" && params.targetPath.filename() != "export.bin")) {
         const std::string open_mode = "<Config>";
         const std::string close_mode = "</Config>";
 

@@ -82,7 +82,7 @@ py_test(
 
 py_test(
     name = "rda7-tests",
-    srcs = ["tests/rda_test.py"],
+    srcs = ["tests/rda_test.py", "tests/rda_fixture.py"],
     main = "tests/rda_test.py",
     args = ["$(location :annomod)", "1800"],
     data = [":annomod"],
@@ -91,7 +91,7 @@ py_test(
 
 py_test(
     name = "rda8-tests",
-    srcs = ["tests/rda_test.py"],
+    srcs = ["tests/rda_test.py", "tests/rda_fixture.py"],
     main = "tests/rda_test.py",
     args = ["$(location :annomod)", "117"],
     data = [":annomod"],
@@ -129,5 +129,14 @@ py_test(
     main = "tests/rdp_test.py",
     args = ["$(location :annomod)"],
     data = [":annomod"] + glob(["tests/data/legacy.rdp*"]),
+    python_version = "PY3",
+)
+
+py_test(
+    name = "archive-target-tests",
+    srcs = ["tests/archive_target_test.py", "tests/rda_fixture.py"],
+    main = "tests/archive_target_test.py",
+    args = ["$(location :annomod)"],
+    data = [":annomod"] + glob(["tests/data/*"]),
     python_version = "PY3",
 )

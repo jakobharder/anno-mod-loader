@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <functional>
 #include <iosfwd>
 #include <string>
 #include <vector>
@@ -10,7 +11,8 @@ struct Request {
     Action command = Action::Patch;
     bool verbose = false;
     bool skipOutput = false;
-    std::filesystem::path targetPath;
+    std::filesystem::path targetPath; // Logical member path, used for format detection.
+    std::function<std::vector<char>()> readTarget; // Optional tooling-owned source; no archive dependency in either engine.
     std::filesystem::path patchPath;
     std::filesystem::path outputFile; // Serialization format hint; the caller owns the output stream.
     std::vector<std::filesystem::path> modPaths;

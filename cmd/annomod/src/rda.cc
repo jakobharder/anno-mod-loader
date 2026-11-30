@@ -215,6 +215,14 @@ std::vector<File> Source::list() {
     }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
 }
+std::vector<fs::path> Source::inputs() {
+    std::vector<fs::path> result;
+    if (extracted) {
+        loadDiskFiles();
+        for (const auto& file : diskFiles) result.push_back(file.second);
+    } else for (const auto& archive : archives) result.push_back(archive->filename);
+    return result;
+}
 std::string Source::signature(const std::vector<std::string>& required) {
     nlohmann::json files = nlohmann::json::array();
     auto add = [&](const fs::path& file) { files.push_back({file.u8string(), fs::file_size(file), fs::last_write_time(file).time_since_epoch().count()}); };
