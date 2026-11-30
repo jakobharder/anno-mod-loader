@@ -1,0 +1,9 @@
+{
+    "name": "Empty Asset is reported and skipped",
+    "issuesExpected": "1",
+    "expected": [
+        "/Group/Assets[count(Asset) = 2]",
+        "/Group/Assets/Asset/Values/Standard[GUID='1']",
+        "/Group/Assets/Asset/Values/Standard[GUID='2']"
+    ]
+}
