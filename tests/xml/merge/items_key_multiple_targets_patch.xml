@@ -1,0 +1,8 @@
+<ModOps>
+    <ModOp Merge="/Root/List">
+        <ModItem Merge="Key" Source="patch">
+            <Key>1</Key>
+            <Amount>99</Amount>
+        </ModItem>
+    </ModOp>
+</ModOps>

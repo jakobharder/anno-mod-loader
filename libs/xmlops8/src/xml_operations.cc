@@ -1042,9 +1042,29 @@ static void MergeFlags(pugi::xml_node node, const pugi::char_t* insert, bool rem
     node.first_child().set_value(str::join(flags, ';', 50).c_str());
 }
 
-static void MergeProperties(pugi::xml_node game_node, pugi::xml_node patching_node)
+static bool IsModItemDirective(pugi::xml_attribute attr)
+{
+    return pugih::equals(attr, "Merge") || pugih::equals(attr, "Append") || pugih::equals(attr, "Prepend");
+}
+
+static void ConvertModItemToItem(pugi::xml_node item)
+{
+    item.set_name("Item");
+    for (auto attr = item.first_attribute(); attr;) {
+        auto next = attr.next_attribute();
+        if (IsModItemDirective(attr)) {
+            item.remove_attribute(attr);
+        }
+        attr = next;
+    }
+}
+
+static void MergeProperties(pugi::xml_node game_node, pugi::xml_node patching_node, bool keyed_item)
 {
     for (pugi::xml_attribute &attr : patching_node.attributes()) {
+        if (keyed_item && IsModItemDirective(attr)) {
+            continue;
+        }
         if (auto at = game_node.find_attribute(
                 [attr](auto x) { return std::string(x.name()) == attr.name(); });
             at) {
@@ -1181,10 +1201,11 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
         indexer.try_emplace(name, 0);
         const int index = indexer[name]++;
 
-        bool append_missing = true;
+        bool keyed_item = false;
 
         if (cur_node.first_attribute() && pugih::equals(cur_node, "ModItem")) {
             if (const auto& item_xpath = pugih::attrib(cur_node, "Merge"); item_xpath) {
+                keyed_item = true;
                 indexing_allowed = false;
 
                 // construct "Item[Key='Value']" from either Key or Key='Value'
@@ -1209,52 +1230,27 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                     context_->Warn(LogType::NodeNotFound, "ModItem \"" + xpath_query + "\" not found: " + e.what(), cur_node);
                 }
 
-                cur_node.remove_attribute("Merge");
-
-                // when there's no target, cur_node is copied so rename it
                 if (!game_node) {
-                    if (const auto& append = pugih::attrib(cur_node, "Append"); append) {
-                        pugi::xml_node inserter;
-
-                        xpath_query = str::concat("Item[", append.as_string(), "]");
-                        cur_node.remove_attribute("Append");
+                    const auto append = pugih::attrib(cur_node, "Append");
+                    const auto placement = append ? append : pugih::attrib(cur_node, "Prepend");
+                    if (placement) {
+                        xpath_query = str::concat("Item[", placement.as_string(), "]");
+                        const auto description = str::concat("ModItem ", placement.name(), "=\"", xpath_query, "\" not found");
+                        pugi::xml_node anchor;
                         try {
-                            inserter = root_node.select_node(xpath_query.c_str()).node();
+                            anchor = root_node.select_node(xpath_query.c_str()).node();
                         }
                         catch (const std::exception& e) {
-                            // TODO possible?
-                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
+                            context_->Warn(LogType::NodeNotFound, description + ": " + e.what(), cur_node);
                         }
-                        if (inserter) {
-                            pugih::copy_after(cur_node, inserter).set_name("Item");
-                            append_missing = false;
-                        }
-                        else {
-                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found", cur_node);
-                        }
-                    }
-                    else if (const auto& prepend = pugih::attrib(cur_node, "Prepend"); prepend) {
-                        pugi::xml_node inserter;
-
-                        xpath_query = str::concat("Item[", prepend.as_string(), "]");
-                        cur_node.remove_attribute("Prepend");
-                        try {
-                            inserter = root_node.select_node(xpath_query.c_str()).node();
-                        }
-                        catch (const std::exception& e) {
-                            // TODO possible?
-                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found: " + e.what(), cur_node);
-                        }
-                        if (inserter) {
-                            pugih::copy_before(cur_node, inserter).set_name("Item");
-                            append_missing = false;
+                        if (anchor) {
+                            auto item = append ? pugih::copy_after(cur_node, anchor) : pugih::copy_before(cur_node, anchor);
+                            ConvertModItemToItem(item);
                         }
                         else {
-                            context_->Warn(LogType::NodeNotFound, "ModItem Append=\"" + xpath_query + "\" not found", cur_node);
+                            context_->Warn(LogType::NodeNotFound, description, cur_node);
                         }
-                    }
-                    else {
-                        cur_node.set_name("Item");
+                        continue;
                     }
                 }
             }
@@ -1274,15 +1270,16 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
             if (cur_node.type() == pugi::xml_node_type::node_pcdata) {
                 game_node.set_value(cur_node.value());
             } else {
-                MergeProperties(game_node, cur_node);
+                MergeProperties(game_node, cur_node, keyed_item);
                 RecursiveMerge(doc, game_node, cur_node.first_child(), cached_node, patch_type);
             }
         }
-        else if (append_missing) {
-            ResolveModValue(doc, root_node.append_copy(cur_node), cached_node, patch_type);
-        }
         else {
-            // do nothing
+            auto item = root_node.append_copy(cur_node);
+            if (keyed_item) {
+                ConvertModItemToItem(item);
+            }
+            ResolveModValue(doc, item, cached_node, patch_type);
         }
     }
 }

@@ -1,0 +1,10 @@
+<Root>
+    <List Name="first">
+        <Item><Key>1</Key><Amount>10</Amount></Item>
+        <Item><Key>2</Key><Amount>20</Amount></Item>
+    </List>
+    <List Name="second">
+        <Item><Key>2</Key><Amount>30</Amount></Item>
+        <Item><Key>1</Key><Amount>40</Amount></Item>
+    </List>
+</Root>
