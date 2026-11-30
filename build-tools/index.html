@@ -1238,7 +1238,7 @@
 <p>Download <code>annomod-tools-&lt;platform&gt;.zip</code> from <a href="https://github.com/jakobharder/anno-mod-loader/releases">releases</a>.
 Bundles contain annomod, rdm4 and annotex for Windows x64, Linux x64 or macOS arm64.</p>
 <p>To install and verify a pinned release:</p>
-<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/fetch_build_tools.py<span class="w"> </span>--version<span class="w"> </span>v3.0.0-alpha.1<span class="w"> </span>--output<span class="w"> </span>.tools
+<div class="highlight"><pre><span></span><code>python3<span class="w"> </span>tools/fetch_build_tools.py<span class="w"> </span>--version<span class="w"> </span>v3.0.0<span class="w"> </span>--output<span class="w"> </span>.tools
 </code></pre></div>
 <p>For GitHub Actions:</p>
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v4</span>
@@ -1250,7 +1250,8 @@ Bundles contain annomod, rdm4 and annotex for Windows x64, Linux x64 or macOS ar
 </code></pre></div>
 <p>Use <code>mods/</code> for normal packages (<code>{name}-{version}.zip</code>), <code>shared/</code> for standalone
 shared packages (<code>{id}.zip</code>), and <code>sub/</code> for bundled components. Either selection
-may be empty. Packaging checks README version notes; ordinary builds do not.</p>
+may be empty. Packaging checks README version notes; ordinary builds do not.
+Generated CFG/IFO/FC XML uses CRLF; copied files retain their original bytes.</p>
 <p>See <a href="https://github.com/jakobharder/anno-mod-build">anno-mod-build</a> for action inputs
 and its tools pin, <a href="https://github.com/jakobharder/anno-modio-upload">anno-modio-upload</a>
 for release uploads, and <a href="../annomod-development/">build instructions</a> for development.</p>
