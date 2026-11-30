@@ -473,10 +473,11 @@ void XmlOperation::ReadType(pugi::xml_node node)
         type_ = Type::Assets;
     }
 
-    bool path_set = false;
+    bool shorthand_path_set = false;
+    bool explicit_path_set = false;
 
-    const auto setType = [this, &path_set](Type type, const char* path) {
-        if (path_set) {
+    const auto setType = [this, &shorthand_path_set, &explicit_path_set](Type type, const char* path) {
+        if (shorthand_path_set) {
             context_->Error(LogType::ModOpSyntax, "Cannot specify \"Path\" twice.", node_);
             return;
         }
@@ -485,7 +486,10 @@ void XmlOperation::ReadType(pugi::xml_node node)
             return;
         }
 
-        path_set = true;
+        if (explicit_path_set) {
+            context_->Error(LogType::ModOpSyntax, "Cannot specify \"Path\" twice.", node_);
+        }
+        shorthand_path_set = true;
         path_attribute_ = path;
         skip_values_ = true;
         type_ = type;
@@ -525,11 +529,12 @@ void XmlOperation::ReadType(pugi::xml_node node)
             }
         }
         else if (pugih::equals(attr, "Path")) {
-            if (path_set) {
+            if (shorthand_path_set) {
                 context_->Error(LogType::ModOpSyntax, "Cannot specify \"Path\" twice.", node_);
                 continue;
             }
 
+            explicit_path_set = true;
             path_attribute_ = attr.as_string();
         }
         else if (pugih::equals(attr, "Add")) {

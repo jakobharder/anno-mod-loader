@@ -1,0 +1,8 @@
+{
+    "name": "Shorthand before Path reports a conflict and uses the shorthand",
+    "issuesExpected": "1",
+    "expected": [
+        "/Root[count(*)=2 and A and After]",
+        "!/Root/B"
+    ]
+}
