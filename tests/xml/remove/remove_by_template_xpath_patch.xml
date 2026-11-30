@@ -1,0 +1,3 @@
+<ModOps>
+    <ModOp Remove="//Template[Name='Foo']"/>
+</ModOps>

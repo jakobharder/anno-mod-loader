@@ -359,16 +359,7 @@ void XmlLookup::ReadPath(std::string prop_path,
         prop_path = "/";
     }
 
-    if (temp.empty()) {
-        char g[256];
-        if (sscanf(prop_path.c_str(), "//Template[Name='%255[^']']", g) == 1) {
-            if (std::string("//Template[Name='" + std::string(g) + "']") == prop_path) {
-                temp                   = g;
-                template_              = g;
-                speculative_path_type_ = SpeculativePathType::TEMPLATE_CONTAINER;
-            }
-        }
-    } else {
+    if (!temp.empty()) {
         speculative_path_type_ = SpeculativePathType::SINGLE_TEMPLATE;
         path_                  = "//Template[Name='" + temp + "']";
     }
@@ -395,8 +386,7 @@ void XmlLookup::ReadPath(std::string prop_path,
     }
 
     if (!guid.empty() || !temp.empty() || !property.empty()) {
-        if (speculative_path_type_ == SpeculativePathType::ASSET_CONTAINER
-            || speculative_path_type_ == SpeculativePathType::TEMPLATE_CONTAINER) {
+        if (speculative_path_type_ == SpeculativePathType::ASSET_CONTAINER) {
             speculative_path_ = "/";
         } else {
             speculative_path_ += prop_path;
@@ -669,18 +659,7 @@ std::optional<pugi::xml_node> XmlLookup::FindTemplate(const std::string& temp, p
             return {};
         }
 
-        if (speculative_path_type_ == SpeculativePathType::TEMPLATE_CONTAINER) {
-            auto parent = node.parent();
-            while (parent && !pugih::equals(parent, "Templates")) {
-                parent = parent.parent();
-            }
-            if (pugih::equals(parent, "Templates")) {
-                return parent;
-            }
-            return {};
-        } else {
-            return node;
-        }
+        return node;
     }
 
     for (pugi::xml_node n : node.children()) {

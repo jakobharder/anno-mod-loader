@@ -140,7 +140,6 @@ private:
         VALUES_CONTAINER,
         ASSET_CONTAINER,
         SINGLE_TEMPLATE,
-        TEMPLATE_CONTAINER,
     };
 
     std::string speculative_path_;

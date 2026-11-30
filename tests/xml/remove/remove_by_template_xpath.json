@@ -1,0 +1,7 @@
+{
+    "name": "Raw Template XPath removes only the matching template",
+    "expected": [
+        "/Templates[count(*)=1]/Template[Name='Bar']",
+        "!//Template[Name='Foo']"
+    ]
+}
