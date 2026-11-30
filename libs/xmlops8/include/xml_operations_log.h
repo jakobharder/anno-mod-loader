@@ -66,3 +66,6 @@ void LogError(const LogContext& context, std::format_string<Arg, Args...> format
 }
 
 } // namespace xmlops8
+
+// Keeps existing embedders (e.g. the Anno 8 game code) working with the unversioned namespace name.
+namespace xmlops = xmlops8;
