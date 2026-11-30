@@ -58,7 +58,7 @@ public:
     void Error(LogType type, std::string_view msg, pugi::xml_node node = {}) const;
 
     void TrackSlowOperation(std::string_view pattern, std::string_view warning, pugi::xml_node node = {}) const;
-    void WarnSlowOperationSummary() const;
+    void LogSlowOperationSummary() const;
     [[nodiscard]] size_t GetSlowOperationCount() const;
 
     [[nodiscard]] static bool ReadFile(const fs::path& file_path, std::vector<char>& buffer, size_t& size);

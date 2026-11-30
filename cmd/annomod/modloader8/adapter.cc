@@ -98,7 +98,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
     for (auto& operation : operations) {
         operation.Apply(doc, patch_type);
     }
-    context->WarnSlowOperationSummary();
+    context->LogSlowOperationSummary();
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
@@ -184,7 +184,7 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     for (auto& operation : operations) {
         operation.Apply(doc, patch_type);
     }
-    context->WarnSlowOperationSummary();
+    context->LogSlowOperationSummary();
 
     XmlAutoSerializer::fix(doc.get(), params.patchPath.stem());
 

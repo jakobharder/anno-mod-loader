@@ -178,8 +178,8 @@ TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][
     for (auto& operation : operations) {
         operation.Apply(target, xmlops8::XmlPatchType::Assets, false);
     }
-    context->WarnSlowOperationSummary();
-    context->WarnSlowOperationSummary();
+    context->LogSlowOperationSummary();
+    context->LogSlowOperationSummary();
 
     REQUIRE(context->GetSlowOperationCount() == 11);
     REQUIRE(entries.size() == 2);
@@ -208,9 +208,37 @@ TEST_CASE("slow operation summary requires more than ten operations", "[logging]
     for (int i = 0; i < 10; ++i) {
         context.TrackSlowOperation("future-pattern", "Future slow pattern");
     }
-    context.WarnSlowOperationSummary();
+    context.LogSlowOperationSummary();
 
     REQUIRE(context.GetSlowOperationCount() == 10);
     REQUIRE(entries.size() == 1);
     CHECK(entries[0].message.find("Future slow pattern") == 0);
+}
+
+TEST_CASE("slow operation summary is an error above fifty operations", "[logging][performance]")
+{
+    LoggerGuard guard;
+    std::ostringstream text;
+    xmlops8::logging::SetSink(xmlops8::logging::MakeStreamSink(text));
+
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    const std::string patch = "<ModOps />";
+    std::map<std::string, std::string> variables;
+    xmlops8::XmlOperationContext context(
+        patch.data(), patch.size(), "data/base/config/export/assets.xml", "very-slow-mod", &variables);
+    for (int i = 0; i < 51; ++i) {
+        context.TrackSlowOperation("future-pattern", "Future slow pattern");
+    }
+    context.LogSlowOperationSummary();
+
+    REQUIRE(context.GetSlowOperationCount() == 51);
+    REQUIRE(entries.size() == 2);
+    CHECK(entries[0].level == xmlops8::LogLevel::Warning);
+    CHECK(entries[1].level == xmlops8::LogLevel::Error);
+    CHECK(entries[1].type == xmlops8::LogType::Performance);
+    CHECK(entries[1].message == "This mod harms your loading time with 51 slow operations.");
 }
