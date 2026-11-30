@@ -1,3 +1,4 @@
-build --cpu=x64_windows --host_cpu=x64_windows --shell_executable="cmd" --copt="/D_ITERATOR_DEBUG_LEVEL=0" --linkopt="/DEBUG:FULL" --cxxopt="-std:c++17" --cxxopt=-permissive- --enable_runfiles
+# Upstream code still assumes u8path/u8string yield char based strings (pre C++20 behaviour).
+build --cpu=x64_windows --host_cpu=x64_windows --shell_executable="cmd" --copt="/D_ITERATOR_DEBUG_LEVEL=0" --linkopt="/DEBUG:FULL" --cxxopt="-std:c++20" --cxxopt="/Zc:char8_t-" --cxxopt=-permissive- --enable_runfiles
 # Keep each adapter's parser headers private with Bazel 6.5.
 build --experimental_cc_implementation_deps
