@@ -1,0 +1,8 @@
+{
+    "name": "Adding to every Assets node reports an error but still executes",
+    "issuesExpected": "1",
+    "expected": [
+        "/AssetList/Groups/Group/Assets/Marker",
+        "/AssetList/Groups/Group/Groups/Group/Assets/Marker"
+    ]
+}

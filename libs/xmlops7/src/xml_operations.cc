@@ -385,6 +385,9 @@ XmlOperation::XmlOperation(std::shared_ptr<XmlOperationContext> doc, pugi::xml_n
 
     path_ = XmlLookup{GetXmlPropString(node, "Path"), guid, templ, false, doc, node};
     ReadType(node);
+    if (type_ == Type::Add && GetXmlPropString(node, "Path") == "//Assets") {
+        doc_->Error("Type=\"add\" with Path=\"//Assets\" adds content to every Assets node", node_);
+    }
     if (type_ != Type::Remove) {
         nodes_ = node.children();
     }

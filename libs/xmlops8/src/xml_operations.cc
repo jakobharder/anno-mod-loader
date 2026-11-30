@@ -846,6 +846,10 @@ void XmlOperation::ReadType(pugi::xml_node node)
     if (type_ == Type::Add && path_attribute_.empty() && guid_.empty() && property_.empty() && template_.empty()) {
         type_ = Type::Assets;
     }
+    if (type_ == Type::Add && path_attribute_ == "//Assets") {
+        context_->Error(LogType::ModOpSyntax,
+            "Type=\"add\" with Path=\"//Assets\" adds content to every Assets node", node_);
+    }
 }
 
 void XmlOperation::CreateQueries(const XmlPatchType patch_type)
