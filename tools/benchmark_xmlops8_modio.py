@@ -62,10 +62,12 @@ def mod_roots(mods):
         progressed = False
         for mod_id, item in sorted(pending.items(), key=lambda entry: name(entry[1])):
             info = item[1]
-            dependencies = info.get("LoadAfterIds") or info.get("ModDependencies") or []
-            if isinstance(dependencies, dict):
-                dependencies = dependencies.get("LoadAfter", [])
-            dependencies = [] if dependencies is None else dependencies
+            dependencies = []
+            for value in (info.get("ModDependencies"), info.get("LoadAfterIds")):
+                if isinstance(value, dict):
+                    value = value.get("LoadAfter", [])
+                if value:
+                    dependencies.extend(value)
             if all(dependency not in pending for dependency in dependencies if dependency != "*"):
                 ordered.append(item[0])
                 del pending[mod_id]
