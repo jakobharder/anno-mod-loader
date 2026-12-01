@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <regex>
 #include <string>
 #include <unordered_set>
@@ -18,16 +19,71 @@ namespace xmlops8 {
 
 namespace {
 
-constexpr std::string_view kSlowAssetGuidPattern = "//Asset[Values/Standard/GUID='";
+constexpr std::string_view kAssetGuidPredicatePrefix = "//Asset[Values/Standard/GUID=";
 
+// True for "//Asset[Values/Standard/GUID='…']" and the double quoted variant.
 bool IsSlowAssetGuidPath(std::string_view path)
 {
-    const auto begin = path.find(kSlowAssetGuidPattern);
+    const auto begin = path.find(kAssetGuidPredicatePrefix);
     if (begin == std::string_view::npos) {
         return false;
     }
-    const auto guid_begin = begin + kSlowAssetGuidPattern.size();
-    return path.find("']", guid_begin) != std::string_view::npos;
+    const auto quote_pos = begin + kAssetGuidPredicatePrefix.size();
+    if (quote_pos >= path.size() || (path[quote_pos] != '\'' && path[quote_pos] != '"')) {
+        return false;
+    }
+    const char closing[] = {path[quote_pos], ']'};
+    return path.find(std::string_view{closing, sizeof(closing)}, quote_pos + 1) != std::string_view::npos;
+}
+
+struct AssetValuesGuidPath
+{
+    std::string_view guid;   // The digits between the quotes.
+    size_t           length; // Length of the matched prefix, up to and including "/Values".
+};
+
+// Matches the long form of the "@<guid>" helper:
+//   //Asset[Values/Standard/GUID='1234']/Values<tail>
+//   //Asset[Values/Standard/GUID="1234"]/Values<tail>
+// where <tail> is empty or starts with a single '/'. Anything else (a predicate on Values, a
+// descendant step, the Asset node itself, a non numeric GUID, ...) is left to the generic XPath
+// evaluation. A union in
+// the tail keeps its meaning because the prefix is rewritten in place and Select does not
+// use the index for paths containing '|'.
+std::optional<AssetValuesGuidPath> MatchAssetValuesGuidPath(std::string_view path)
+{
+    constexpr std::string_view kValuesStep = "/Values";
+
+    if (!path.starts_with(kAssetGuidPredicatePrefix)) {
+        return std::nullopt;
+    }
+    auto pos = kAssetGuidPredicatePrefix.size();
+    if (pos >= path.size()) {
+        return std::nullopt;
+    }
+    const char quote = path[pos++];
+    if (quote != '\'' && quote != '"') {
+        return std::nullopt;
+    }
+    const auto digits_begin = pos;
+    while (pos < path.size() && path[pos] >= '0' && path[pos] <= '9') {
+        ++pos;
+    }
+    if (pos == digits_begin || pos + 1 >= path.size() || path[pos] != quote || path[pos + 1] != ']') {
+        return std::nullopt;
+    }
+    const auto guid = path.substr(digits_begin, pos - digits_begin);
+    pos += 2;
+
+    if (!path.substr(pos).starts_with(kValuesStep)) {
+        return std::nullopt;
+    }
+    pos += kValuesStep.size();
+    if (pos < path.size() && (path[pos] != '/' || (pos + 1 < path.size() && path[pos + 1] == '/'))) {
+        // Not a plain child step ("/Values[...]", "/ValuesX", "/Values//Foo"): leave it to XPath.
+        return std::nullopt;
+    }
+    return AssetValuesGuidPath{guid, pos};
 }
 
 } // namespace
@@ -531,6 +587,16 @@ void XmlLookup::ReadPath(std::string prop_path,
             else {
                 context_->Warn(LogType::XPathError, "Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
             }
+        }
+        else if (const auto asset_values = MatchAssetValuesGuidPath(prop_path)) {
+            // //Asset[Values/Standard/GUID='1234']/Values... is the long form of @1234.
+            // The GUID is kept as written so leading zeros still compare like the original XPath.
+            guid                   = std::string{asset_values->guid};
+            guid_                  = guid;
+            speculative_path_type_ = SpeculativePathType::VALUES_CONTAINER;
+            prop_path              = prop_path.substr(asset_values->length);
+            path_                  = "//Asset/Values[Standard/GUID='" + guid + "']";
+            slow_asset_guid_path_  = false;
         }
         else if (sscanf(prop_path.c_str(), "//Assets[Asset/Values/Standard/GUID='%d']", &g) > 0) {
             if (std::string("//Assets[Asset/Values/Standard/GUID='") + std::to_string(g) + "']"

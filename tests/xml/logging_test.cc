@@ -193,6 +193,38 @@ TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][
     CHECK(entries[1].message == "This mod harms your loading time with 11 slow operations.");
 }
 
+TEST_CASE("asset guid predicate with a Values step is rewritten and not slow", "[logging][performance]")
+{
+    LoggerGuard guard;
+    xmlops8::SetLogCallback([](xmlops8::LogLevel, const xmlops8::LogContext&, std::string_view) {});
+
+    const auto count_slow_operations = [](const std::string& path) {
+        const std::string patch = "<ModOps><ModOp Type=\"add\" Path=\"" + path + "\"><Marker /></ModOp></ModOps>";
+        std::map<std::string, std::string> variables;
+        auto context = std::make_shared<xmlops8::XmlOperationContext>(
+            patch.data(), patch.size(), "data/base/config/export/assets.xml", "rewrite-mod", &variables);
+        auto operations = xmlops8::XmlOperation::GetXmlOperations(context, "data/base/config/export/assets.xml");
+        auto target = std::make_shared<pugi::xml_document>();
+        REQUIRE(target->load_string("<AssetList><Assets><Asset><Values><Standard><GUID>1</GUID></Standard>"
+                                    "</Values></Asset></Assets></AssetList>"));
+        for (auto& operation : operations) {
+            operation.Apply(target, xmlops8::XmlPatchType::Assets, false);
+        }
+        return context->GetSlowOperationCount();
+    };
+
+    // Rewritten to the indexed GUID lookup, whatever the quote style.
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID='1']/Values") == 0);
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID=&quot;1&quot;]/Values") == 0);
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID='1']/Values/Standard") == 0);
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID=&quot;1&quot;]/Values/Standard") == 0);
+
+    // Not rewritable (no Values step, predicate on Values): still reported as slow.
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID='1']") == 1);
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID=&quot;1&quot;]") == 1);
+    CHECK(count_slow_operations("//Asset[Values/Standard/GUID='1']/Values[Standard]") == 1);
+}
+
 TEST_CASE("slow operation summary requires more than ten operations", "[logging][performance]")
 {
     LoggerGuard guard;
