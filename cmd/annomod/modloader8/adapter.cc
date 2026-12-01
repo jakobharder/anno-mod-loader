@@ -1,3 +1,4 @@
+#include "mod_folder_check.h"
 #include "xml_operations.h"
 #include "xmlops_version.h"
 #include "xml_auto_serializer.h"
@@ -204,6 +205,7 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
+    CheckModFolderNames(params.modPaths.front(), environment.ModID(params.modPaths.front()));
     XmlOperationIndex index;
     auto doc = _get_prepatched(params, environment, &index);
     auto prepatched_doc = std::make_shared<pugi::xml_document>();
@@ -249,6 +251,7 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
     }
 
     const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
+    CheckModFolderNames(params.modPaths.front(), environment.ModID(params.modPaths.front()));
     XmlOperationIndex index;
     auto doc = _get_prepatched(params, environment, &index);
     doc = _patch(doc, params, patch_content, environment, &index);

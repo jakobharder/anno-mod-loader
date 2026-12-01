@@ -208,7 +208,7 @@ void XmlOperationContext::TrackSlowOperation(std::string_view pattern, std::stri
 {
     slow_operations_->count++;
     if (slow_operations_->warned_patterns.emplace(pattern).second) {
-        Warn(LogType::Performance, warning, node);
+        Warn(LogType::Quality, warning, node);
     }
 }
 
@@ -219,11 +219,11 @@ void XmlOperationContext::LogSlowOperationSummary() const
     }
     slow_operations_->summary_logged = true;
     if (slow_operations_->count > 50) {
-        logging::Error(LogContext{ LogType::Performance, mod_id_ },
+        logging::Error(LogContext{ LogType::Quality, mod_id_ },
             "This mod harms your loading time with {} slow operations.", slow_operations_->count);
     }
     else if (slow_operations_->count > 10) {
-        logging::Warn(LogContext{ LogType::Performance, mod_id_ },
+        logging::Warn(LogContext{ LogType::Quality, mod_id_ },
             "This mod harms your loading time with {} slow operations.", slow_operations_->count);
     }
 }

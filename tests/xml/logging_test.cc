@@ -1,4 +1,5 @@
 #include "xml_operations.h"
+#include "mod_folder_check.h"
 #include "xml_operations_log.h"
 #include "libs/xmlops8/src/xml_logging.h"
 
@@ -150,7 +151,7 @@ TEST_CASE("xml operation messages are assigned to their mod", "[logging]")
     CHECK(text.str().find("[error] my-mod-id: " + entries[0].message) == 0);
 }
 
-TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][performance]")
+TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][quality]")
 {
     LoggerGuard guard;
     std::ostringstream text;
@@ -184,16 +185,16 @@ TEST_CASE("slow operation warnings are deduplicated and summarized", "[logging][
     REQUIRE(context->GetSlowOperationCount() == 11);
     REQUIRE(entries.size() == 2);
     CHECK(entries[0].level == xmlops8::LogLevel::Warning);
-    CHECK(entries[0].type == xmlops8::LogType::Performance);
+    CHECK(entries[0].type == xmlops8::LogType::Quality);
     CHECK(entries[0].mod_id == "slow-mod");
     CHECK(entries[0].message.find("Slow XPath pattern") == 0);
     CHECK(entries[0].message.find("assets.xml:1") != std::string::npos);
     CHECK(entries[1].level == xmlops8::LogLevel::Warning);
-    CHECK(entries[1].type == xmlops8::LogType::Performance);
+    CHECK(entries[1].type == xmlops8::LogType::Quality);
     CHECK(entries[1].message == "This mod harms your loading time with 11 slow operations.");
 }
 
-TEST_CASE("asset guid predicate with a Values step is rewritten and not slow", "[logging][performance]")
+TEST_CASE("asset guid predicate with a Values step is rewritten and not slow", "[logging][quality]")
 {
     LoggerGuard guard;
     xmlops8::SetLogCallback([](xmlops8::LogLevel, const xmlops8::LogContext&, std::string_view) {});
@@ -225,7 +226,7 @@ TEST_CASE("asset guid predicate with a Values step is rewritten and not slow", "
     CHECK(count_slow_operations("//Asset[Values/Standard/GUID='1']/Values[Standard]") == 1);
 }
 
-TEST_CASE("slow operation summary requires more than ten operations", "[logging][performance]")
+TEST_CASE("slow operation summary requires more than ten operations", "[logging][quality]")
 {
     LoggerGuard guard;
     std::vector<Entry> entries;
@@ -247,7 +248,7 @@ TEST_CASE("slow operation summary requires more than ten operations", "[logging]
     CHECK(entries[0].message.find("Future slow pattern") == 0);
 }
 
-TEST_CASE("slow operation summary is an error above fifty operations", "[logging][performance]")
+TEST_CASE("slow operation summary is an error above fifty operations", "[logging][quality]")
 {
     LoggerGuard guard;
     std::ostringstream text;
@@ -271,6 +272,47 @@ TEST_CASE("slow operation summary is an error above fifty operations", "[logging
     REQUIRE(entries.size() == 2);
     CHECK(entries[0].level == xmlops8::LogLevel::Warning);
     CHECK(entries[1].level == xmlops8::LogLevel::Error);
-    CHECK(entries[1].type == xmlops8::LogType::Performance);
+    CHECK(entries[1].type == xmlops8::LogType::Quality);
     CHECK(entries[1].message == "This mod harms your loading time with 51 slow operations.");
+}
+
+TEST_CASE("collision-prone mod folder names are reported as quality warnings", "[logging][quality]")
+{
+    LoggerGuard guard;
+    std::vector<Entry> entries;
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        entries.push_back({level, context.type, std::string(context.mod_id), std::string(context.other_mod_id), std::string(message)});
+    });
+
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / "xmlops-folder-check-test";
+    fs::remove_all(root);
+    fs::create_directories(root / "data" / "ModGraphics" / "nested");
+    fs::create_directories(root / "modgraphics");
+    fs::create_directories(root / "data" / "my-unique-mod");
+    fs::create_directories(root / "data" / "decorations" / "modgraphics" / "city");
+    std::ofstream(root / "data" / "modgraphics.txt") << "a file, not a folder";
+
+    CHECK(xmlops8::CheckModFolderNames(root, "folder-mod") == 3);
+    REQUIRE(entries.size() == 3);
+    for (const auto& entry : entries) {
+        CHECK(entry.level == xmlops8::LogLevel::Warning);
+        CHECK(entry.type == xmlops8::LogType::Quality);
+        CHECK(entry.mod_id == "folder-mod");
+        CHECK(entry.message.find("prone to collisions") != std::string::npos);
+        CHECK(entry.message.find("more unique name") != std::string::npos);
+    }
+    CHECK(entries[0].message.find("\"modgraphics/\"") != std::string::npos);
+    CHECK(entries[1].message.find("\"data/ModGraphics/\"") != std::string::npos);
+    CHECK(entries[2].message.find("\"data/decorations/modgraphics/\"") != std::string::npos);
+
+    entries.clear();
+    fs::remove_all(root / "modgraphics");
+    fs::remove_all(root / "data" / "ModGraphics");
+    fs::remove_all(root / "data" / "decorations" / "modgraphics");
+    CHECK(xmlops8::CheckModFolderNames(root, "folder-mod") == 0);
+    CHECK(entries.empty());
+    CHECK(xmlops8::CheckModFolderNames(root / "missing", "folder-mod") == 0);
+
+    fs::remove_all(root);
 }
