@@ -268,6 +268,29 @@ bool IsSimplePropertyName(std::string_view name)
         name.find_first_not_of(rest) == std::string_view::npos;
 }
 
+std::optional<pugi::xml_node>& LastAssetSearch()
+{
+    static std::optional<pugi::xml_node> node;
+    return node;
+}
+
+void CacheIndexedAsset(pugi::xml_node asset)
+{
+    size_t depth = 0;
+    for (auto node = asset; node.parent(); node = node.parent()) {
+        ++depth;
+    }
+    // FindAsset's default speculation level caches the third node below the document.
+    if (depth < 3) {
+        return;
+    }
+    while (depth > 3) {
+        asset = asset.parent();
+        --depth;
+    }
+    LastAssetSearch() = asset;
+}
+
 pugi::xml_node AssetAncestor(pugi::xml_node node)
 {
     for (; node; node = node.parent()) {
@@ -832,7 +855,15 @@ XmlLookup::Result XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
                     return Select(doc, lookup_origin, assetNode, nullptr);
                 }
                 if (!guid_.empty() && raw_asset_guid_path_.empty() && roots.size() > 1) {
-                    roots.resize(1);
+                    // Duplicate GUID lookup can prefer a previously searched group/asset.
+                    return Select(doc, lookup_origin, assetNode, nullptr);
+                }
+                if (!guid_.empty() && raw_asset_guid_path_.empty()) {
+                    const auto cached = (assetNode && *assetNode) ? FindAsset(guid_, **assetNode)
+                                                                 : std::optional<pugi::xml_node>{};
+                    if (!cached) {
+                        CacheIndexedAsset(roots.front());
+                    }
                 }
                 if (assetNode) {
                     *assetNode = roots.empty() ? std::optional<pugi::xml_node>{}
@@ -1089,7 +1120,7 @@ std::optional<pugi::xml_node> XmlLookup::FindAsset(const std::string& guid, pugi
 
     if (speculate_position == 0) {
         // first group level
-        static std::optional<pugi::xml_node> last_search;
+        auto& last_search = LastAssetSearch();
         if (last_search) {
             for (pugi::xml_node n : node.children()) {
                 if (n == last_search) {

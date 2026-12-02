@@ -1,0 +1,7 @@
+<ModOps>
+  <ModOp GUID="100" Add="Standard"><Warm /></ModOp>
+  <ModOp Prepend="/AssetList/Assets/Asset[1]">
+    <Asset><Values><Standard><GUID>100</GUID></Standard></Values></Asset>
+  </ModOp>
+  <ModOp GUID="100" Add="Standard"><Selected /></ModOp>
+</ModOps>

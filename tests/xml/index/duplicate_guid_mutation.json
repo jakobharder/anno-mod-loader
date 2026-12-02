@@ -1,0 +1,7 @@
+{
+  "name": "Indexed lookup preserves cached duplicate GUID selection after inserting a sibling",
+  "expected": [
+    "/AssetList/Assets/Asset[2]/Values/Standard[Warm and Selected]",
+    "!/AssetList/Assets/Asset[1]//Selected"
+  ]
+}
