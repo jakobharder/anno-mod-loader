@@ -41,10 +41,10 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: anno2070-runtime
+          name: anno2070-modloader
           path: |
-            dist/anno2070-mod-loader-windows-x64.zip
-            dist/anno2070-mod-loader-windows-x64.zip.sha256
+            dist/anno2070-modloader.zip
+            dist/anno2070-modloader.zip.sha256
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

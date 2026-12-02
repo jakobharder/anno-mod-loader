@@ -79,7 +79,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument(
-        "--output", type=Path, default=ROOT / "dist/anno2070-mod-loader-windows-x64.zip"
+        "--output", type=Path, default=ROOT / "dist/anno2070-modloader.zip"
     )
     parser.add_argument("--minhook-license", type=Path, required=True)
     args = parser.parse_args()
