@@ -33,6 +33,7 @@ def package(binary, output, minhook_license):
         "LICENSE": (ROOT / "cmd/loader2070/LICENSE").read_bytes(),
         "licenses/xmlops8.txt": (ROOT / "LICENSE").read_bytes(),
         "licenses/pugixml.txt": (ROOT / "third_party/pugixml/LICENSE.md").read_bytes(),
+        "licenses/json.txt": (ROOT / "third_party/json/LICENSE.MIT").read_bytes(),
         "licenses/minhook.txt": minhook_license.read_bytes(),
     }
     checksum = output.with_name(output.name + ".sha256")
@@ -43,6 +44,7 @@ def package(binary, output, minhook_license):
         ROOT / "cmd/loader2070/LICENSE",
         ROOT / "LICENSE",
         ROOT / "third_party/pugixml/LICENSE.md",
+        ROOT / "third_party/json/LICENSE.MIT",
     }
     if output in inputs or checksum in inputs:
         raise ValueError("Package outputs must not overwrite inputs")

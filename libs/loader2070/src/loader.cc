@@ -3,6 +3,7 @@
 
 #include "xml_operations.h"
 #include "libs/xmlops8/src/xml_logging.h"
+#include "nlohmann/json.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -165,8 +166,24 @@ struct Session::Impl {
         }
         std::sort(roots.begin(), roots.end());
         for (const auto& root : roots) {
-            if (fs::exists(root / "modinfo.json") || fs::exists(root / "modinfo.jsonc"))
-                throw std::runtime_error("modinfo dependency ordering is not implemented for Anno 2070");
+            const auto info = root / "modinfo.json";
+            const auto skip = [&](std::string_view reason) {
+                if (log) log("skip " + root.u8string() + ": " + std::string{reason});
+            };
+            if (!fs::is_regular_file(info) || fs::is_symlink(info)) {
+                skip("modinfo.json is missing or is not a regular file");
+                continue;
+            }
+            const auto content = readFile(info);
+            const auto metadata = nlohmann::json::parse(content.begin(), content.end(), nullptr, false);
+            if (!metadata.is_object() || !metadata.contains("Game") ||
+                !metadata["Game"].is_number_integer() || metadata["Game"] != 5) {
+                skip("modinfo.json must be valid JSON with integer Game: 5");
+                continue;
+            }
+            for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})
+                if (metadata.contains(key) && !metadata[key].is_null() && !metadata[key].empty())
+                    throw std::runtime_error(root.u8string() + ": dependency ordering is not implemented for Anno 2070");
             variables[root.filename().u8string()] = "true";
             if (log) log("mod " + root.u8string());
             std::set<std::string> seen;

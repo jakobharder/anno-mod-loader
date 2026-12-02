@@ -61,7 +61,8 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
         adapters.append(library('modloader' + str(game), sorted(adapter.glob('*.cc')),
             [*headers, interface, root / 'third_party/json/single_include'], defines))
     shared2070 = library('loader2070', sorted((root / 'libs/loader2070/src').glob('*.cc')),
-        [root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src'], ['pugi=pugi8'])
+        [root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src',
+         root / 'third_party/json/single_include'], ['pugi=pugi8'])
     adapters.append(library('modloader2070', sorted((root / 'cmd/annomod/modloader2070').glob('*.cc')),
         [interface, root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src'], ['pugi=pugi8']))
     codec = library('annocodec', sorted((root / 'libs/annocodec').glob('*.cc')),

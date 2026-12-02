@@ -27,7 +27,7 @@ class PackageTests(unittest.TestCase):
         self.binary.write_bytes(content)
         self.output = self.root / 'dist/runtime.zip'
         for name in ['cmd/loader2070/README.md', 'cmd/loader2070/LICENSE', 'LICENSE',
-                     'third_party/pugixml/LICENSE.md', 'minhook.txt']:
+                     'third_party/pugixml/LICENSE.md', 'third_party/json/LICENSE.MIT', 'minhook.txt']:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
@@ -44,6 +44,7 @@ class PackageTests(unittest.TestCase):
         with zipfile.ZipFile(self.output) as archive:
             self.assertEqual(archive.read('version.dll'), self.binary.read_bytes())
             self.assertEqual(archive.read('licenses/minhook.txt'), b'minhook.txt')
+            self.assertEqual(archive.read('licenses/json.txt'), b'third_party/json/LICENSE.MIT')
             self.assertEqual(archive.read('LICENSE'), b'cmd/loader2070/LICENSE')
             self.assertEqual(json.loads(archive.read('provenance.json'))['xmlEngine'], 'xmlops8')
             self.assertNotIn('annomod.exe', archive.namelist())

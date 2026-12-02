@@ -146,7 +146,14 @@ Mod readMod(const fs::path& input) {
         if (game == 5 || game == "5" || game == 2070 || game == "2070") mod.game = "2070";
         else if (game == 8 || game == "8") mod.game = "117";
         else if (game != 7 && game != "7") throw std::runtime_error("Anno must be 5 (2070), 7 (1800), or 8 (117)");
+    } else if (mod.json.contains("Game")) {
+        if (!mod.json["Game"].is_number_integer() || mod.json["Game"] != 5)
+            throw std::runtime_error("Game must be the integer 5 for Anno 2070");
+        mod.game = "2070";
     } else if (fs::exists(mod.root / "data/base/config")) mod.game = "117";
+    if (mod.json.contains("Game") && (mod.game == "2070" || mod.json["Game"] == 5) &&
+        (mod.game != "2070" || !mod.json["Game"].is_number_integer() || mod.json["Game"] != 5))
+        throw std::runtime_error("Game must be the integer 5 and agree with Anno for Anno 2070");
     auto english = [&](const char* key) {
         return mod.json.contains(key) && mod.json[key].is_object() ? text(mod.json[key], "English") : std::string();
     };
@@ -349,7 +356,11 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
         }
     }
     if (mod.game == "2070") {
-        fs::remove(output / "modinfo.json");
+        auto json = mod.json;
+        json["Game"] = 5;
+        json["Anno"] = 5;
+        json["ModID"] = mod.id;
+        metadata(context, std::move(json), Json::object());
         fs::remove(output / "modinfo.jsonc");
     }
     fixtures(context, mod.game);
