@@ -20,10 +20,21 @@ cc_binary(
         "//libs/annobuild",
         "//cmd/annomod/modloader7",
         "//cmd/annomod/modloader8",
+        "//cmd/annomod/modloader2070",
         "//third_party:json",
         "@pugixml",
         "@zlib//:zlib",
     ],
+)
+
+py_test(
+    name = "anno2070-tests",
+    srcs = ["tests/anno2070_test.py", "tests/rda_fixture.py"],
+    main = "tests/anno2070_test.py",
+    imports = ["tests"],
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
 )
 
 py_test(

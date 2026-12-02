@@ -82,6 +82,8 @@ Archive::Archive(const fs::path& path) : filename(path), stream(path, std::ios::
 }
 std::vector<char> Archive::decode(std::vector<char> data, uint64_t size, uint32_t flags) {
     if (size > maxContent) throw std::runtime_error("RDA content exceeds supported size");
+    // Older patch archives can retain an empty compressed directory block.
+    if (data.empty() && size == 0) return data;
     if (flags & 2) {
         uint32_t state = width == 4 ? 0xA2C2A : 0x71C71C71;
         for (size_t i = 0; i + 1 < data.size(); i += 2) {
@@ -168,13 +170,21 @@ Source::Source(const fs::path& path) : root(fs::absolute(path)) {
         return result;
     };
     auto files = collect(root);
-    if (files.empty()) files = collect(root / "maindata");
-    if (files.empty() && fs::is_directory(root / "data")) { extracted = true; return; }
+    if (files.empty()) {
+        files = collect(root / "maindata");
+        auto addon = collect(root / "addondata");
+        files.insert(files.end(), addon.begin(), addon.end());
+    }
+    if (files.empty() && (fs::is_directory(root / "data") || fs::is_directory(root / "addondata"))) { extracted = true; return; }
     if (files.empty()) throw std::runtime_error("No RDA archives or extracted data in " + root.u8string());
     // Recognized 117 archives own the config namespace. Arbitrary archive
     // selections without these names remain generic, even when more files are added.
     configNamespace = std::any_of(files.begin(), files.end(), configArchive);
-    std::sort(files.begin(), files.end(), naturalLess);
+    std::sort(files.begin(), files.end(), [](const fs::path& a, const fs::path& b) {
+        const bool aAddon = key(a.parent_path().filename().u8string()) == "addondata";
+        const bool bAddon = key(b.parent_path().filename().u8string()) == "addondata";
+        return aAddon != bAddon ? !aAddon : naturalLess(a, b);
+    });
     for (const auto& file : files) archives.push_back(std::make_unique<Archive>(file));
 }
 bool Source::eligible(const Archive& archive, const std::string& normalizedPath) const {
@@ -182,8 +192,9 @@ bool Source::eligible(const Archive& archive, const std::string& normalizedPath)
 }
 void Source::loadDiskFiles() {
     if (!diskFiles.empty()) return;
-    for (const auto& file : fs::recursive_directory_iterator(root / "data")) if (file.is_regular_file())
-        diskFiles[key(file.path().lexically_relative(root).generic_u8string())] = file.path();
+    for (const auto* folder : {"data", "addondata"}) if (fs::is_directory(root / folder))
+        for (const auto& file : fs::recursive_directory_iterator(root / folder)) if (file.is_regular_file())
+            diskFiles[key(file.path().lexically_relative(root).generic_u8string())] = file.path();
 }
 std::vector<char> Source::read(const std::string& path, bool optional) {
     auto normalized = key(safePath(path));

@@ -143,14 +143,16 @@ Mod readMod(const fs::path& input) {
     mod.game = "1800";
     if (mod.json.contains("Anno")) {
         const auto& game = mod.json["Anno"];
-        if (game == 8 || game == "8") mod.game = "117";
-        else if (game != 7 && game != "7") throw std::runtime_error("Anno must be 7 or 8");
+        if (game == 5 || game == "5" || game == 2070 || game == "2070") mod.game = "2070";
+        else if (game == 8 || game == "8") mod.game = "117";
+        else if (game != 7 && game != "7") throw std::runtime_error("Anno must be 5 (2070), 7 (1800), or 8 (117)");
     } else if (fs::exists(mod.root / "data/base/config")) mod.game = "117";
     auto english = [&](const char* key) {
         return mod.json.contains(key) && mod.json[key].is_object() ? text(mod.json[key], "English") : std::string();
     };
     auto englishName = english("ModName"), category = english("Category");
     mod.name = englishName.empty() ? mod.root.filename().u8string() : "[" + (category.empty() ? "undefined" : category) + "] " + englishName;
+    if (mod.game == "2070") mod.name = mod.id; // Runtime conditions use the actual package folder name.
     safeName(mod.name);
     auto addBundle = [&](const Json& value) {
         if (!value.is_string() || value.get<std::string>().empty()) throw std::runtime_error("Bundle entries must be nonempty strings");
@@ -167,6 +169,12 @@ Mod readMod(const fs::path& input) {
             if (mod.json["Dependencies"].contains("Require")) required = &mod.json["Dependencies"]["Require"];
         }
     } else if (mod.json.contains("ModDependencies")) required = &mod.json["ModDependencies"];
+    if (mod.game == "2070") {
+        for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})
+            if (mod.json.contains(key) && !mod.json[key].is_null() && !mod.json[key].empty())
+                throw std::runtime_error("Anno 2070 runtime dependency ordering is not implemented");
+        if (!mod.bundles.empty()) throw std::runtime_error("Anno 2070 runtime packages do not support nested bundles");
+    }
     if (required) {
         if (!required->is_array()) throw std::runtime_error("Required dependencies must be an array");
         for (auto& dependency : *required) {
@@ -220,7 +228,7 @@ void fixtures(Context& context, const std::string& game) {
     if (!fs::is_directory(folder)) return;
     auto inputs = selectFiles(folder, "**/*-input.xml");
     if (inputs.empty()) return;
-    auto assets = context.output / (game == "117" ? "data/base/config/export/assets.xml" : "data/config/export/main/asset/assets.xml");
+    auto assets = context.output / (game == "2070" ? "data/config/game/assets.xml" : game == "117" ? "data/base/config/export/assets.xml" : "data/config/export/main/asset/assets.xml");
     if (!fs::exists(assets)) throw std::runtime_error("Cannot find assets.xml for build tests");
     for (const auto& input : inputs) {
         checkCancelled();
@@ -229,7 +237,7 @@ void fixtures(Context& context, const std::string& game) {
         modloader::Request request; request.targetPath = folder / input; request.patchPath = assets;
         request.modPaths = {context.output}; request.outputFile = context.cache / "tests" / input;
         std::ostringstream output;
-        auto& engine = game == "117" ? modloader::modloader8() : modloader::modloader7();
+        auto& engine = game == "2070" ? modloader::modloader2070() : game == "117" ? modloader::modloader8() : modloader::modloader7();
         int status = engine.execute(request, "", output);
         writeFile(request.outputFile, output.str());
         if (status || fixtureText(expectation) != fixtureText(request.outputFile))
@@ -266,7 +274,11 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
         converters = mod.json["converter"];
         if (!converters.is_array()) throw std::runtime_error("converter must be an array");
         converters.push_back({{"action", "assets"}});
-    } else converters = defaultConverters();
+    } else if (mod.game == "2070") converters = Json::array({
+        {{"action", "static"}, {"pattern", "{README*,data/**/*,addondata/**/*,**/*.include.xml}"}},
+        {{"action", "assets"}}
+    });
+    else converters = defaultConverters();
     for (const auto& entry : converters) {
         checkCancelled();
         if (!entry.is_object()) throw std::runtime_error("Converter entries must be objects");
@@ -283,10 +295,12 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
         else if (action == "rdpxml") convertRdp(context, files, entry);
         else if (action == "gltf") convertGltf(context, files, entry);
         else if (action == "texture") convertTexture(context, files, entry);
-        else if (action == "modinfo") metadata(context, mod.json, entry);
+        else if (action == "modinfo") { if (mod.game != "2070") metadata(context, mod.json, entry); }
         else if (action == "assets") {
-            auto path = fs::path("data/config/export/main/asset/assets_.xml");
-            if (fs::exists(mod.root / path)) {
+            const std::vector<fs::path> paths = mod.game == "2070"
+                ? std::vector<fs::path>{"data/config/game/assets_.xml", "addondata/config/game/assets_.xml"}
+                : std::vector<fs::path>{"data/config/export/main/asset/assets_.xml"};
+            for (const auto& path : paths) if (fs::exists(mod.root / path)) {
                 auto target = output / path.parent_path() / "assets.xml";
                 auto content = readFile(mod.root / path);
                 if (session.request.refreshAssets) {
@@ -333,6 +347,10 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
             fs::rename(entry.first, entry.second);
             for (auto& path : session.refreshableAssets) if (contained(path, entry.first)) path = entry.second / path.lexically_relative(entry.first);
         }
+    }
+    if (mod.game == "2070") {
+        fs::remove(output / "modinfo.json");
+        fs::remove(output / "modinfo.jsonc");
     }
     fixtures(context, mod.game);
     session.active.erase(mod.root);

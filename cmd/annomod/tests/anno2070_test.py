@@ -1,0 +1,165 @@
+"""Exercise the shared xmlops8-backed Anno 2070 pipeline through annomod."""
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+
+from rda_fixture import archive
+
+BINARY = str(Path(sys.argv.pop(1)).resolve())
+ASSETS = Path('data/config/game/assets.xml')
+VANILLA = ('<AssetList><Assets><Asset><Values><Standard><GUID>10035</GUID></Standard>'
+           '<Warehouse><Capacity>40</Capacity></Warehouse></Values></Asset></Assets></AssetList>')
+PATCH = ('<ModOps><ModOp Type="replace" GUID="10035" Path="/Values/Warehouse/Capacity">'
+         '<Capacity>80</Capacity></ModOp></ModOps>')
+
+
+class Anno2070Tests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.mod = self.root / 'warehouse'
+        self.target = self.root / 'original.xml'
+        self.output = self.root / 'patched.xml'
+        self.write(self.target, VANILLA)
+        self.write(self.mod / ASSETS, PATCH)
+
+    def write(self, path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+
+    def run_cli(self, *args, **kwargs):
+        return subprocess.run([BINARY, *map(str, args)], cwd=self.root, capture_output=True,
+                              text=True, timeout=30, **kwargs)
+
+    def patch(self, *extra, target=None):
+        result = self.run_cli('patch', '2070', target or self.target, self.mod / ASSETS,
+                              '-m', self.mod, '-o', self.output, *extra)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return ET.parse(self.output)
+
+    def test_patch_show_diff_and_xmlops8_version(self):
+        self.assertEqual(self.patch().findtext('.//Warehouse/Capacity'), '80')
+        shown = self.run_cli('show', '2070', self.target, '10035')
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertEqual(ET.fromstring(shown.stdout).findtext('.//Capacity'), '40')
+        diff = self.run_cli('diff', '2070', self.target, self.mod / ASSETS, '-m', self.mod)
+        self.assertEqual(diff.returncode, 0, diff.stderr)
+        sections = diff.stdout.split('##annodiff##')
+        self.assertEqual(len(sections), 3)
+        self.assertEqual(ET.fromstring(sections[1]).findtext('.//Capacity'), '80')
+        self.assertEqual(ET.fromstring(sections[2]).findtext('.//Capacity'), '40')
+        self.assertIn('Anno 2070: loader 11.2, pugixml 1.15', self.run_cli('--version').stdout)
+
+    def test_prepatch_uses_2070_paths_and_folder_conditions(self):
+        dependency = self.root / 'dependency'
+        self.write(dependency / ASSETS, PATCH.replace('80', '60'))
+        self.write(self.mod / ASSETS, '<ModOps><Group Condition="#dependency">'
+                   '<ModOp Merge="@10035/Warehouse/Capacity"><Capacity><ModValue Insert="number(.) * 2"/>'
+                   '</Capacity></ModOp></Group></ModOps>')
+        self.assertEqual(self.patch('--prepatch', dependency).findtext('.//Capacity'), '120')
+
+    def test_stdin_main_and_included_patch(self):
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod,
+                              '-o', self.output, '--stdin', input=PATCH.replace('80', '90'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(ET.parse(self.output).findtext('.//Capacity'), '90')
+        self.write(self.mod / ASSETS, '<ModOps><Include File="/unsaved.include.xml"/></ModOps>')
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod,
+                              '-o', self.output, '--stdin-path', 'unsaved.include.xml', input=PATCH)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(ET.parse(self.output).findtext('.//Capacity'), '80')
+
+    def test_patch_from_legacy_rda_and_game_install_with_empty_patch_block(self):
+        game = self.root / 'game'
+        archive(game / 'maindata/data0.rda', {ASSETS.as_posix(): VANILLA.encode()}, flags=1, legacy=True)
+        header = bytearray(1048)
+        magic = 'Resource File V2.0'.encode('utf-16le')
+        header[:len(magic)] = magic
+        header[-4:] = struct.pack('<I', len(header))
+        (game / 'maindata/patch9.rda').write_bytes(header + struct.pack('<5I', 1, 0, 0, 0, 0xffffffff))
+        self.assertEqual(self.patch('--source', game, target=ASSETS).findtext('.//Capacity'), '80')
+        self.assertEqual(self.patch('--source', game / 'maindata/data0.rda', target=ASSETS).findtext('.//Capacity'), '80')
+
+    def test_addon_archives_and_extracted_files_are_visible(self):
+        game = self.root / 'game'
+        archive(game / 'maindata/data0.rda', {ASSETS.as_posix(): VANILLA.encode()}, legacy=True)
+        addon = 'addondata/config/game/assets.xml'
+        archive(game / 'addondata/addon0.rda', {addon: VANILLA.encode()}, legacy=True)
+        self.assertEqual(self.patch('--source', game, target=addon).findtext('.//Capacity'), '80')
+        extracted = self.root / 'extracted'
+        self.write(extracted / 'addondata/config/game/Assets.xml', VANILLA)
+        self.assertEqual(self.patch('--source', extracted, target=addon.upper()).findtext('.//Capacity'), '80')
+        listed = self.run_cli('list', '--source', extracted, '--json')
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertEqual(len(json.loads(listed.stdout)), 1)
+
+    def test_failed_patch_keeps_previous_output(self):
+        self.write(self.output, 'previous output')
+        self.write(self.mod / ASSETS, '<ModOps><ModOp Remove="/Missing"/></ModOps>')
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-o', self.output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.output.read_text(), 'previous output')
+
+    def test_multiple_include_roots_are_not_silently_ignored(self):
+        other = self.root / 'other'
+        other.mkdir()
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS,
+                              '-m', self.mod, '-m', other, '-o', self.output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('one --mod', result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_utf16_target_preserves_encoding(self):
+        self.target.write_bytes(('<?xml version="1.0" encoding="utf-16"?>' + VANILLA).encode('utf-16'))
+        self.patch()
+        self.assertEqual(self.output.read_bytes()[:2], self.target.read_bytes()[:2])
+
+    def test_metadata_indexing_is_not_advertised(self):
+        capabilities = json.loads(self.run_cli('--capabilities').stdout)
+        self.assertNotIn('index', capabilities['games']['2070']['commands'])
+        result = self.run_cli('index', '2070', '--source', self.root, '-o', '-')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('not available', result.stderr)
+
+    def test_build_2070_packages_omit_runtime_modinfo_and_copy_addon_data(self):
+        for anno in (5, '2070'):
+            with self.subTest(anno=anno):
+                self.write(self.mod / 'modinfo.json', json.dumps({'Anno': anno, 'ModID': 'warehouse',
+                           'ModName': {'English': 'Warehouse example'}, 'Version': '1.0.0'}))
+                self.write(self.mod / 'addondata/example.cfg', '<Config/>')
+                self.write(self.mod / 'tests/warehouse-input.xml', VANILLA)
+                self.write(self.mod / 'tests/warehouse-expectation.xml', VANILLA.replace('40', '80'))
+                output = self.root / ('built-' + str(anno))
+                result = self.run_cli('build', self.mod, '-o', output)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue((output / 'warehouse' / ASSETS).is_file())
+                self.assertEqual((output / 'warehouse/addondata/example.cfg').read_text(), '<Config/>')
+                self.assertFalse((output / 'warehouse/modinfo.json').exists())
+                self.assertIn('Test warehouse-input.xml OK', result.stdout)
+
+    def test_build_rejects_dependency_metadata_unsupported_by_runtime(self):
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'warehouse', 'ModDependencies': ['other']}))
+        result = self.run_cli('build', self.mod, '-o', self.root / 'built')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('dependency ordering', result.stderr)
+
+    def test_build_zip_has_a_runtime_package_root_without_modinfo(self):
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'warehouse', 'Version': '1.0.0'}))
+        self.write(self.mod / 'README.md', '## 1.0.0\n\nWarehouse capacity.\n')
+        output = self.root / 'packages'
+        result = self.run_cli('build', self.mod, '-o', output, '--package', '{id}-{version}.zip')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with zipfile.ZipFile(output / 'warehouse-1.0.0.zip') as package:
+            self.assertIn('warehouse/' + ASSETS.as_posix(), package.namelist())
+            self.assertNotIn('warehouse/modinfo.json', package.namelist())
+
+
+if __name__ == '__main__':
+    unittest.main()

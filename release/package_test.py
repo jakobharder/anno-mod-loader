@@ -173,6 +173,11 @@ class PackageExecutable(unittest.TestCase):
             self.package()
         self.assertFalse(self.output.parent.exists())
 
+    def test_packages_and_smokes_optional_2070_engine(self):
+        self.capabilities['games']['2070'] = {}
+        self.package()
+        self.assertEqual(self.smoke_games, ['1800', '117', '2070'])
+
     def test_smoke_failure_preserves_previous_outputs(self):
         checksum = self.preserve_previous_output()
         package.subprocess.run.side_effect = subprocess.CalledProcessError(1, 'annomod')

@@ -37,7 +37,7 @@ class CliTests(unittest.TestCase):
         capabilities = json.loads(result.stdout)
         self.assertEqual(capabilities['tool'], 'annomod')
         self.assertEqual(capabilities['version'], version)
-        self.assertEqual(set(capabilities['games']), {'1800', '117'})
+        self.assertEqual(set(capabilities['games']), {'1800', '117', '2070'})
         self.assertEqual(capabilities['gameDataVersion'], 2)
         self.assertEqual(capabilities['fcVersion'], 1)
         self.assertEqual(capabilities['rdpVersion'], 1)
@@ -45,8 +45,10 @@ class CliTests(unittest.TestCase):
         self.assertEqual(capabilities['buildZipVersion'], 1)
         self.assertEqual(set(capabilities['commands']),
                          {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build'})
-        for game in capabilities['games'].values():
-            self.assertEqual(set(game['commands']), {'patch', 'diff', 'show', 'index', 'build'})
+        for name, game in capabilities['games'].items():
+            expected = {'patch', 'diff', 'show', 'build'}
+            if name != '2070': expected.add('index')
+            self.assertEqual(set(game['commands']), expected)
 
     def test_help_for_every_command(self):
         for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'build'):
@@ -84,7 +86,7 @@ class CliTests(unittest.TestCase):
 
     def test_invalid_invocations_fail_before_writing(self):
         for args in [
-            ['patch'], ['patch', '2070', self.target, self.patch],
+            ['patch'], ['patch', '2205', self.target, self.patch],
             ['patch', self.target, self.patch], ['index', '2070', '--source', self.root, '-o', self.output],
             ['patch', '117', self.target], ['patch', '117', self.target, self.patch, '--output'],
             ['patch', '117', self.target, self.patch, '-s', '-o', self.output],

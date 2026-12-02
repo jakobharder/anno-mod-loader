@@ -1,9 +1,10 @@
-annomod - Anno 1800 and Anno 117 modding tools
+annomod - Anno 1800, Anno 117 and Anno 2070 modding tools
 
 Run annomod --help for commands and annomod --version for the tool and embedded engine versions.
 Use annomod.exe on Windows. Extract this ZIP before running it.
 annomod uses semantic versioning from v3, as the successor to xmltest2.
 Embedded loader versions remain independent of the annomod version.
+The Anno 2070 game loader (version.dll) is packaged separately.
 Releases provide one annomod-tools-<platform>.zip bundle containing annomod,
 rdm4-bin and annotex. manifest.json records tool versions, source revisions and
 payload SHA-256s. Third-party licenses are under licenses/.

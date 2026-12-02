@@ -12,7 +12,7 @@ Many thanks to him for creating and maintaining that project for so long.
 
 ## annomod (Anno Mod Tools)
 
-One executable for Anno 1800 and Anno 117:
+One executable for Anno 1800, Anno 117 and Anno 2070 (source builds):
 
 ```sh
 annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
@@ -22,3 +22,8 @@ annomod build "mods/**/modinfo.json" --output out --package "{name}-{version}.zi
 ```
 
 See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).
+
+## Anno 2070
+
+See [installation and mod support](docs/anno2070.md) for the native loader,
+derived from [lukts30's loader](https://github.com/lukts30/anno2070-mod-loader).

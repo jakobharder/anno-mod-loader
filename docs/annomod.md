@@ -2,12 +2,14 @@
 
 {{all}}
 
-One executable supports Anno 1800 and Anno 117. Download it for your platform
+One executable supports Anno 1800 and Anno 117. Source builds also include Anno 2070.
+Download released tools for your platform
 from [releases](https://github.com/jakobharder/anno-mod-loader/releases).
 
 ```sh
 annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
 annomod patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
+annomod patch 2070 assets.xml my-mod/data/config/game/assets.xml -m my-mod -o patched.xml
 annomod diff 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod
 annomod show 1800 assets.xml 1000017
 ```
@@ -41,8 +43,13 @@ Do not combine an archive-qualified target with `--source`.
 117 uses modinfo defaults and considers the main mod and explicit prepatch mods
 active. It does not read the game's user options or activation list.
 
+2070 accepts UTF-8/UTF-16 XML and one `--mod` include root. Asset-fragment
+prepatches use `data/config/game/assets.xml`. Semantic warnings fail the patch;
+performance advice remains non-fatal. Metadata indexing is limited to 1800/117.
+See [2070 package requirements](anno2070.md#create-mods).
+
 Outputs cannot overwrite inputs; failed operations preserve existing output files.
-Native errors return a nonzero status; warnings remain successful.
+Native errors return a nonzero status. For 1800/117, warnings remain successful.
 
 Use `annomod --version`, `annomod --capabilities` or `annomod <command> --help`.
 

@@ -28,7 +28,8 @@ namespace {
 const modloader::Engine& forGame(const std::string& game) {
     if (game == "1800") return modloader::modloader7();
     if (game == "117") return modloader::modloader8();
-    throw std::runtime_error("Unsupported game '" + game + "'; expected 1800 or 117");
+    if (game == "2070") return modloader::modloader2070();
+    throw std::runtime_error("Unsupported game '" + game + "'; expected 1800, 117 or 2070");
 }
 
 using nlohmann::json;
@@ -38,8 +39,8 @@ void help(const std::string& command = "") {
             "  annomod build <mod-folder|modinfo.json|glob>... [-o directory] [options]\n"
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
-            "  annomod patch|diff <1800|117> <target> <patch> [options]\n"
-            "  annomod show <1800|117> <target> <GUID> [-o file] [--source path]\n"
+            "  annomod patch|diff <1800|117|2070> <target> <patch> [options]\n"
+            "  annomod show <1800|117|2070> <target> <GUID> [-o file] [--source path]\n"
             "  annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
             "  annomod list --source <source> [--filter glob] [--json]\n"
             "  annomod read --source <source> <game-relative-path>\n"
@@ -64,7 +65,7 @@ void help(const std::string& command = "") {
             "Quote globs to expand them consistently on every platform.\n"
             "Development.DeployPath (or legacy out) uses ${annoMods} for --output.\n";
     } else if (command == "patch" || command == "diff") {
-        std::cout << "annomod " << command << " <1800|117> <target> <patch> [options]\n"
+        std::cout << "annomod " << command << " <1800|117|2070> <target> <patch> [options]\n"
             "  --source path            Read target from RDA/game/extracted source\n"
             "  -m, --mod directory       Mod root (repeatable; default: working directory)\n"
             "  -p, --prepatch directory  Apply prerequisite mod first (repeatable, ordered)\n"
@@ -82,7 +83,7 @@ void help(const std::string& command = "") {
         std::cout << "annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  Typed RDP particle arrays to/from raw .rdp.xml (simplification is handled by the editor).\n";
     } else if (command == "show") {
-        std::cout << "annomod show <1800|117> <target> <GUID> [-o file] [--source path]\n";
+        std::cout << "annomod show <1800|117|2070> <target> <GUID> [-o file] [--source path]\n";
     } else if (command == "index") {
         std::cout << "annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
             "Combined assets, resolved vanilla templates, metadata and English texts.\n";
@@ -106,13 +107,13 @@ int execute(int argc, const char** argv) {
         if (argc != 2) throw std::runtime_error("Unexpected arguments after " + command);
         if (command == "--version") {
             std::cout << "annomod " << annomod::version << '\n';
-            for (auto engine : {&modloader::modloader7(), &modloader::modloader8()})
+            for (auto engine : {&modloader::modloader7(), &modloader::modloader8(), &modloader::modloader2070()})
                 std::cout << "Anno " << engine->game << ": loader " << engine->loaderVersion
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index", "build"};
             std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1},
-                {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}}},
+                {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}, {"2070", {{"commands", {"patch", "diff", "show", "build"}}}}}},
                 {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build"}}}.dump() << '\n';
         }
         return 0;
@@ -130,10 +131,11 @@ int execute(int argc, const char** argv) {
     int start = 2;
     std::string game;
     if (patch || command == "index") {
-        if (argc <= start) throw std::runtime_error("Specify game: 1800 or 117");
+        if (argc <= start) throw std::runtime_error("Specify game: 1800, 117 or 2070");
         game = argv[start++];
         forGame(game); // Validate before any I/O.
     }
+    if (command == "index" && game == "2070") throw std::runtime_error("Anno 2070 metadata indexing is not available yet");
     if (data) {
         return gameDataCommand(command, game, argc - start, argv + start);
     }

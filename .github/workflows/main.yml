@@ -28,10 +28,24 @@ jobs:
           bazel build //... -c opt
 
       - name: Test
-        run: bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
+        run: bazel test //tests/xml/... //tests/xml7/... //libs/loader2070/tests/... //cmd/loader2070/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
 
       - name: Package
         run: python release/package.py --binary bazel-bin/cmd/annomod/annomod.exe
+
+      - name: Verify native Anno 2070 runtime
+        run: python cmd/loader2070/scripts/check-pe.py bazel-bin/cmd/loader2070/version.dll --readobj 'C:/Program Files/LLVM/bin/llvm-readobj.exe'
+
+      - name: Package native Anno 2070 runtime
+        run: python cmd/loader2070/scripts/package_runtime.py --binary bazel-bin/cmd/loader2070/version.dll --minhook-license "$(bazel info output_base)/external/minhook/LICENSE.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anno2070-runtime
+          path: |
+            dist/anno2070-mod-loader-windows-x64.zip
+            dist/anno2070-mod-loader-windows-x64.zip.sha256
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
@@ -71,4 +85,4 @@ jobs:
         run: python3 tools/verify_linux_runtime.py bazel-bin/cmd/annomod/annomod
 
       - name: Test
-        run: bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
+        run: bazel --noworkspace_rc --bazelrc=.linux.bazelrc test //tests/xml/... //tests/xml7/... //libs/loader2070/tests/... //cmd/loader2070/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
