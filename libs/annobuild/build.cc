@@ -163,7 +163,7 @@ Mod readMod(const fs::path& input) {
     };
     auto englishName = english("ModName"), category = english("Category");
     mod.name = englishName.empty() ? mod.root.filename().u8string() : "[" + (category.empty() ? "undefined" : category) + "] " + englishName;
-    if (mod.game == "2070") mod.name = mod.id; // Runtime conditions use the actual package folder name.
+    if (mod.game == "2070") mod.name = mod.id;
     safeName(mod.name);
     auto addBundle = [&](const Json& value) {
         if (!value.is_string() || value.get<std::string>().empty()) throw std::runtime_error("Bundle entries must be nonempty strings");

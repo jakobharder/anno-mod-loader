@@ -17,6 +17,8 @@ using LogSink = std::function<void(std::string_view)>;
 
 std::string normalizeGamePath(const std::filesystem::path& path);
 Bytes readFile(const std::filesystem::path& path);
+// Empty when modinfo.json is absent; invalid metadata throws.
+std::string readModId(const std::filesystem::path& root);
 
 // Shared by annomod and the native runtime. All 2070 XML uses xmlops8 unchanged.
 Bytes applyXml(Bytes original, const std::filesystem::path& root,

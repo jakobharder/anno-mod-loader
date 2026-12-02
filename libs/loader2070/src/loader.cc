@@ -28,6 +28,29 @@ std::string lower(std::string value) {
     return value;
 }
 
+nlohmann::json readModInfo(const fs::path& root) {
+    const auto info = root / "modinfo.json";
+    if (!fs::is_regular_file(info) || fs::is_symlink(info)) {
+        throw std::runtime_error("modinfo.json is missing or is not a regular file");
+    }
+    const auto content = readFile(info);
+    const auto metadata = nlohmann::json::parse(content.begin(), content.end(), nullptr, false);
+    if (!metadata.is_object() || !metadata.contains("Anno") ||
+        !metadata["Anno"].is_number_integer() || metadata["Anno"] != 5) {
+        throw std::runtime_error("modinfo.json must be valid JSON with integer Anno: 5");
+    }
+    if (!metadata.contains("ModID") || !metadata["ModID"].is_string() ||
+        metadata["ModID"].get<std::string>().find_first_not_of(" \t\r\n") == std::string::npos) {
+        throw std::runtime_error("modinfo.json requires a non-empty ModID");
+    }
+    static const std::regex version_pattern{R"([0-9]+\.[0-9]+\.[0-9]+)"};
+    if (!metadata.contains("Version") || !metadata["Version"].is_string() ||
+        !std::regex_match(metadata["Version"].get<std::string>(), version_pattern)) {
+        throw std::runtime_error("modinfo.json requires Version in MAJOR.Minor.patch format");
+    }
+    return metadata;
+}
+
 bool isModOps(pugi::xml_node node) { return lower(node.name()) == "modops"; }
 
 fs::path contained(const fs::path& root, const fs::path& relative) {
@@ -107,6 +130,11 @@ Bytes readFile(const fs::path& path) {
     return bytes;
 }
 
+std::string readModId(const fs::path& root) {
+    if (!fs::exists(root / "modinfo.json")) return {};
+    return readModInfo(root)["ModID"].get<std::string>();
+}
+
 Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative,
     const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides) {
     std::lock_guard<std::mutex> guard(xmlMutex);
@@ -124,12 +152,14 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
         pugi::parse_default | pugi::parse_declaration | pugi::parse_comments | pugi::parse_pi);
     if (!parsed) throw std::runtime_error(relative.u8string() + ": " + parsed.description());
     LogScope diagnostics(log);
-    const auto id = root.filename().u8string();
+    const auto id = readModId(root);
+    auto activeVariables = variables;
+    if (!id.empty()) activeVariables[id] = "true";
     const auto loader = [&](const fs::path& file) {
         auto bytes = read(file);
-        return std::make_shared<xmlops8::XmlOperationContext>(bytes.data(), bytes.size(), file, id, &variables);
+        return std::make_shared<xmlops8::XmlOperationContext>(bytes.data(), bytes.size(), file, id, &activeVariables);
     };
-    auto context = std::make_shared<xmlops8::XmlOperationContext>(patch.data(), patch.size(), relative, id, &variables, loader);
+    auto context = std::make_shared<xmlops8::XmlOperationContext>(patch.data(), patch.size(), relative, id, &activeVariables, loader);
     auto operations = xmlops8::XmlOperation::GetXmlOperations(context, relative);
     if (operations.empty()) throw std::runtime_error("patch contains no operations: " + relative.u8string());
     xmlops8::XmlOperationIndex index;
@@ -150,7 +180,7 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
 }
 
 struct Session::Impl {
-    struct Patch { fs::path root, relative; Bytes bytes; bool modops; };
+    struct Patch { fs::path root, relative; std::string id; Bytes bytes; bool modops; };
     std::map<std::string, std::vector<Patch>> plans;
     std::map<std::string, Bytes> cache;
     Variables variables;
@@ -167,37 +197,23 @@ struct Session::Impl {
         }
         std::sort(roots.begin(), roots.end());
         for (const auto& root : roots) {
-            const auto info = root / "modinfo.json";
-            const auto skip = [&](std::string_view reason) {
-                if (log) log("skip " + root.u8string() + ": " + std::string{reason});
-            };
-            if (!fs::is_regular_file(info) || fs::is_symlink(info)) {
-                skip("modinfo.json is missing or is not a regular file");
+            nlohmann::json metadata;
+            try {
+                metadata = readModInfo(root);
+            } catch (const std::runtime_error& error) {
+                if (log) log("skip " + root.u8string() + ": " + error.what());
                 continue;
             }
-            const auto content = readFile(info);
-            const auto metadata = nlohmann::json::parse(content.begin(), content.end(), nullptr, false);
-            if (!metadata.is_object() || !metadata.contains("Anno") ||
-                !metadata["Anno"].is_number_integer() || metadata["Anno"] != 5) {
-                skip("modinfo.json must be valid JSON with integer Anno: 5");
-                continue;
-            }
-            if (!metadata.contains("ModID") || !metadata["ModID"].is_string() ||
-                metadata["ModID"].get<std::string>().find_first_not_of(" \t\r\n") == std::string::npos) {
-                skip("modinfo.json requires a non-empty ModID");
-                continue;
-            }
-            static const std::regex version_pattern{R"([0-9]+\.[0-9]+\.[0-9]+)"};
-            if (!metadata.contains("Version") || !metadata["Version"].is_string() ||
-                !std::regex_match(metadata["Version"].get<std::string>(), version_pattern)) {
-                skip("modinfo.json requires Version in MAJOR.Minor.patch format");
+            const auto id = metadata["ModID"].get<std::string>();
+            if (variables.contains(id)) {
+                if (log) log("skip " + id + ": duplicate ModID");
                 continue;
             }
             for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})
                 if (metadata.contains(key) && !metadata[key].is_null() && !metadata[key].empty())
-                    throw std::runtime_error(root.u8string() + ": dependency ordering is not implemented for Anno 2070");
-            variables[root.filename().u8string()] = "true";
-            if (log) log("mod " + root.u8string());
+                    throw std::runtime_error(id + ": dependency ordering is not implemented for Anno 2070");
+            variables[id] = "true";
+            if (log) log("mod " + id);
             std::set<std::string> seen;
             for (const auto& folder : fs::directory_iterator(root)) {
                 const auto folderName = lower(folder.path().filename().u8string());
@@ -217,7 +233,7 @@ struct Session::Impl {
                     const auto parsed = doc.load_buffer(bytes.data(), bytes.size());
                     const bool modops = isModOps(doc.document_element());
                     if (modops && !parsed) throw std::runtime_error("invalid patch XML: " + relative.u8string());
-                    plans[path].push_back({root, relative, std::move(bytes), modops});
+                    plans[path].push_back({root, relative, id, std::move(bytes), modops});
                 }
             }
         }
@@ -240,7 +256,7 @@ Bytes Session::compose(const fs::path& logicalPath, const std::function<Bytes()>
     if (cached != impl_->cache.end()) return cached->second;
     auto original = readOriginal();
     for (const auto& patch : plan->second) {
-        if (patch.modops && impl_->log) impl_->log("patch " + (patch.root / patch.relative).u8string());
+        if (impl_->log) impl_->log(patch.id + (patch.modops ? ": patch " : ": replace ") + patch.relative.generic_u8string());
         original = patch.modops ? applyXml(std::move(original), patch.root, patch.relative, impl_->variables, patch.bytes, impl_->log)
                                 : patch.bytes;
     }

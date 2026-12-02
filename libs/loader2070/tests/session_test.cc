@@ -51,7 +51,7 @@ TEST_CASE("2070 warehouse example uses xmlops8 without game-specific XML changes
 TEST_CASE("2070 packages compose alphabetically and keep base and addon paths separate") {
     Folder mods;
     for (const auto* name : {"01-replacement", "02-patch", "-disabled"})
-        mods.write(fs::path(name) / "modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
+        mods.write(fs::path(name) / "modinfo.json", std::string{"{\"Anno\":5,\"ModID\":\"mod-"} + name + "\",\"Version\":\"1.0.0\"}");
     mods.write(fs::path("01-replacement") / assets, "<Root><Value>1</Value></Root>");
     mods.write(fs::path("02-patch") / assets,
         "<ModOps><ModOp Type='merge' Path='/Root/Value'><Value><ModValue Insert='number(.) + 2'/>"
@@ -103,6 +103,40 @@ TEST_CASE("2070 rejects circular and outside-package includes") {
     mods.write("outside.include.xml", "<ModOps><ModOp Add='/Root'><Outside/></ModOp></ModOps>");
     CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mods.path / "test", assets, {},
         bytes("<ModOps><Include File='/../outside.include.xml'/></ModOps>")), Catch::Contains("escapes package"));
+}
+
+TEST_CASE("2070 conditions and include diagnostics use declared ModIDs") {
+    Folder mods;
+    mods.write("load-order-folder/modinfo.json", "{\"Anno\":5,\"ModID\":\"logical-main\",\"Version\":\"1.0.0\"}");
+    mods.write("other-folder/modinfo.json", "{\"Anno\":5,\"ModID\":\"logical-dependency\",\"Version\":\"1.0.0\"}");
+    mods.write(fs::path("load-order-folder") / assets, "<ModOps><Include File='/helper.include.xml'/></ModOps>");
+    mods.write("load-order-folder/helper.include.xml", "<ModOps>"
+        "<Group Condition='#logical-main and #logical-dependency'>"
+        "<ModOp Add=\"//Asset[Values/Standard/GUID='10035']/Values[Warehouse]/Warehouse\"><Correct/></ModOp></Group>"
+        "<Group Condition='#load-order-folder or #other-folder'><ModOp Add='@10035/Warehouse'><Wrong/></ModOp></Group>"
+        "</ModOps>");
+    std::string messages;
+    loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
+    const auto result = session.compose(assets, bytes(warehouse));
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.data(), result.size()));
+    CHECK(doc.select_node("//Warehouse/Correct"));
+    CHECK_FALSE(doc.select_node("//Warehouse/Wrong"));
+    CHECK(messages.find("mod logical-main") != std::string::npos);
+    CHECK(messages.find("logical-main: patch data/config/game/assets.xml") != std::string::npos);
+    CHECK(messages.find("logical-main: Slow XPath") != std::string::npos);
+}
+
+TEST_CASE("2070 skips duplicate ModIDs instead of applying two identities") {
+    Folder mods;
+    for (const auto* folder : {"01-first", "02-duplicate"})
+        mods.write(fs::path(folder) / "modinfo.json", "{\"Anno\":5,\"ModID\":\"same-id\",\"Version\":\"1.0.0\"}");
+    mods.write(fs::path("01-first") / assets, "<Root><Value>first</Value></Root>");
+    mods.write(fs::path("02-duplicate") / assets, "<Root><Value>second</Value></Root>");
+    std::string messages;
+    loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
+    CHECK(value(session.compose(assets, Bytes{}), "/Root/Value") == "first");
+    CHECK(messages.find("same-id: duplicate ModID") != std::string::npos);
 }
 
 TEST_CASE("2070 validates include nesting depth") {

@@ -50,15 +50,26 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
         const auto root = fs::canonical(request.modPaths.front());
         const auto relative = fs::weakly_canonical(request.patchPath).lexically_relative(root);
         loader2070::Variables variables;
-        for (const auto& mod : request.prepatchPaths) if (fs::is_directory(mod)) variables[fs::canonical(mod).filename().u8string()] = "true";
-        for (const auto& mod : request.modPaths) if (fs::is_directory(mod)) variables[fs::canonical(mod).filename().u8string()] = "true";
+        std::map<std::string, fs::path> identities;
+        const auto activate = [&](const fs::path& mod) {
+            if (!fs::is_directory(mod)) return;
+            const auto canonical = fs::canonical(mod);
+            const auto id = loader2070::readModId(canonical);
+            if (id.empty()) return;
+            const auto [existing, inserted] = identities.emplace(id, canonical);
+            if (!inserted && existing->second != canonical)
+                throw std::runtime_error("duplicate ModID: " + id);
+            variables[id] = "true";
+        };
+        for (const auto& mod : request.prepatchPaths) activate(mod);
+        for (const auto& mod : request.modPaths) activate(mod);
         const auto log = [](std::string_view message) { std::cerr << "annomod 2070: " << message << '\n'; };
         auto prepatched = std::move(original);
         for (const auto& mod : request.prepatchPaths) {
             auto dependencyPath = relative;
             if (request.patchPath.stem().extension() == ".include") dependencyPath = "data/config/game/assets.xml";
             if (!fs::exists(mod / dependencyPath)) continue;
-            std::cerr << "Prepatch: " << (mod / dependencyPath).u8string() << '\n';
+            std::cerr << "Prepatch " << loader2070::readModId(mod) << ": " << dependencyPath.u8string() << '\n';
             prepatched = loader2070::applyXml(std::move(prepatched), mod, dependencyPath, variables, {}, log);
         }
         loader2070::Overrides overrides;

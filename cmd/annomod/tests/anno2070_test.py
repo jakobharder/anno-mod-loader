@@ -57,13 +57,24 @@ class Anno2070Tests(unittest.TestCase):
         self.assertEqual(ET.fromstring(sections[2]).findtext('.//Capacity'), '40')
         self.assertIn('Anno 2070: loader 11.3-dev, pugixml 1.15', self.run_cli('--version').stdout)
 
-    def test_prepatch_uses_2070_paths_and_folder_conditions(self):
+    def test_prepatch_uses_2070_paths_and_declared_modid_conditions(self):
         dependency = self.root / 'dependency'
         self.write(dependency / ASSETS, PATCH.replace('80', '60'))
-        self.write(self.mod / ASSETS, '<ModOps><Group Condition="#dependency">'
+        self.write(dependency / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'declared-dependency', 'Version': '1.0.0'}))
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'declared-main', 'Version': '1.0.0'}))
+        self.write(self.mod / ASSETS, '<ModOps><Group Condition="#declared-dependency and #declared-main and not(#dependency) and not(#warehouse)">'
                    '<ModOp Merge="@10035/Warehouse/Capacity"><Capacity><ModValue Insert="number(.) * 2"/>'
                    '</Capacity></ModOp></Group></ModOps>')
         self.assertEqual(self.patch('--prepatch', dependency).findtext('.//Capacity'), '120')
+
+    def test_diagnostics_use_declared_modid_for_include_errors(self):
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'declared-main', 'Version': '1.0.0'}))
+        self.write(self.mod / ASSETS, '<ModOps><Include File="/helper.include.xml"/></ModOps>')
+        self.write(self.mod / 'helper.include.xml', '<ModOps><ModOp Remove="/Missing"/></ModOps>')
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-o', self.output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('declared-main: No matching node', result.stderr)
+        self.assertNotIn('warehouse: No matching node', result.stderr)
 
     def test_stdin_main_and_included_patch(self):
         result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod,
