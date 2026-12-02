@@ -1,0 +1,9 @@
+<Root>
+  <Source>
+    <Item ID="a">First</Item>
+    <Unselected />
+    <Item ID="b">Second</Item>
+    <Item ID="c">Third</Item>
+    <Trailing />
+  </Source>
+</Root>

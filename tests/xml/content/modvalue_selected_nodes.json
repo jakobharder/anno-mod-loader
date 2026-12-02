@@ -1,0 +1,10 @@
+{
+  "name": "ModValue copies each selected node once in order without unselected siblings",
+  "expected": [
+    "/Root/Target[count(*)=2 and Item[1][@ID='a' and .='First'] and Item[2][@ID='c' and .='Third']]",
+    "/Root/Source[count(*)=5]",
+    "!//ModValue",
+    "!//ModOpEval",
+    "!//ModOpTemp"
+  ]
+}

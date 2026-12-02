@@ -1,0 +1,9 @@
+{
+  "name": "ModValue preserves selected parent text while cleaning its destination",
+  "expected": [
+    "/Root/Value[.='42' and count(text())=1]",
+    "!//ModValue",
+    "!//ModOpEval",
+    "!//ModOpTemp"
+  ]
+}
