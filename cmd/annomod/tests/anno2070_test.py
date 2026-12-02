@@ -92,6 +92,8 @@ class Anno2070Tests(unittest.TestCase):
         archive(game / 'maindata/data0.rda', {ASSETS.as_posix(): VANILLA.encode()}, legacy=True)
         addon = 'addondata/config/game/assets.xml'
         archive(game / 'addondata/addon0.rda', {addon: VANILLA.encode()}, legacy=True)
+        (game / 'maindata/Checksums.RDA').write_bytes(b'not an archive')
+        (game / 'addondata/Addon_Checksums.RDA').write_bytes(b'not an archive')
         self.assertEqual(self.patch('--source', game, target=addon).findtext('.//Capacity'), '80')
         extracted = self.root / 'extracted'
         self.write(extracted / 'addondata/config/game/Assets.xml', VANILLA)

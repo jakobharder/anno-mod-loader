@@ -166,7 +166,9 @@ Source::Source(const fs::path& path) : root(fs::absolute(path)) {
     auto collect = [](const fs::path& folder) {
         std::vector<fs::path> result;
         if (fs::is_directory(folder)) for (const auto& item : fs::directory_iterator(folder))
-            if (item.is_regular_file() && key(item.path().extension().u8string()) == ".rda") result.push_back(item.path());
+            if (item.is_regular_file() && key(item.path().extension().u8string()) == ".rda"
+                && key(item.path().filename().u8string()) != "checksums.rda"
+                && key(item.path().filename().u8string()) != "addon_checksums.rda") result.push_back(item.path());
         return result;
     };
     auto files = collect(root);

@@ -62,6 +62,19 @@ class RdaCommands(unittest.TestCase):
         data = bytearray(file.read_bytes()); data[792:796] = b'xxxx'; file.write_bytes(data)
         self.assertEqual(json.loads(self.call('list', file, '--json').stdout)[0]['path'], 'x.txt')
         self.call('read', file, 'x.txt', ok=False)
+    def test_2070_empty_compressed_block_before_content(self):
+        file = self.root / 'patch8.rda'
+        archive(file, {'data/config/game/assets.xml': b'<Assets/>'}, 3, legacy=True)
+        data = bytearray(file.read_bytes())
+        previous = struct.unpack_from('<I', data, 1044)[0]
+        struct.pack_into('<I', data, 1044, len(data))
+        data.extend(struct.pack('<5I', 3, 0, 0, 0, previous))
+        file.write_bytes(data)
+        self.assertEqual(self.call('read', file, 'data/config/game/assets.xml').stdout, b'<Assets/>')
+        (self.root / 'checksums.rda').write_bytes(b'not an archive')
+        (self.root / 'addon_checksums.rda').write_bytes(b'not an archive')
+        self.assertEqual(len(json.loads(self.call('list', self.root, '--json').stdout)), 1)
+
     def test_precedence_and_filters(self):
         archive(self.root/'data0002.rda', {'data/a.txt': b'old', 'data/root.txt': b'root'})
         archive(self.root/'data10.rda', {'DATA/a.txt': b'new'})
