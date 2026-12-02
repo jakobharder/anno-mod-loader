@@ -131,7 +131,7 @@ class Anno2070Tests(unittest.TestCase):
         self.assertIn('not available', result.stderr)
 
     def test_build_2070_packages_include_runtime_modinfo_and_copy_addon_data(self):
-        for index, game in enumerate(({'Anno': 5}, {'Anno': '2070'}, {'Game': 5})):
+        for index, game in enumerate(({'Anno': 5}, {'Anno': '2070'}, {'Anno': 5, 'Game': 8})):
             with self.subTest(game=game):
                 self.write(self.mod / 'modinfo.json', json.dumps({**game, 'ModID': 'warehouse',
                            'ModName': {'English': 'Warehouse example'}, 'Version': '1.0.0',
@@ -145,19 +145,19 @@ class Anno2070Tests(unittest.TestCase):
                 self.assertTrue((output / 'warehouse' / ASSETS).is_file())
                 self.assertEqual((output / 'warehouse/addondata/example.cfg').read_text(), '<Config/>')
                 metadata = json.loads((output / 'warehouse/modinfo.json').read_text())
-                self.assertEqual(metadata['Game'], 5)
+                self.assertNotIn('Game', metadata)
                 self.assertEqual(metadata['Anno'], 5)
                 self.assertEqual(metadata['ModID'], 'warehouse')
                 self.assertNotIn('Development', metadata)
                 self.assertIn('Test warehouse-input.xml OK', result.stdout)
 
     def test_build_rejects_dependency_metadata_unsupported_by_runtime(self):
-        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'warehouse', 'ModDependencies': ['other']}))
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'warehouse', 'Version': '1.0.0', 'ModDependencies': ['other']}))
         result = self.run_cli('build', self.mod, '-o', self.root / 'built')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('dependency ordering', result.stderr)
 
-    def test_build_zip_has_a_runtime_package_root_with_game5_modinfo(self):
+    def test_build_zip_has_a_runtime_package_root_with_anno5_modinfo(self):
         self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'warehouse', 'Version': '1.0.0'}))
         self.write(self.mod / 'README.md', '## 1.0.0\n\nWarehouse capacity.\n')
         output = self.root / 'packages'
@@ -165,16 +165,24 @@ class Anno2070Tests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         with zipfile.ZipFile(output / 'warehouse-1.0.0.zip') as package:
             self.assertIn('warehouse/' + ASSETS.as_posix(), package.namelist())
-            self.assertEqual(json.loads(package.read('warehouse/modinfo.json'))['Game'], 5)
+            self.assertEqual(json.loads(package.read('warehouse/modinfo.json'))['Anno'], 5)
 
-    def test_build_rejects_conflicting_or_invalid_game5_metadata(self):
-        for metadata in ({'Anno': 5, 'Game': '5'}, {'Anno': 5, 'Game': 7},
-                         {'Anno': 8, 'Game': 5}, {'Game': 5.0}, {'Game': True}):
+    def test_build_rejects_missing_or_invalid_mandatory_2070_metadata(self):
+        valid = {'Anno': 5, 'ModID': 'warehouse', 'Version': '1.0.0'}
+        cases = []
+        for field, value in [('ModID', None), ('ModID', ''), ('ModID', 42),
+                             ('Version', None), ('Version', '1.0'), ('Version', 1)]:
+            metadata = {**valid, field: value}
+            if value is None:
+                del metadata[field]
+            cases.append(metadata)
+        cases.append({'Game': 5, 'ModID': 'warehouse', 'Version': '1.0.0'})
+        for metadata in cases:
             with self.subTest(metadata=metadata):
-                self.write(self.mod / 'modinfo.json', json.dumps({**metadata, 'ModID': 'warehouse'}))
+                self.write(self.mod / 'modinfo.json', json.dumps(metadata))
                 result = self.run_cli('build', self.mod, '-o', self.root / 'built')
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn('Game must be the integer 5', result.stderr)
+
 
 
 if __name__ == '__main__':

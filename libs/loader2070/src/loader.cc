@@ -13,6 +13,7 @@
 #include <limits>
 #include <mutex>
 #include <set>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -176,9 +177,20 @@ struct Session::Impl {
             }
             const auto content = readFile(info);
             const auto metadata = nlohmann::json::parse(content.begin(), content.end(), nullptr, false);
-            if (!metadata.is_object() || !metadata.contains("Game") ||
-                !metadata["Game"].is_number_integer() || metadata["Game"] != 5) {
-                skip("modinfo.json must be valid JSON with integer Game: 5");
+            if (!metadata.is_object() || !metadata.contains("Anno") ||
+                !metadata["Anno"].is_number_integer() || metadata["Anno"] != 5) {
+                skip("modinfo.json must be valid JSON with integer Anno: 5");
+                continue;
+            }
+            if (!metadata.contains("ModID") || !metadata["ModID"].is_string() ||
+                metadata["ModID"].get<std::string>().find_first_not_of(" \t\r\n") == std::string::npos) {
+                skip("modinfo.json requires a non-empty ModID");
+                continue;
+            }
+            static const std::regex version_pattern{R"([0-9]+\.[0-9]+\.[0-9]+)"};
+            if (!metadata.contains("Version") || !metadata["Version"].is_string() ||
+                !std::regex_match(metadata["Version"].get<std::string>(), version_pattern)) {
+                skip("modinfo.json requires Version in MAJOR.Minor.patch format");
                 continue;
             }
             for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})

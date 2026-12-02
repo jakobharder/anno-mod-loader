@@ -147,13 +147,17 @@ Mod readMod(const fs::path& input) {
         else if (game == 8 || game == "8") mod.game = "117";
         else if (game != 7 && game != "7") throw std::runtime_error("Anno must be 5 (2070), 7 (1800), or 8 (117)");
     } else if (mod.json.contains("Game")) {
-        if (!mod.json["Game"].is_number_integer() || mod.json["Game"] != 5)
-            throw std::runtime_error("Game must be the integer 5 for Anno 2070");
-        mod.game = "2070";
+        throw std::runtime_error("Use Anno: 5 instead of Game for Anno 2070");
     } else if (fs::exists(mod.root / "data/base/config")) mod.game = "117";
-    if (mod.json.contains("Game") && (mod.game == "2070" || mod.json["Game"] == 5) &&
-        (mod.game != "2070" || !mod.json["Game"].is_number_integer() || mod.json["Game"] != 5))
-        throw std::runtime_error("Game must be the integer 5 and agree with Anno for Anno 2070");
+    if (mod.game == "2070") {
+        if (!mod.json.contains("ModID") || !mod.json["ModID"].is_string() ||
+            mod.json["ModID"].get<std::string>().find_first_not_of(" \t\r\n") == std::string::npos)
+            throw std::runtime_error("Anno 2070 requires a non-empty ModID");
+        static const std::regex version_pattern{R"([0-9]+\.[0-9]+\.[0-9]+)"};
+        if (!mod.json.contains("Version") || !mod.json["Version"].is_string() ||
+            !std::regex_match(mod.json["Version"].get<std::string>(), version_pattern))
+            throw std::runtime_error("Anno 2070 requires Version in MAJOR.Minor.patch format");
+    }
     auto english = [&](const char* key) {
         return mod.json.contains(key) && mod.json[key].is_object() ? text(mod.json[key], "English") : std::string();
     };
@@ -357,7 +361,7 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
     }
     if (mod.game == "2070") {
         auto json = mod.json;
-        json["Game"] = 5;
+        json.erase("Game");
         json["Anno"] = 5;
         json["ModID"] = mod.id;
         metadata(context, std::move(json), Json::object());

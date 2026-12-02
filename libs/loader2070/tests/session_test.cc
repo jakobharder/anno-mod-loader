@@ -51,7 +51,7 @@ TEST_CASE("2070 warehouse example uses xmlops8 without game-specific XML changes
 TEST_CASE("2070 packages compose alphabetically and keep base and addon paths separate") {
     Folder mods;
     for (const auto* name : {"01-replacement", "02-patch", "-disabled"})
-        mods.write(fs::path(name) / "modinfo.json", "{\"Game\":5}");
+        mods.write(fs::path(name) / "modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
     mods.write(fs::path("01-replacement") / assets, "<Root><Value>1</Value></Root>");
     mods.write(fs::path("02-patch") / assets,
         "<ModOps><ModOp Type='merge' Path='/Root/Value'><Value><ModValue Insert='number(.) + 2'/>"
@@ -66,7 +66,7 @@ TEST_CASE("2070 packages compose alphabetically and keep base and addon paths se
 
 TEST_CASE("2070 caches composed files without rereading the game baseline") {
     Folder mods;
-    mods.write("test/modinfo.json", "{\"Game\":5}");
+    mods.write("test/modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
     mods.write("test/data/new.bin", Bytes{});
     loader2070::Session session(mods.path);
     unsigned reads = 0;
@@ -81,7 +81,7 @@ TEST_CASE("2070 caches composed files without rereading the game baseline") {
 
 TEST_CASE("2070 includes and folder variables use the shared pipeline") {
     Folder mods;
-    mods.write("test/modinfo.json", "{\"Game\":5}");
+    mods.write("test/modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
     mods.write(fs::path("test") / assets, "<ModOps><Include File='/helpers/add.include.xml'/></ModOps>");
     mods.write("test/helpers/add.include.xml",
         "<ModOps><Group Condition='#test'><ModOp Add='/Root'><Included/></ModOp></Group></ModOps>");
@@ -95,7 +95,7 @@ TEST_CASE("2070 includes and folder variables use the shared pipeline") {
 
 TEST_CASE("2070 rejects circular and outside-package includes") {
     Folder mods;
-    mods.write("test/modinfo.json", "{\"Game\":5}");
+    mods.write("test/modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
     mods.write(fs::path("test") / assets, "<ModOps><Include File='/loop.include.xml'/></ModOps>");
     mods.write("test/loop.include.xml", "<ModOps><Include File='/loop.include.xml'/></ModOps>");
     loader2070::Session session(mods.path);
@@ -194,20 +194,36 @@ TEST_CASE("2070 preserves input XML encoding, BOM, declarations and comments") {
 
 TEST_CASE("2070 keeps unsupported modinfo dependencies explicit") {
     Folder mods;
-    mods.write("test/modinfo.json", "{\"Game\":5,\"ModDependencies\":[\"other\"]}");
+    mods.write("test/modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\",\"ModDependencies\":[\"other\"]}");
     CHECK_THROWS_WITH(loader2070::Session(mods.path), Catch::Contains("dependency ordering"));
 }
 
-TEST_CASE("2070 only activates packages with valid Game 5 modinfo") {
-    for (const auto* metadata : {"", "{", "[]", "null", "5", "{}", "{\"Anno\":5}",
-            "{\"Game\":7}", "{\"Game\":\"5\"}", "{\"Game\":5.0}", "{\"Game\":true}", "{\"Game\":null}"}) {
+TEST_CASE("2070 only activates packages with valid mandatory Anno 5 modinfo") {
+    for (const auto* metadata : {
+        R"json()json",
+        R"json({)json",
+        R"json([])json",
+        R"json(null)json",
+        R"json(5)json",
+        R"json({})json",
+        R"json({"Game": 5, "ModID": "test", "Version": "1.0.0"})json",
+        R"json({"Anno": 7, "ModID": "test", "Version": "1.0.0"})json",
+        R"json({"Anno": "5", "ModID": "test", "Version": "1.0.0"})json",
+        R"json({"Anno": 5.0, "ModID": "test", "Version": "1.0.0"})json",
+        R"json({"Anno": 5, "Version": "1.0.0"})json",
+        R"json({"Anno": 5, "ModID": 42, "Version": "1.0.0"})json",
+        R"json({"Anno": 5, "ModID": " ", "Version": "1.0.0"})json",
+        R"json({"Anno": 5, "ModID": "test"})json",
+        R"json({"Anno": 5, "ModID": "test", "Version": 1})json",
+        R"json({"Anno": 5, "ModID": "test", "Version": "1.0"})json",
+        R"json({"Anno": 5, "ModID": "test", "Version": "1.0.0-beta"})json"}) {
         INFO(metadata);
         Folder mods;
-        mods.write("01-valid/modinfo.json", "{\"Game\":5}");
+        mods.write("01-valid/modinfo.json", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
         mods.write(fs::path("01-valid") / assets, "<Root><Valid/></Root>");
         mods.write(fs::path("02-invalid") / assets, "<Root><Invalid/></Root>");
         if (*metadata) mods.write("02-invalid/modinfo.json", metadata);
-        else mods.write("02-invalid/modinfo.jsonc", "{\"Game\":5}");
+        else mods.write("02-invalid/modinfo.jsonc", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
         std::string messages;
         loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
         CHECK(session.pathCount() == 1);
