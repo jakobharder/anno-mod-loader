@@ -89,4 +89,4 @@ python cmd/loader2070/scripts/package_runtime.py --binary bazel-bin/cmd/loader20
 ```
 
 Test the integrated DLL in-game with the warehouse example at
-`cmd/loader2070/examples/01-warehouse-storage`.
+`examples/2070/01-warehouse-storage`.

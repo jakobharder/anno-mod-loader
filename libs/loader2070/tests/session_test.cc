@@ -38,7 +38,7 @@ std::string value(const Bytes& data, const char* xpath) {
 TEST_CASE("2070 warehouse example uses xmlops8 without game-specific XML changes") {
     Folder mods;
     mods.write(fs::path("01-warehouse-storage") / assets,
-        loader2070::readFile("cmd/loader2070/examples/01-warehouse-storage/data/config/game/assets.xml"));
+        loader2070::readFile("examples/2070/01-warehouse-storage/data/config/game/assets.xml"));
     loader2070::Session session(mods.path);
     CHECK(session.pathCount() == 1);
     CHECK(session.contains("././DATA\\config\\game\\Assets.xml"));

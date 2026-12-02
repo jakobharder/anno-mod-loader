@@ -8,12 +8,6 @@ py_test(
     python_version = "PY3",
 )
 
-filegroup(
-    name = "examples",
-    srcs = glob(["examples/**/*"]),
-    visibility = ["//visibility:public"],
-)
-
 cc_binary(
     name = "version.dll",
     srcs = ["src/loader.cpp", "src/proxy.cpp", "src/path.h"],
