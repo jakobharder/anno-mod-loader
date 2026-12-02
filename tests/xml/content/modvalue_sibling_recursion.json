@@ -1,0 +1,10 @@
+{
+  "name": "ModValue copies a selected sibling without recursively copying its destination",
+  "expected": [
+    "//Foo/Copied[count(*)=1 and Value='42']",
+    "//Foo[count(Value)=2 and Unselected]",
+    "!//ModValue",
+    "!//ModOpEval",
+    "!//ModOpTemp"
+  ]
+}

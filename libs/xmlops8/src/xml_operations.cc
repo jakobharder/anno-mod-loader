@@ -1220,13 +1220,27 @@ pugi::xml_node XmlOperation::ResolveModValue(std::shared_ptr<pugi::xml_document>
 
                 auto parent = game_node.parent();
 
+                pugi::xml_document content_snapshot;
+                if (!game_node.first_child()) {
+                    // Cleaning the destination can remove selected text nodes from the same parent.
+                    auto snapshot_root = content_snapshot.append_child("Content");
+                    for (auto& node : content_nodes) {
+                        node = snapshot_root.append_copy(node);
+                    }
+                }
+
                 pugih::remove_non_element_children(parent, "ModValue");
 
                 if (!content_nodes.empty()) {
                     auto node_to_insert = content_nodes.begin();
 
                     if (!game_node.first_child()) {
-                        pugih::copies_after(*node_to_insert, game_node);
+                        // Copy only the XPath selection, not the source's remaining siblings.
+                        // Those siblings can include the destination and its unresolved ModValue.
+                        auto position = game_node;
+                        for (const auto& node : content_nodes) {
+                            position = pugih::copy_after(node, position);
+                        }
                     }
                     else {
                         // Note: it's a bit hacky, but we know that a game_node with childs means we're wrapped, and that meands node_to_insert siblings can be merged

@@ -1,0 +1,5 @@
+<ModOps>
+  <ModOp GUID="100" Type="add" Path="Values/Foo">
+    <Copied><ModValue Insert="@100/Foo/Value[1]" /></Copied>
+  </ModOp>
+</ModOps>
