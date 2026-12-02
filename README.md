@@ -10,15 +10,17 @@ Many thanks to him for creating and maintaining that project for so long.
 >
 > You can find beginner friendly tutorials in the community [modding guide](https://github.com/anno-mods/modding-guide#readme).
 
-## annomod (Anno Mod Tools)
+## annomod CLI
 
-One executable for Anno 1800, Anno 117 and Anno 2070 (source builds):
+One executable for Anno 1800, Anno 117 and Anno 2070:
 
 ```sh
-annomod patch 1800 assets.xml my-mod/data/config/export/main/asset/assets.xml -m my-mod -o patched.xml
-annomod patch 117 assets.xml my-mod/data/base/config/export/assets.xml -m my-mod -o patched.xml
-annomod index 117 --source "/games/Anno 117" -o generated
-annomod build "mods/**/modinfo.json" --output out --package "{name}-{version}.zip"
+# Patch a local XML file
+annomod patch 1800 original.xml patch.xml -o patched.xml
+# Show a mod's changes against installed game data
+annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/export/assets.xml --source "/games/Anno 117" -m my-mod
+# Build mods and create ZIP packages in out/
+annomod build "mods/**/modinfo.json" --package "{name}-{version}.zip"
 ```
 
 See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).
