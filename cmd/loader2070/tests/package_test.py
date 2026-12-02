@@ -26,7 +26,7 @@ class PackageTests(unittest.TestCase):
         struct.pack_into('<H', content, 86, 0x2000)
         self.binary.write_bytes(content)
         self.output = self.root / 'dist/runtime.zip'
-        for name in ['cmd/loader2070/README.md', 'cmd/loader2070/LICENSE', 'LICENSE',
+        for name in ['cmd/loader2070/LICENSE', 'LICENSE',
                      'third_party/pugixml/LICENSE.md', 'third_party/json/LICENSE.MIT', 'minhook.txt']:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -48,6 +48,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(archive.read('LICENSE'), b'cmd/loader2070/LICENSE')
             self.assertEqual(json.loads(archive.read('provenance.json'))['xmlEngine'], 'xmlops8')
             self.assertNotIn('annomod.exe', archive.namelist())
+            self.assertFalse(any(Path(name).name.lower().startswith('readme') for name in archive.namelist()))
         self.assertEqual(self.output.with_name('runtime.zip.sha256').read_text(),
                          hashlib.sha256(self.output.read_bytes()).hexdigest() + '  runtime.zip\n')
 

@@ -29,7 +29,6 @@ def package(binary, output, minhook_license):
         raise ValueError("Expected a Windows x64 DLL")
     files = {
         "version.dll": content,
-        "README.md": (ROOT / "cmd/loader2070/README.md").read_bytes(),
         "LICENSE": (ROOT / "cmd/loader2070/LICENSE").read_bytes(),
         "licenses/xmlops8.txt": (ROOT / "LICENSE").read_bytes(),
         "licenses/pugixml.txt": (ROOT / "third_party/pugixml/LICENSE.md").read_bytes(),
@@ -40,7 +39,6 @@ def package(binary, output, minhook_license):
     inputs = {
         binary,
         minhook_license,
-        ROOT / "cmd/loader2070/README.md",
         ROOT / "cmd/loader2070/LICENSE",
         ROOT / "LICENSE",
         ROOT / "third_party/pugixml/LICENSE.md",

@@ -41,8 +41,22 @@ jobs:
       - name: Build and test Windows
         if: runner.os == 'Windows'
         run: |
-          bazel build //cmd/annomod:annomod -c opt
-          bazel test //tests/xml/... //tests/xml7/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
+          bazel build //cmd/annomod:annomod //cmd/loader2070:version.dll -c opt
+          bazel test //tests/xml/... //tests/xml7/... //libs/loader2070/tests/... //cmd/loader2070/... //cmd/annomod/... //release/... //tools/... -c opt --test_output=errors
+      - name: Verify native Anno 2070 runtime
+        if: runner.os == 'Windows'
+        run: python cmd/loader2070/scripts/check-pe.py bazel-bin/cmd/loader2070/version.dll --readobj 'C:/Program Files/LLVM/bin/llvm-readobj.exe'
+      - name: Package native Anno 2070 runtime
+        if: runner.os == 'Windows'
+        run: python cmd/loader2070/scripts/package_runtime.py --binary bazel-bin/cmd/loader2070/version.dll --minhook-license "$(bazel info output_base)/external/minhook/LICENSE.txt"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: anno2070-modloader
+          path: |
+            dist/anno2070-modloader.zip
+            dist/anno2070-modloader.zip.sha256
+          if-no-files-found: error
       - name: Install Linux compiler
         if: runner.os == 'Linux'
         run: |
@@ -66,6 +80,7 @@ jobs:
           python3 cmd/annomod/tests/rdp_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/fc_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
+          python3 cmd/annomod/tests/anno2070_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/archive_target_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_zip_test.py "$RUNNER_TEMP/annomod"
@@ -120,6 +135,10 @@ jobs:
           pattern: annomod-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: anno2070-modloader
+          path: dist
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -132,4 +151,4 @@ jobs:
           version="${RELEASE_TAG#v}"
           prerelease=()
           if [[ "$is_prerelease" == true ]]; then prerelease=(--prerelease); fi
-          gh release create "$RELEASE_TAG" dist/annomod-tools-*.zip dist/annomod-tools-*.zip.sha256 --verify-tag --draft "${prerelease[@]}" --title "annomod v${version}" --generate-notes
+          gh release create "$RELEASE_TAG" dist/annomod-tools-*.zip dist/annomod-tools-*.zip.sha256 dist/anno2070-modloader.zip dist/anno2070-modloader.zip.sha256 --verify-tag --draft "${prerelease[@]}" --title "annomod v${version}" --generate-notes

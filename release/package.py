@@ -96,7 +96,6 @@ def package_binary(binary, output, release_tag=None, extra_licenses=()):
         with zipfile.ZipFile(staged, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.write(binary, binary.name)
             archive.write(ROOT / 'LICENSE', 'LICENSE')
-            archive.write(ROOT / 'release/README.txt', 'README.txt')
             archive.write(ROOT / 'release/licenses/zlib/LICENSE', 'licenses/zlib/LICENSE')
             for library in ('pugixml', 'pugixml7', 'spdlog', 'json', 'libyaml'):
                 for license in (ROOT / 'third_party' / library).glob('LICENSE*'):
