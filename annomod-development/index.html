@@ -365,6 +365,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anno2070/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anno 2070
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1216,6 +1244,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#anno-2070-dll" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Anno 2070 DLL
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -1257,7 +1304,9 @@ npm<span class="w"> </span>run<span class="w"> </span>compile
 are the matching parser and logging. Consumers must compile with the matching
 private <code>pugi=pugi7</code> or <code>pugi=pugi8</code> definition and include path. Never include
 both parser versions in one translation unit. Adapters live under
-<code>cmd/annomod/modloader7</code> and <code>modloader8</code>; their public interface has no parser types.</p>
+<code>cmd/annomod/modloader7</code>, <code>modloader8</code> and <code>modloader2070</code>; their public interface
+has no parser types. Anno 2070 shares unchanged xmlops8 and pugixml with 117;
+its runtime and CLI use <code>libs/loader2070</code>.</p>
 <p>Package only the host executable for local use:</p>
 <div class="highlight"><pre><span></span><code>python3<span class="w"> </span>release/package.py<span class="w"> </span>--binary<span class="w"> </span>/tmp/annomod<span class="w"> </span>--output<span class="w"> </span>/tmp/annomod.zip
 </code></pre></div>
@@ -1284,6 +1333,17 @@ integer widths and leaves the frozen xmlops implementations unchanged.
 Run <code>python3 cmd/annomod/tests/rdp_test.py /path/to/annomod</code> for compatibility
 with the legacy FileDBReader fixture, abbreviated closing tags, malformed
 payload rejection and output preservation.</p>
+<h2 id="anno-2070-dll">Anno 2070 DLL<a class="headerlink" href="#anno-2070-dll" title="Permanent link">&para;</a></h2>
+<p>Run from the repository root in an x64 Visual Studio developer shell:</p>
+<div class="highlight"><pre><span></span><code>bazel<span class="w"> </span>build<span class="w"> </span>//cmd/loader2070:version.dll<span class="w"> </span>-c<span class="w"> </span>opt
+bazel<span class="w"> </span><span class="nb">test</span><span class="w"> </span>//cmd/loader2070/...<span class="w"> </span>//libs/loader2070/tests/...<span class="w"> </span>//cmd/annomod:anno2070-tests<span class="w"> </span>-c<span class="w"> </span>opt
+</code></pre></div>
+<p>Package the DLL separately from annomod:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>cmd/loader2070/scripts/check-pe.py<span class="w"> </span>bazel-bin/cmd/loader2070/version.dll
+python<span class="w"> </span>cmd/loader2070/scripts/package_runtime.py<span class="w"> </span>--binary<span class="w"> </span>bazel-bin/cmd/loader2070/version.dll<span class="w"> </span>--minhook-license<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>bazel<span class="w"> </span>info<span class="w"> </span>output_base<span class="k">)</span><span class="s2">/external/minhook/LICENSE.txt"</span>
+</code></pre></div>
+<p>Test the integrated DLL in-game with the warehouse example at
+<code>examples/2070/01-warehouse-storage</code>.</p>
 
 
 

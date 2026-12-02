@@ -369,6 +369,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../anno2070/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anno 2070
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1385,10 +1413,12 @@
 
 <h1 id="test-patches-with-annomod">Test Patches with annomod<a class="headerlink" href="#test-patches-with-annomod" title="Permanent link">&para;</a></h1>
 <p><span class="version-tag" title="Available in all supported Annos"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 2a2 2 0 0 0-2 2v10h2V4h10V2zm4 4a2 2 0 0 0-2 2v10h2V8h10V6zm12 6v8h-8v-8zm0-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2"/></svg></span> 117 &amp; 1800</span></p>
-<p>One executable supports Anno 1800 and Anno 117. Download it for your platform
+<p>One executable supports Anno 1800 and Anno 117. Source builds also include Anno 2070.
+Download released tools for your platform
 from <a href="https://github.com/jakobharder/anno-mod-loader/releases">releases</a>.</p>
 <div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>patch<span class="w"> </span><span class="m">1800</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/config/export/main/asset/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod<span class="w"> </span>-o<span class="w"> </span>patched.xml
 annomod<span class="w"> </span>patch<span class="w"> </span><span class="m">117</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/base/config/export/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod<span class="w"> </span>-o<span class="w"> </span>patched.xml
+annomod<span class="w"> </span>patch<span class="w"> </span><span class="m">2070</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/config/game/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod<span class="w"> </span>-o<span class="w"> </span>patched.xml
 annomod<span class="w"> </span>diff<span class="w"> </span><span class="m">117</span><span class="w"> </span>assets.xml<span class="w"> </span>my-mod/data/base/config/export/assets.xml<span class="w"> </span>-m<span class="w"> </span>my-mod
 annomod<span class="w"> </span>show<span class="w"> </span><span class="m">1800</span><span class="w"> </span>assets.xml<span class="w"> </span><span class="m">1000017</span>
 </code></pre></div>
@@ -1446,8 +1476,12 @@ annomod<span class="w"> </span>diff<span class="w"> </span><span class="m">117</
 Do not combine an archive-qualified target with <code>--source</code>.</p>
 <p>117 uses modinfo defaults and considers the main mod and explicit prepatch mods
 active. It does not read the game's user options or activation list.</p>
+<p>2070 accepts UTF-8/UTF-16 XML and one <code>--mod</code> include root. Asset-fragment
+prepatches use <code>data/config/game/assets.xml</code>. Semantic warnings fail the patch;
+performance advice remains non-fatal. Metadata indexing is limited to 1800/117.
+See <a href="../anno2070/#create-mods">2070 package requirements</a>.</p>
 <p>Outputs cannot overwrite inputs; failed operations preserve existing output files.
-Native errors return a nonzero status; warnings remain successful.</p>
+Native errors return a nonzero status. For 1800/117, warnings remain successful.</p>
 <p>Use <code>annomod --version</code>, <code>annomod --capabilities</code> or <code>annomod &lt;command&gt; --help</code>.</p>
 <h2 id="build-and-deploy-mods">Build and Deploy Mods<a class="headerlink" href="#build-and-deploy-mods" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>annomod<span class="w"> </span>build<span class="w"> </span><span class="s2">"mods/**/modinfo.{json,jsonc}"</span><span class="w"> </span>--output<span class="w"> </span>out
