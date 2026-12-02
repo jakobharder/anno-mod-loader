@@ -131,9 +131,14 @@ void AddMod(ModEnvironment& environment, const fs::path& path,
             throw std::runtime_error("Options must be an object");
         }
         for (const auto& option : info.at("Options").items()) {
+            const auto& definition = option.value();
+            // UI groups organize options without defining a value or default.
+            if (definition.is_object() && definition.contains("type") && definition.at("type") == "group") {
+                continue;
+            }
             const auto name = id + "." + option.key();
             try {
-                environment.variables[name] = DefaultExpression(option.value());
+                environment.variables[name] = DefaultExpression(definition);
             }
             catch (const std::exception& error) {
                 throw std::runtime_error(name + ": " + error.what());

@@ -55,6 +55,19 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(ET.parse(self.output).findtext('.//Storage/Amount'), '10')
         self.assertIn('Default $my-mod.amount=10', result.stdout)
 
+    def test_ui_groups_do_not_require_or_export_defaults(self):
+        result = self.run_patch({
+            "heading": {"type": "group", "label": "Storage", "collapsed": True},
+            "other_heading": {"type": "group", "default": "99"},
+            "amount": {"group": "heading", "default": "9"},
+        }, '<ModOp GUID="123" Merge="Storage"><Amount>'
+           '<ModValue Insert="$amount" /></Amount></ModOp>')
+        self.assert_success(result)
+        self.assertEqual(ET.parse(self.output).findtext('.//Storage/Amount'), '9')
+        self.assertIn('Default $my-mod.amount=9', result.stdout)
+        self.assertNotIn('Default $my-mod.heading=', result.stdout)
+        self.assertNotIn('Default $my-mod.other_heading=', result.stdout)
+
     def test_strict_valid_toggles(self):
         for value in [True, False, "true", "false"]:
             with self.subTest(value=value):
@@ -100,7 +113,10 @@ class DefaultsTests(unittest.TestCase):
 
     def test_dependency_defaults_and_active_mod_ids(self):
         dependency = self.root / "dependency"
-        self.modinfo(dependency, "dep-mod", {"amount": {"default": "7"}})
+        self.modinfo(dependency, "dep-mod", {
+            "heading": {"type": "group", "label": "Dependency options"},
+            "amount": {"group": "heading", "default": "7"},
+        })
         self.write(dependency / self.relative,
             '<ModOps><ModOp GUID="123" Merge="Storage"><Amount>'
             '<ModValue Insert="$amount" /></Amount></ModOp></ModOps>')
