@@ -67,6 +67,23 @@ class Anno2070Tests(unittest.TestCase):
                    '</Capacity></ModOp></Group></ModOps>')
         self.assertEqual(self.patch('--prepatch', dependency).findtext('.//Capacity'), '120')
 
+    def test_verbose_live_analysis_reports_timings_and_errors_on_stderr(self):
+        self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'live-test', 'Version': '1.0.0'}))
+        body = '<ModOps>\n<ModOp Merge="@10035/Warehouse"><Capacity>80</Capacity></ModOp>\n</ModOps>'
+        self.write(self.mod / ASSETS, body)
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-s', '-v')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertRegex(result.stderr, r'\[debug\] live-test: Time: \d+ms ModOp \(data/config/game/assets.xml:2\)')
+        self.assertRegex(result.stderr, r'\[debug\] live-test: Time: \d+ms Group \(data/config/game/assets.xml:0\)')
+        quiet = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-s')
+        self.assertEqual(quiet.returncode, 0, quiet.stderr)
+        self.assertNotIn('Time:', quiet.stderr)
+        self.write(self.mod / ASSETS, body.replace('Merge="@10035/Warehouse"', 'Type="invalid" Path="/"'))
+        invalid = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-s', '-v')
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertRegex(invalid.stderr, r'\[error\] live-test: Unknown ModOp invalid \(data/config/game/assets.xml:2\)')
+
     def test_diagnostics_use_declared_modid_for_include_errors(self):
         self.write(self.mod / 'modinfo.json', json.dumps({'Anno': 5, 'ModID': 'declared-main', 'Version': '1.0.0'}))
         self.write(self.mod / ASSETS, '<ModOps><Include File="/helper.include.xml"/></ModOps>')
