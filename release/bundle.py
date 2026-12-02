@@ -129,7 +129,6 @@ def package_bundle(binary, converters, output, release_tag, target=None, extra_l
                         'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                         'sourceModified': bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT)),
                         'sha256': fetch.sha256(binary.read_bytes())}
-    payload['README.txt'] = ROOT / 'release/README.txt'
     payload['licenses/annomod/LICENSE'] = ROOT / 'LICENSE'
     for library in ('pugixml', 'pugixml7', 'spdlog', 'json', 'libyaml'):
         files = [p for p in (ROOT / 'third_party' / library).glob('LICENSE*') if p.is_file()]

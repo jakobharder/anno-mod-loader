@@ -27,7 +27,6 @@ class BuildToolsBundle(unittest.TestCase):
                                      'repository': 'https://example.com/' + name, 'revision': 'a' * 40}
                                for name, filename in [('rdm4', 'rdm4-bin'), ('annotex', 'annotex')]}}
         (self.root / 'release').mkdir()
-        (self.root / 'release/README.txt').write_text('Run annomod --help.')
         (self.root / 'release/tools.lock.json').write_text(json.dumps(self.lock))
         (self.root / 'LICENSE').write_text('tool license')
         for library in ('pugixml', 'pugixml7', 'spdlog', 'json', 'libyaml'):
@@ -84,7 +83,7 @@ class BuildToolsBundle(unittest.TestCase):
             for name in ('annomod', 'rdm4-bin', 'annotex'):
                 self.assertTrue(package.getinfo(name).external_attr >> 16 & 0o111)
             self.assertIn('licenses/annomod/zlib/LICENSE', package.namelist())
-            self.assertEqual(package.read('README.txt'), b'Run annomod --help.')
+            self.assertFalse(any(Path(name).name.lower().startswith('readme') for name in package.namelist()))
         expected = hashlib.sha256(self.output.read_bytes()).hexdigest()
         self.assertTrue(self.output.with_name(self.output.name + '.sha256').read_text().startswith(expected))
 
@@ -119,7 +118,6 @@ class BuildToolsBundle(unittest.TestCase):
     def test_converter_archive_must_match_release_pin(self):
         self.lock['tools']['rdm4']['assets'] = {'darwin-arm64': {
             'url': 'https://example.com/release.zip', 'sha256': 'd' * 64}}
-        (self.root / 'release/README.txt').write_text('Run annomod --help.')
         (self.root / 'release/tools.lock.json').write_text(json.dumps(self.lock))
         self.metadata['tools']['rdm4'].update(archive_url='https://example.com/release.zip', archive_sha256='e' * 64)
         self.write_metadata()

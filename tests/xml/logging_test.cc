@@ -38,6 +38,25 @@ std::string ReadAll(const std::filesystem::path& path)
 
 } // namespace
 
+TEST_CASE("standalone formatting matches the shared logger inside an observer", "[logging]")
+{
+    LoggerGuard guard;
+    std::ostringstream text;
+    std::string forwarded;
+    xmlops8::logging::SetSink(xmlops8::logging::MakeStreamSink(text));
+    xmlops8::logging::SetTimestamps(false);
+    xmlops8::SetLogCallback([&](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+        forwarded += xmlops8::logging::FormatLine(static_cast<xmlops8::logging::Level>(level), context, message, false);
+    });
+    xmlops8::LogWarn({xmlops8::LogType::Quality, "test-mod"}, "Keep this warning");
+    xmlops8::LogError({xmlops8::LogType::ModOpSyntax, "test-mod"}, "Keep this error");
+    CHECK(forwarded == text.str());
+    CHECK(forwarded.starts_with("[warning] test-mod: Keep this warning"));
+    CHECK(forwarded.find("[error] test-mod: Keep this error") != std::string::npos);
+    CHECK(std::regex_search(xmlops8::logging::FormatLine(xmlops8::logging::Level::Info, {}, "Ready"),
+        std::regex{R"(^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}\] \[info\] Ready)"}));
+}
+
 TEST_CASE("log file lines keep the established format", "[logging]")
 {
     LoggerGuard guard;

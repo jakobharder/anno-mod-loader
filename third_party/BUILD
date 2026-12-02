@@ -21,3 +21,5 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
 )
+
+exports_files(["minhook.BUILD"])

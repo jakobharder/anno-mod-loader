@@ -69,7 +69,6 @@ class PackageExecutable(unittest.TestCase):
         self.output = self.root / 'dist/annomod-test.zip'
         (self.root / 'LICENSE').write_text('tool license')
         (self.root / 'release').mkdir()
-        (self.root / 'release/README.txt').write_text('package readme')
         (self.root / 'release/licenses/zlib').mkdir(parents=True)
         (self.root / 'release/licenses/zlib/LICENSE').write_text('zlib license')
         (self.root / 'third_party/pugixml').mkdir(parents=True)
@@ -131,6 +130,7 @@ class PackageExecutable(unittest.TestCase):
             })
             self.assertEqual(archive.read(self.binary.name), self.binary.read_bytes())
             self.assertEqual(archive.read('licenses/pugixml/LICENSE.md'), b'parser license')
+            self.assertFalse(any(Path(name).name.lower().startswith('readme') for name in archive.namelist()))
         checksum = self.output.with_name(self.output.name + '.sha256')
         self.assertEqual(checksum.read_text(),
                          hashlib.sha256(self.output.read_bytes()).hexdigest() + '  ' + self.output.name + '\n')
@@ -172,6 +172,11 @@ class PackageExecutable(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.package()
         self.assertFalse(self.output.parent.exists())
+
+    def test_packages_and_smokes_optional_2070_engine(self):
+        self.capabilities['games']['2070'] = {}
+        self.package()
+        self.assertEqual(self.smoke_games, ['1800', '117', '2070'])
 
     def test_smoke_failure_preserves_previous_outputs(self):
         checksum = self.preserve_previous_output()

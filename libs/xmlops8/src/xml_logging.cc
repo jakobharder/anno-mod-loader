@@ -49,6 +49,18 @@ void AppendTimestamp(std::string& out)
     out.append(buffer, size > 0 ? static_cast<std::size_t>(size) : 0);
 }
 
+void AppendPrefix(std::string& line, Level level, const LogContext& context, bool timestamps)
+{
+    if (timestamps) AppendTimestamp(line);
+    line += '[';
+    line += kLevelNames[static_cast<std::size_t>(level)];
+    line += "] ";
+    if (!context.mod_id.empty()) {
+        line += context.mod_id;
+        line += ": ";
+    }
+}
+
 std::FILE* OpenFile(const std::filesystem::path& file_path, bool truncate)
 {
 #ifdef _WIN32
@@ -69,16 +81,7 @@ void Write(Level level, const LogContext& mod, std::string_view format, std::for
 {
     std::string& line = g_line;
     line.clear();
-    if (g_timestamps) {
-        AppendTimestamp(line);
-    }
-    line += '[';
-    line += kLevelNames[static_cast<std::size_t>(level)];
-    line += "] ";
-    if (!mod.mod_id.empty()) {
-        line += mod.mod_id;
-        line += ": ";
-    }
+    AppendPrefix(line, level, mod, g_timestamps);
     const std::size_t message_begin = line.size();
     try {
         std::vformat_to(std::back_inserter(line), format, args);
@@ -101,6 +104,15 @@ void Write(Level level, const LogContext& mod, std::string_view format, std::for
 }
 
 } // namespace detail
+
+std::string FormatLine(Level level, const LogContext& context, std::string_view message, bool timestamps)
+{
+    std::string line;
+    AppendPrefix(line, level, context, timestamps);
+    line += message;
+    line += kEol;
+    return line;
+}
 
 Sink MakeFileSink(const std::filesystem::path& file_path)
 {

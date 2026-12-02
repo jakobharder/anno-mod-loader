@@ -1,0 +1,9 @@
+{
+  "Anno": 5,
+  "ModID": "warehouse-storage-lukts30",
+  "Version": "1.0.0",
+  "ModName": { "English": "Warehouse storage" },
+  "Category": { "English": "Gameplay" },
+  "Description": { "English": "Increases the level-1 warehouse storage contribution from 40 to 80 tonnes." },
+  "CreatorName": "lukts30"
+}

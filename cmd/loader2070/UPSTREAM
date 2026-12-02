@@ -1,0 +1,9 @@
+Project: lukts30/anno2070-mod-loader
+Source: https://github.com/lukts30/anno2070-mod-loader
+Branch: anno2070
+Revision: 805f9e13c3c4cdfe208f5fc58523d69630cdaad7
+License: MIT (see LICENSE)
+
+Selected runtime, path fixes and example commits are applied as a linear history.
+Nix, CMake and standalone release workflows are omitted. The integration uses
+Bazel and the repository's xmlops8 and pinned pugixml.

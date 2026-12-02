@@ -226,7 +226,7 @@ class BuildTests(unittest.TestCase):
                    json.dumps({'src': None}), json.dumps({'src': []}),
                    json.dumps({'Development': None}), json.dumps({'converter': None}),
                    json.dumps({'converter': [{'action': 'unknown'}]}),
-                   json.dumps({'ModID': '../escape'}), json.dumps({'Anno': 2070})]
+                   json.dumps({'ModID': '../escape'}), json.dumps({'Anno': 2205})]
         for text in invalid:
             with self.subTest(metadata=text):
                 self.write('modinfo.json', text)

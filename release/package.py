@@ -1,4 +1,4 @@
-"""Package one annomod executable with both embedded engines and dependency licenses."""
+"""Package one annomod executable with embedded engines and dependency licenses."""
 import argparse
 import hashlib
 import json
@@ -48,7 +48,7 @@ def is_prerelease(version):
 def binary_version(version_output, capabilities):
     if (not isinstance(capabilities, dict) or capabilities.get('tool') != 'annomod'
             or not isinstance(capabilities.get('games'), dict)
-            or set(capabilities['games']) != {'1800', '117'}):
+            or set(capabilities['games']) not in ({'1800', '117'}, {'1800', '117', '2070'})):
         raise ValueError('Expected annomod with both supported games')
     lines = version_output.splitlines()
     if not lines or not lines[0].startswith('annomod '):
@@ -75,7 +75,7 @@ def package_binary(binary, output, release_tag=None, extra_licenses=()):
     # Test both implementations in the executable being distributed.
     with tempfile.TemporaryDirectory() as directory:
         patched = Path(directory) / 'patched.xml'
-        for game in ('1800', '117'):
+        for game in capabilities['games']:
             subprocess.run([str(binary), 'patch', game, '-o', str(patched),
                 str(ROOT / 'tests/xml/legacy-add/simple_add_input.xml'),
                 str(ROOT / 'tests/xml/legacy-add/simple_add_patch.xml')], cwd=ROOT, check=True)
@@ -96,7 +96,6 @@ def package_binary(binary, output, release_tag=None, extra_licenses=()):
         with zipfile.ZipFile(staged, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.write(binary, binary.name)
             archive.write(ROOT / 'LICENSE', 'LICENSE')
-            archive.write(ROOT / 'release/README.txt', 'README.txt')
             archive.write(ROOT / 'release/licenses/zlib/LICENSE', 'licenses/zlib/LICENSE')
             for library in ('pugixml', 'pugixml7', 'spdlog', 'json', 'libyaml'):
                 for license in (ROOT / 'third_party' / library).glob('LICENSE*'):

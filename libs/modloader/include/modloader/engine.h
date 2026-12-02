@@ -28,4 +28,5 @@ struct Engine {
 };
 const Engine& modloader7();
 const Engine& modloader8();
+const Engine& modloader2070();
 }
