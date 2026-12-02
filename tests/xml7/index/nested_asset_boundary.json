@@ -1,0 +1,7 @@
+{
+    "name": "Prepatch GUID index preserves nested Asset XPath fallback",
+    "expected": [
+        "//Asset/Values/Asset/Values/Standard/GUID[text()='200']",
+        "//FoundThroughFallback"
+    ]
+}

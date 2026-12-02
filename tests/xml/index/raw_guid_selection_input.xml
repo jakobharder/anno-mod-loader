@@ -1,0 +1,13 @@
+<AssetList>
+  <Assets>
+    <Asset><Values><Standard><GUID>100</GUID></Standard></Values></Asset>
+    <Asset><Values><Standard><GUID>100</GUID></Standard></Values></Asset>
+    <Asset><Values><Standard><GUID>200</GUID></Standard>
+      <Nested><Asset><Values><Standard><GUID>100</GUID></Standard></Values></Asset></Nested>
+    </Values></Asset>
+    <Asset>
+      <Values><Standard><GUID>300</GUID></Standard></Values>
+      <Values><Standard><GUID>400</GUID></Standard></Values>
+    </Asset>
+  </Assets>
+</AssetList>

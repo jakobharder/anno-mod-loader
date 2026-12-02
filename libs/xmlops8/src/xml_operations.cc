@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <regex>
 #include <string>
 #include <unordered_set>
@@ -18,19 +19,76 @@ namespace xmlops8 {
 
 namespace {
 
-constexpr std::string_view kSlowAssetGuidPattern = "//Asset[Values/Standard/GUID='";
+constexpr std::string_view kAssetGuidPredicatePrefix = "//Asset[Values/Standard/GUID=";
 
+// True for "//Asset[Values/Standard/GUID='…']" and the double quoted variant.
 bool IsSlowAssetGuidPath(std::string_view path)
 {
-    const auto begin = path.find(kSlowAssetGuidPattern);
+    const auto begin = path.find(kAssetGuidPredicatePrefix);
     if (begin == std::string_view::npos) {
         return false;
     }
-    const auto guid_begin = begin + kSlowAssetGuidPattern.size();
-    return path.find("']", guid_begin) != std::string_view::npos;
+    const auto quote_pos = begin + kAssetGuidPredicatePrefix.size();
+    if (quote_pos >= path.size() || (path[quote_pos] != '\'' && path[quote_pos] != '"')) {
+        return false;
+    }
+    const char closing[] = {path[quote_pos], ']'};
+    return path.find(std::string_view{closing, sizeof(closing)}, quote_pos + 1) != std::string_view::npos;
+}
+
+struct AssetValuesGuidPath
+{
+    std::string_view guid;   // The digits between the quotes.
+    size_t           length; // Length of the matched prefix, up to and including "/Values".
+};
+
+// Matches the long form of the "@<guid>" helper:
+//   //Asset[Values/Standard/GUID='1234']/Values<tail>
+//   //Asset[Values/Standard/GUID="1234"]/Values<tail>
+// where <tail> is empty or starts with a single '/'. Anything else (a predicate on Values, a
+// descendant step, the Asset node itself, a non numeric GUID, ...) is left to the generic XPath
+// evaluation. A union in
+// the tail keeps its meaning because the prefix is rewritten in place and Select does not
+// use the index for paths containing '|'.
+std::optional<AssetValuesGuidPath> MatchAssetValuesGuidPath(std::string_view path)
+{
+    constexpr std::string_view kValuesStep = "/Values";
+
+    if (!path.starts_with(kAssetGuidPredicatePrefix)) {
+        return std::nullopt;
+    }
+    auto pos = kAssetGuidPredicatePrefix.size();
+    if (pos >= path.size()) {
+        return std::nullopt;
+    }
+    const char quote = path[pos++];
+    if (quote != '\'' && quote != '"') {
+        return std::nullopt;
+    }
+    const auto digits_begin = pos;
+    while (pos < path.size() && path[pos] >= '0' && path[pos] <= '9') {
+        ++pos;
+    }
+    if (pos == digits_begin || pos + 1 >= path.size() || path[pos] != quote || path[pos + 1] != ']') {
+        return std::nullopt;
+    }
+    const auto guid = path.substr(digits_begin, pos - digits_begin);
+    pos += 2;
+
+    if (!path.substr(pos).starts_with(kValuesStep)) {
+        return std::nullopt;
+    }
+    pos += kValuesStep.size();
+    if (pos < path.size() && (path[pos] != '/' || (pos + 1 < path.size() && path[pos + 1] == '/'))) {
+        // Not a plain child step ("/Values[...]", "/ValuesX", "/Values//Foo"): leave it to XPath.
+        return std::nullopt;
+    }
+    return AssetValuesGuidPath{guid, pos};
 }
 
 } // namespace
+
+constexpr size_t kMaxModOpTargets = 5000;
 
 XmlOperationContext::XmlOperationContext(const fs::path& mod_relative_path,
                                          const fs::path& mod_base_path,
@@ -150,7 +208,7 @@ void XmlOperationContext::TrackSlowOperation(std::string_view pattern, std::stri
 {
     slow_operations_->count++;
     if (slow_operations_->warned_patterns.emplace(pattern).second) {
-        Warn(LogType::Performance, warning, node);
+        Warn(LogType::Quality, warning, node);
     }
 }
 
@@ -161,11 +219,11 @@ void XmlOperationContext::LogSlowOperationSummary() const
     }
     slow_operations_->summary_logged = true;
     if (slow_operations_->count > 50) {
-        logging::Error(LogContext{ LogType::Performance, mod_id_ },
+        logging::Error(LogContext{ LogType::Quality, mod_id_ },
             "This mod harms your loading time with {} slow operations.", slow_operations_->count);
     }
     else if (slow_operations_->count > 10) {
-        logging::Warn(LogContext{ LogType::Performance, mod_id_ },
+        logging::Warn(LogContext{ LogType::Quality, mod_id_ },
             "This mod harms your loading time with {} slow operations.", slow_operations_->count);
     }
 }
@@ -196,6 +254,296 @@ XmlOperationContext::offset_data_t XmlOperationContext::BuildOffsetData(const ch
         if (buffer[i] == '\n') {
             result.push_back(i);
         }
+    }
+    return result;
+}
+
+namespace {
+
+bool IsSimplePropertyName(std::string_view name)
+{
+    constexpr std::string_view first = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_:";
+    constexpr std::string_view rest = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_:0123456789.-";
+    return !name.empty() && first.find(name.front()) != std::string_view::npos &&
+        name.find_first_not_of(rest) == std::string_view::npos;
+}
+
+std::optional<pugi::xml_node>& LastAssetSearch()
+{
+    static std::optional<pugi::xml_node> node;
+    return node;
+}
+
+void CacheIndexedAsset(pugi::xml_node asset)
+{
+    size_t depth = 0;
+    for (auto node = asset; node.parent(); node = node.parent()) {
+        ++depth;
+    }
+    // FindAsset's default speculation level caches the third node below the document.
+    if (depth < 3) {
+        return;
+    }
+    while (depth > 3) {
+        asset = asset.parent();
+        --depth;
+    }
+    LastAssetSearch() = asset;
+}
+
+pugi::xml_node AssetAncestor(pugi::xml_node node)
+{
+    for (; node; node = node.parent()) {
+        if (pugih::equals(node, "Asset")) {
+            return node;
+        }
+    }
+    return {};
+}
+
+std::string_view HelperGuid(pugi::xml_node asset)
+{
+    return pugih::child(pugih::child(pugih::child(asset, "Values"), "Standard"), "GUID").child_value();
+}
+
+bool MatchesRawGuid(pugi::xml_node asset, std::string_view guid)
+{
+    if (std::strcmp(asset.name(), "Asset") != 0) {
+        return false;
+    }
+    for (auto values : asset.children("Values")) {
+        for (auto standard : values.children("Standard")) {
+            for (auto candidate : standard.children("GUID")) {
+                if (candidate.child_value() == guid) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+template<typename Map>
+void EraseNode(Map& map, const std::string& key, pugi::xml_node node)
+{
+    const auto entry = map.find(key);
+    if (entry == map.end()) {
+        return;
+    }
+    auto& nodes = entry->second;
+    nodes.erase(node.internal_object());
+    if (nodes.empty()) {
+        map.erase(entry);
+    }
+}
+
+void SortDocumentOrder(std::vector<pugi::xml_node>& nodes)
+{
+    std::vector<pugi::xpath_node> xpath_nodes;
+    xpath_nodes.reserve(nodes.size());
+    for (const auto node : nodes) {
+        xpath_nodes.emplace_back(node);
+    }
+    pugi::xpath_node_set ordered{xpath_nodes.data(), xpath_nodes.data() + xpath_nodes.size()};
+    ordered.sort();
+    nodes.clear();
+    nodes.reserve(ordered.size());
+    for (const auto node : ordered) {
+        nodes.push_back(node.node());
+    }
+}
+
+class IndexMutation
+{
+public:
+    IndexMutation(XmlOperationIndex* index, std::shared_ptr<pugi::xml_document> doc,
+        pugi::xml_node target, XmlOperation::Type type,
+        const std::vector<pugi::xml_node>& content) : index_(index)
+    {
+        if (!index_) {
+            return;
+        }
+
+        index_->BeginMutation(doc);
+        const bool adds_values = std::any_of(content.begin(), content.end(), [](pugi::xml_node node) {
+            return std::strcmp(node.name(), "Values") == 0;
+        });
+        // Cover the outer asset, including any nested assets and their properties.
+        for (auto node = target; node; node = node.parent()) {
+            if (pugih::equals(node, "Asset")) {
+                root_ = node;
+            }
+        }
+        if (root_ == target && adds_values && (type == XmlOperation::Type::Replace ||
+            type == XmlOperation::Type::AddNextSibling || type == XmlOperation::Type::AddPrevSibling)) {
+            root_ = target.parent();
+        }
+        if (!root_) {
+            if (type == XmlOperation::Type::Merge) {
+                root_ = target;
+            }
+            else if (type == XmlOperation::Type::Remove) {
+                root_ = std::strcmp(target.name(), "Values") == 0 ? target.parent() : target;
+            }
+            else if (type == XmlOperation::Type::Replace) {
+                root_ = target.parent() ? target.parent() : target;
+            }
+            else if (adds_values && (type == XmlOperation::Type::Add || type == XmlOperation::Type::Assets)) {
+                // A new Values child also makes children of its siblings eligible properties.
+                root_ = target;
+            }
+            else if (adds_values && (type == XmlOperation::Type::AddNextSibling ||
+                                    type == XmlOperation::Type::AddPrevSibling)) {
+                root_ = target.parent();
+            }
+        }
+        restore_ = root_ != target || (type != XmlOperation::Type::Remove && type != XmlOperation::Type::Replace);
+
+        if (root_) {
+            index_->RemoveSubtree(root_);
+        }
+    }
+
+    IndexMutation(const IndexMutation&) = delete;
+    IndexMutation& operator=(const IndexMutation&) = delete;
+
+    ~IndexMutation()
+    {
+        if (index_ && root_ && restore_) {
+            index_->AddSubtree(root_);
+        }
+        if (index_) {
+            index_->EndMutation();
+        }
+    }
+
+private:
+    XmlOperationIndex* index_ = nullptr;
+    pugi::xml_node root_;
+    bool restore_ = false;
+};
+
+} // namespace
+
+void XmlOperationIndex::BeginMutation(std::shared_ptr<pugi::xml_document> doc)
+{
+    if (built_ && document_.lock() != doc) {
+        built_ = false;
+        guids_.clear();
+        properties_.clear();
+        values_containers_.clear();
+        document_.reset();
+    }
+    ++mutation_depth_;
+}
+
+void XmlOperationIndex::Build(std::shared_ptr<pugi::xml_document> doc)
+{
+    guids_.clear();
+    properties_.clear();
+    values_containers_.clear();
+    document_ = doc;
+    built_ = true;
+    AddSubtree(doc->root());
+}
+
+void XmlOperationIndex::AddAsset(pugi::xml_node asset)
+{
+    const auto helper_guid = HelperGuid(asset);
+    if (!helper_guid.empty()) {
+        guids_[std::string{helper_guid}][asset.internal_object()] = asset;
+    }
+    for (auto values : asset.children("Values")) {
+        for (auto standard : values.children("Standard")) {
+            for (auto guid : standard.children("GUID")) {
+                guids_[guid.child_value()][asset.internal_object()] = asset;
+            }
+        }
+    }
+}
+
+void XmlOperationIndex::RemoveAsset(pugi::xml_node asset)
+{
+    const auto helper_guid = HelperGuid(asset);
+    if (!helper_guid.empty()) {
+        EraseNode(guids_, std::string{helper_guid}, asset);
+    }
+    for (auto values : asset.children("Values")) {
+        for (auto standard : values.children("Standard")) {
+            for (auto guid : standard.children("GUID")) {
+                EraseNode(guids_, guid.child_value(), asset);
+            }
+        }
+    }
+}
+
+void XmlOperationIndex::AddSubtree(pugi::xml_node node)
+{
+    if (!built_ || !node) {
+        return;
+    }
+    if (node.child("Values")) {
+        values_containers_.insert(node.internal_object());
+    }
+    if (pugih::equals(node, "Asset")) {
+        AddAsset(node);
+    }
+    // Match the generic Property selector: //Property[../../Values].
+    if (node.type() == pugi::node_element && values_containers_.count(node.parent().parent().internal_object())) {
+        properties_[node.name()][node.internal_object()] = node;
+    }
+    for (const auto& child : node.children()) {
+        AddSubtree(child);
+    }
+}
+
+void XmlOperationIndex::RemoveSubtree(pugi::xml_node node)
+{
+    if (!built_ || !node) {
+        return;
+    }
+    if (pugih::equals(node, "Asset")) {
+        RemoveAsset(node);
+    }
+    if (node.type() == pugi::node_element && values_containers_.count(node.parent().parent().internal_object())) {
+        EraseNode(properties_, node.name(), node);
+    }
+    for (const auto& child : node.children()) {
+        RemoveSubtree(child);
+    }
+    values_containers_.erase(node.internal_object());
+}
+
+std::vector<pugi::xml_node> XmlOperationIndex::FindGuid(std::shared_ptr<pugi::xml_document> doc,
+    const std::string& guid, bool raw_xpath)
+{
+    if (!built_ || document_.lock() != doc) {
+        Build(doc);
+    }
+    const auto entry = guids_.find(guid);
+    std::vector<pugi::xml_node> result;
+    if (entry != guids_.end()) {
+        for (const auto& [_, node] : entry->second) {
+            // Helper lookup stops at outer assets; raw XPath includes every matching Asset.
+            if (raw_xpath ? MatchesRawGuid(node, guid) : (!AssetAncestor(node.parent()) && HelperGuid(node) == guid)) {
+                result.push_back(node);
+            }
+        }
+    }
+    SortDocumentOrder(result);
+    return result;
+}
+
+std::vector<pugi::xml_node> XmlOperationIndex::FindProperty(std::shared_ptr<pugi::xml_document> doc,
+    const std::string& property)
+{
+    if (!built_ || document_.lock() != doc) {
+        Build(doc);
+    }
+    const auto entry = properties_.find(property);
+    std::vector<pugi::xml_node> result;
+    if (entry != properties_.end()) {
+        for (const auto& [_, node] : entry->second) result.push_back(node);
     }
     return result;
 }
@@ -350,6 +698,17 @@ void XmlLookup::ReadPath(std::string prop_path,
                 context_->Warn(LogType::XPathError, "Failed to construct speculative path lookup: \"" + prop_path + "\"", node_);
             }
         }
+        else if (const auto asset_values = MatchAssetValuesGuidPath(prop_path)) {
+            // //Asset[Values/Standard/GUID='1234']/Values... is the long form of @1234.
+            // The GUID is kept as written so leading zeros still compare like the original XPath.
+            guid                   = std::string{asset_values->guid};
+            guid_                  = guid;
+            raw_asset_guid_path_   = prop_path;
+            speculative_path_type_ = SpeculativePathType::VALUES_CONTAINER;
+            prop_path              = prop_path.substr(asset_values->length);
+            path_                  = "//Asset/Values[Standard/GUID='" + guid + "']";
+            slow_asset_guid_path_  = false;
+        }
         else if (sscanf(prop_path.c_str(), "//Assets[Asset/Values/Standard/GUID='%d']", &g) > 0) {
             if (std::string("//Assets[Asset/Values/Standard/GUID='") + std::to_string(g) + "']"
                 == prop_path) {
@@ -459,12 +818,99 @@ void XmlLookup::ReadPath(std::string prop_path,
 
 XmlLookup::Result XmlLookup::Select(std::shared_ptr<pugi::xml_document> doc,
     std::optional<pugi::xml_node> lookup_origin,
-    std::optional<pugi::xml_node>* assetNode) const
+    std::optional<pugi::xml_node>* assetNode,
+    XmlOperationIndex* index) const
 {
     if (slow_asset_guid_path_) {
         context_->TrackSlowOperation("asset-guid-predicate",
             "Slow XPath pattern \"//Asset[Values/Standard/GUID='…']\" scans the full asset tree. Prefer the GUID helper when possible.",
             node_);
+    }
+
+    // A union can contain a branch that escapes the indexed root (for example
+    // A | /B), so preserve generic XPath evaluation for union expressions and
+    // descendant searches.
+    if (index && !index->IsMutating() && (!guid_.empty() || IsSimplePropertyName(property_)) &&
+        speculative_path_.find("//") == std::string::npos &&
+        speculative_path_.find('|') == std::string::npos) {
+        try {
+            auto indexed_path = speculative_path_;
+            if (indexed_path.rfind("self::node()[", 0) == 0) {
+                indexed_path.replace(0, std::strlen("self::node()"), "self::*");
+            }
+            else if (indexed_path.rfind(".[", 0) == 0) {
+                indexed_path.replace(0, 1, "self::*");
+            }
+            pugi::xpath_query query{indexed_path.c_str(), variables_};
+            if (query.return_type() == pugi::xpath_type_node_set) {
+                std::vector<pugi::xpath_node> nodes;
+                const auto hash_node = [](const pugi::xpath_node& node) {
+                    return node.attribute() ? node.attribute().hash_value() : node.node().hash_value();
+                };
+                std::unordered_set<pugi::xpath_node, decltype(hash_node)> selected_nodes{0, hash_node};
+                auto roots = !guid_.empty() ? index->FindGuid(doc, guid_, !raw_asset_guid_path_.empty())
+                                            : index->FindProperty(doc, property_);
+                if (!guid_.empty() && roots.empty()) {
+                    // The generic lookup falls back to XPath, which can find nested assets.
+                    return Select(doc, lookup_origin, assetNode, nullptr);
+                }
+                if (!guid_.empty() && raw_asset_guid_path_.empty() && roots.size() > 1) {
+                    // Duplicate GUID lookup can prefer a previously searched group/asset.
+                    return Select(doc, lookup_origin, assetNode, nullptr);
+                }
+                if (!guid_.empty() && raw_asset_guid_path_.empty()) {
+                    const auto cached = (assetNode && *assetNode) ? FindAsset(guid_, **assetNode)
+                                                                 : std::optional<pugi::xml_node>{};
+                    if (!cached) {
+                        CacheIndexedAsset(roots.front());
+                    }
+                }
+                if (assetNode) {
+                    *assetNode = roots.empty() ? std::optional<pugi::xml_node>{}
+                                               : std::optional<pugi::xml_node>{AssetAncestor(roots.front())};
+                }
+                std::vector<pugi::xml_node> query_roots;
+                for (auto root : roots) {
+                    if (!raw_asset_guid_path_.empty()) {
+                        for (auto values : root.children("Values")) {
+                            query_roots.push_back(values);
+                        }
+                        continue;
+                    }
+                    if (!guid_.empty()) {
+                        if (speculative_path_type_ == SpeculativePathType::ASSET_CONTAINER) {
+                            do {
+                                root = root.parent();
+                            } while (root && !pugih::equals(root, "Assets"));
+                        }
+                        else if (speculative_path_type_ == SpeculativePathType::VALUES_CONTAINER) {
+                            root = pugih::child(root, "Values");
+                        }
+                    }
+                    if (!root) {
+                        continue;
+                    }
+                    query_roots.push_back(root);
+                }
+                for (auto root : query_roots) {
+                    for (auto selected : root.select_nodes(query)) {
+                        if (selected_nodes.insert(selected).second) {
+                            nodes.push_back(selected);
+                        }
+                    }
+                }
+                if (nodes.empty()) {
+                    return {};
+                }
+                pugi::xpath_node_set result{nodes.data(), nodes.data() + nodes.size()};
+                result.sort();
+                return XmlLookup::Result{std::move(result)};
+            }
+        }
+        catch (const pugi::xpath_exception& e) {
+            context_->Error(LogType::XPathError, "Failed to parse path \"" + path_ + "\": " + e.what(), node_);
+            return {};
+        }
     }
 
     pugi::xpath_query query;
@@ -605,6 +1051,10 @@ void XmlOperation::ReadType(pugi::xml_node node)
     if (type_ == Type::Add && path_attribute_.empty() && guid_.empty() && property_.empty() && template_.empty()) {
         type_ = Type::Assets;
     }
+    if (type_ == Type::Add && path_attribute_ == "//Assets") {
+        context_->Error(LogType::ModOpSyntax,
+            "Type=\"add\" with Path=\"//Assets\" adds content to every Assets node", node_);
+    }
 }
 
 void XmlOperation::CreateQueries(const XmlPatchType patch_type)
@@ -670,7 +1120,7 @@ std::optional<pugi::xml_node> XmlLookup::FindAsset(const std::string& guid, pugi
 
     if (speculate_position == 0) {
         // first group level
-        static std::optional<pugi::xml_node> last_search;
+        auto& last_search = LastAssetSearch();
         if (last_search) {
             for (pugi::xml_node n : node.children()) {
                 if (n == last_search) {
@@ -740,7 +1190,7 @@ std::optional<pugi::xml_node> XmlLookup::PrepareLookupNode(
 {
     std::optional<pugi::xml_node> root{};
 
-    if (!guid_.empty()) {
+    if (!guid_.empty() && raw_asset_guid_path_.empty()) {
         auto cached = (assetNode && *assetNode) ? FindAsset(guid_, **assetNode) : std::optional<pugi::xml_node>{};
         auto node = cached ? cached : FindAsset(guid_, doc->root());
 
@@ -753,7 +1203,7 @@ std::optional<pugi::xml_node> XmlLookup::PrepareLookupNode(
         root = FindTemplate(doc, template_);
     }
 
-    auto& path = root ? speculative_path_ : path_;
+    auto& path = root ? speculative_path_ : (raw_asset_guid_path_.empty() ? path_ : raw_asset_guid_path_);
     if (!root) {
         root = lookup_origin ? *lookup_origin : *doc;
     }
@@ -814,8 +1264,10 @@ pugi::xpath_node_set XmlLookup::ReadTemplateNodes(std::shared_ptr<pugi::xml_docu
     return results;
 }
 
-void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType patch_type, const bool log_times)
+void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType patch_type,
+    const bool log_times, XmlOperationIndex* index)
 {
+    index_ = patch_type == XmlPatchType::Assets ? index : nullptr;
     auto start = std::chrono::high_resolution_clock::now();
     auto logTime = [&start, &log_times, this](const char* group = "ModOp") {
         if (log_times) {
@@ -838,7 +1290,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         do {
             const bool log_times_group = log_times && remaining_repeats == max_repeat_;
             for (auto& modop : group_) {
-                modop.Apply(doc, patch_type, log_times_group);
+                modop.Apply(doc, patch_type, log_times_group, index_);
             }
             remaining_repeats--;
         } while (remaining_repeats > 0 && CheckCondition(doc, cached_node));
@@ -871,12 +1323,13 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
     xmlops8::XmlLookup::Result results;
     context_->Debug("Looking up {}", path_.GetPath());
     try {
-        results = path_.Select(doc, {}, &cached_node);
+        results = path_.Select(doc, {}, &cached_node, index_);
     }
     catch (const pugi::xpath_exception &e) {
         context_->Error(LogType::XPathError, "Failed to select path \"" + path_.GetPath() + "\": " + e.what());
         content_result.free();
         if (wrapper) {
+            if (index_) index_->RemoveSubtree(*wrapper);
             doc->remove_child(*wrapper);
         }
         return logTime(type_ == Type::Asset ? "Asset" : "ModOp");
@@ -892,12 +1345,25 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
         results.free();
         content_result.free();
         if (wrapper) {
+            if (index_) index_->RemoveSubtree(*wrapper);
             doc->remove_child(*wrapper);
         }
         return logTime(type_ == Type::Asset ? "Asset" : "ModOp");
     }
 
     const auto& targets = results.Nodes();
+    if (targets.size() > kMaxModOpTargets) {
+        context_->Error(LogType::ExcessiveTargets,
+            "ModOp Path \"" + path_.GetPath() + "\" selected " + std::to_string(targets.size()) +
+            " nodes; refusing to modify more than 5000 targets", node_);
+        results.free();
+        content_result.free();
+        if (wrapper) {
+            if (index_) index_->RemoveSubtree(*wrapper);
+            doc->remove_child(*wrapper);
+        }
+        return logTime(type_ == Type::Asset ? "Asset" : "ModOp");
+    }
     const bool replace = type_ == Type::Replace;
     const bool filter_overlaps = (replace || type_ == Type::Remove) && targets.size() > 1;
     const bool check_content = replace && !content_result.IsEmpty();
@@ -948,6 +1414,7 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
             continue;
         }
         pugi::xml_node game_node = targets[i].node();
+        IndexMutation index_mutation{index_, doc, game_node, type_, content_nodes};
 
         if (GetType() == XmlOperation::Type::Merge) {
             ModOpMerge(doc, game_node, content_nodes, cached_node, patch_type);
@@ -955,11 +1422,13 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
             for (auto &&node : content_nodes) {
                 game_node = pugih::copy_after(node, game_node);
                 ResolveModValue(doc, game_node, cached_node, patch_type);
+                if (index_) index_->AddSubtree(game_node);
             }
         } else if (GetType() == XmlOperation::Type::AddPrevSibling) {
             for (auto &&node : content_nodes) {
                 auto result_node = pugih::copy_before(node, game_node);
                 ResolveModValue(doc, result_node, cached_node, patch_type);
+                if (index_) index_->AddSubtree(result_node);
             }
         } else if (GetType() == XmlOperation::Type::Add || GetType() == XmlOperation::Type::Assets) {
             ModOpAdd(doc, game_node, content_nodes, cached_node, patch_type);
@@ -985,12 +1454,14 @@ void XmlOperation::Apply(std::shared_ptr<pugi::xml_document> doc, XmlPatchType p
                     ? parent.insert_copy_before(node, next_sibling)
                     : parent.append_copy(node);
                 ResolveModValue(doc, result_node, cached_node, patch_type);
+                if (index_) index_->AddSubtree(result_node);
             }
             pugih::remove(game_node);
         }
     }
 
     if (wrapper) {
+        if (index_) index_->RemoveSubtree(*wrapper);
         doc->remove_child(*wrapper);
     }
     logTime(type_ == Type::Asset ? "Asset" : "ModOp");
@@ -1212,6 +1683,7 @@ pugi::xml_node XmlOperation::ResolveModValue(std::shared_ptr<pugi::xml_document>
                 if (selects_ancestor) {
                     context_->Warn(LogType::XPathError, "\"" + lookup.GetPath() + "\" selects the ModValue's own parent", node_);
                     if (wrapper) {
+                        if (index_) index_->RemoveSubtree(*wrapper);
                         doc->remove_child(*wrapper);
                     }
                     content_result.free();
@@ -1252,6 +1724,7 @@ pugi::xml_node XmlOperation::ResolveModValue(std::shared_ptr<pugi::xml_document>
                 }
 
                 if (wrapper) {
+                    if (index_) index_->RemoveSubtree(*wrapper);
                     doc->remove_child(*wrapper);
                 }
 
@@ -1384,6 +1857,7 @@ void XmlOperation::RecursiveMerge(std::shared_ptr<pugi::xml_document> doc,
                 ConvertModItemToItem(item);
             }
             ResolveModValue(doc, item, cached_node, patch_type);
+            if (index_) index_->AddSubtree(item);
         }
     }
 }
@@ -1403,7 +1877,7 @@ void XmlOperation::ModOpAdd(std::shared_ptr<pugi::xml_document> doc,
             context_->Debug("Looking up {}", lookup.GetPath());
             xmlops8::XmlLookup::Result results;
             try {
-                results = lookup.Select(doc, {}, &cached_node);
+                results = lookup.Select(doc, {}, &cached_node, index_);
             }
             catch (const pugi::xpath_exception &e) {
                 context_->Error(LogType::XPathError, "Failed to select path \"" + lookup.GetPath() + "\": " + e.what());
@@ -1417,6 +1891,7 @@ void XmlOperation::ModOpAdd(std::shared_ptr<pugi::xml_document> doc,
             for (auto& base_node : results.Nodes()) {
                 auto result_node = pugih::copy_after(node, base_node.node());
                 ResolveModValue(doc, result_node, cached_node, patch_type);
+                if (index_) index_->AddSubtree(result_node);
             }
 
             results.free();
@@ -1424,6 +1899,7 @@ void XmlOperation::ModOpAdd(std::shared_ptr<pugi::xml_document> doc,
         else {
             auto result_node = game_node.append_copy(node);
             ResolveModValue(doc, result_node, cached_node, patch_type);
+            if (index_) index_->AddSubtree(result_node);
         }
     }
 }
@@ -1454,7 +1930,7 @@ void XmlOperation::ModOpMerge(std::shared_ptr<pugi::xml_document> doc,
         return XmlLookup::Result();
     }
 
-    auto result = lookup.Select(doc, lookup_origin);
+    auto result = lookup.Select(doc, lookup_origin, nullptr, index_);
     if (result.IsEmpty()) {
         context_->Warn(LogType::NodeNotFound, "Content \"" + lookup.GetPath() + "\" not found", node_); // TODO node_
         return XmlLookup::Result();
@@ -1485,6 +1961,7 @@ void XmlOperation::ModOpMerge(std::shared_ptr<pugi::xml_document> doc,
             }
         }
         output.insert(output.end(), output_wrapper->children().begin(), output_wrapper->children().end());
+        if (index_) index_->AddSubtree(*output_wrapper);
     }
     else {
         for (auto& node : result.Nodes()) {
@@ -1501,7 +1978,7 @@ bool XmlOperation::CheckCondition(std::shared_ptr<pugi::xml_document> doc, std::
         return true;
     }
     
-    auto result = condition_.Select(doc, {}, &cachedNode);
+    auto result = condition_.Select(doc, {}, &cachedNode, index_);
     const bool matching = result.IsMatch();
     result.free();
     if (condition_.IsNegative() == matching) {

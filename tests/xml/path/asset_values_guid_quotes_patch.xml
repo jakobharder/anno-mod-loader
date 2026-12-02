@@ -1,0 +1,14 @@
+<ModOps>
+    <ModOp Type="add" Path="//Asset[Values/Standard/GUID='1010521']/Values/Shipyard/AssemblyOptions">
+        <Item><Vehicle>Single</Vehicle></Item>
+    </ModOp>
+    <ModOp Type="add" Path='//Asset[Values/Standard/GUID="1010522"]/Values/Shipyard/AssemblyOptions'>
+        <Item><Vehicle>Double</Vehicle></Item>
+    </ModOp>
+    <ModOp Type="add" Path="//Asset[Values/Standard/GUID='1010523']/Values/Shipyard//AssemblyOptions">
+        <Item><Vehicle>Tail</Vehicle></Item>
+    </ModOp>
+    <ModOp Type="add" Path='//Asset[Values/Standard/GUID="1010524"]/Values/Shipyard'>
+        <Marker />
+    </ModOp>
+</ModOps>

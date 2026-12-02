@@ -1,0 +1,11 @@
+<ModOps>
+  <ModOp GUID="200" Add="Standard"><NestedGuidFound /></ModOp>
+  <ModOp Property="Foo" Add="."><PropertyFound /></ModOp>
+  <ModOp GUID="100" Add="Foo">
+    <Asset><Values><Standard><GUID>400</GUID></Standard><Foo /></Values></Asset>
+  </ModOp>
+  <ModOp GUID="400" Add="Standard"><NestedAdded /></ModOp>
+  <ModOp GUID="100" Remove="Foo/Asset[Values/Standard/GUID='400']" />
+  <ModOp GUID="400" Add="Standard" AllowNoMatch="1"><StaleGuid /></ModOp>
+  <ModOp Property="Foo" Add="."><AfterRemoval /></ModOp>
+</ModOps>

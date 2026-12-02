@@ -1,0 +1,10 @@
+<ModOps>
+  <ModOp GUID="100" Type="add" Path="Values">
+    <Asset>
+      <Values><Standard><GUID>200</GUID></Standard></Values>
+    </Asset>
+  </ModOp>
+  <ModOp GUID="200" Type="add" Path="/" AllowNoMatch="1">
+    <FoundThroughFallback />
+  </ModOp>
+</ModOps>

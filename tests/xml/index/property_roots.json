@@ -1,0 +1,13 @@
+{
+  "name": "Property indexing preserves XPath roots and deduplicates shared mutation targets",
+  "expected": [
+    "/AssetList/Loose/Other/Foo[Initial and AfterAdd and not(AfterRemove)]",
+    "/AssetList/Empty/Other/Foo[not(Initial) and AfterAdd and AfterRemove]",
+    "/AssetList/Empty/Other[count(Once)=1]",
+    "/AssetList/Assets/Asset/Values[count(Foo[Initial and AfterAdd and AfterRemove])=2 and count(Once)=1]",
+    "!/AssetList/Loose//Once",
+    "/AssetList/Assets/Asset/Values/Standard/Wildcard",
+    "/AssetList/Empty/Other/Foo/Wildcard",
+    "!/AssetList/Loose//Wildcard"
+  ]
+}

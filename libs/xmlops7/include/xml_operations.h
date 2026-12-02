@@ -4,14 +4,36 @@
 
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace fs = std::filesystem;
 
 namespace xmlops7 {
+
+class XmlOperationIndex
+{
+public:
+    // Optional annomod prepatch accelerator; normal xmlops7 execution passes no index.
+    void AddSubtree(pugi::xml_node node);
+    void RemoveSubtree(pugi::xml_node node);
+    std::optional<pugi::xml_node> FindUniqueGuid(std::shared_ptr<pugi::xml_document> doc,
+        const std::string& guid);
+
+private:
+    bool built_ = false;
+    std::weak_ptr<pugi::xml_document> document_;
+    using node_map_t = std::unordered_map<pugi::xml_node_struct*, pugi::xml_node>;
+    std::unordered_map<std::string, node_map_t> guids_;
+
+    void Build(std::shared_ptr<pugi::xml_document> doc);
+    void AddAsset(pugi::xml_node asset);
+    void RemoveAsset(pugi::xml_node asset);
+};
 
 class XmlOperationContext
 {
@@ -74,7 +96,8 @@ public:
     /// @param strict Skip normal XPath selection if GUID or Template is specified.
     pugi::xpath_node_set Select(std::shared_ptr<pugi::xml_document> doc,
         std::optional<pugi::xml_node>* assetNode = nullptr,
-        bool strict = false) const;
+        bool strict = false,
+        XmlOperationIndex* index = nullptr) const;
 
     bool IsEmpty() const { return empty_path_; };
     bool IsNegative() const { return negative_; };
@@ -112,7 +135,8 @@ private:
     /// @brief Select XPath nodes via Values/Standard/GUID.
     /// @param assetNode Start search here. Resulting asset is stored back.
     pugi::xpath_node_set ReadGuidNodes(std::shared_ptr<pugi::xml_document> doc,
-        std::optional<pugi::xml_node>* assetNode) const;
+        std::optional<pugi::xml_node>* assetNode,
+        XmlOperationIndex* index) const;
     pugi::xpath_node_set ReadTemplateNodes(std::shared_ptr<pugi::xml_document> doc) const;
 };
 
@@ -126,7 +150,8 @@ public:
 
     Type GetType() const;
 
-    void Apply(std::shared_ptr<pugi::xml_document> doc, const std::set<std::string>& mod_ids = {});
+    void Apply(std::shared_ptr<pugi::xml_document> doc, const std::set<std::string>& mod_ids = {},
+        XmlOperationIndex* index = nullptr);
 
 public:
     static std::vector<XmlOperation> GetXmlOperations(
@@ -152,6 +177,7 @@ private:
     pugi::xml_node node_;
 
     std::vector<XmlOperation> group_;
+    XmlOperationIndex* index_ = nullptr;
 
     static std::string GetXmlPropString(pugi::xml_node node, const std::string& prop_name)
     {

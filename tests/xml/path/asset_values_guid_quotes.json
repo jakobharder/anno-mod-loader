@@ -1,0 +1,12 @@
+{
+    "name": "Asset GUID Predicate With Values Step, Single And Double Quotes",
+    "expected": [
+        "//Asset[Values/Standard/GUID='1010521']/Values/Shipyard/AssemblyOptions/Item[Vehicle='Single']",
+        "//Asset[Values/Standard/GUID='1010522']/Values/Shipyard/AssemblyOptions/Item[Vehicle='Double']",
+        "//Asset[Values/Standard/GUID='1010523']/Values/Shipyard/AssemblyOptions/Item[Vehicle='Tail']",
+        "!//Asset[Values/Standard/GUID='1010521']/Values/Shipyard/AssemblyOptions/Item[Vehicle='Double']",
+        "!//Asset[Values/Standard/GUID='1010522']/Values/Shipyard/AssemblyOptions/Item[Vehicle='Single']",
+        "!//Asset[Values/Standard/GUID='1010524']/Values/Shipyard/AssemblyOptions/Item",
+        "//Asset[Values/Standard/GUID='1010524']/Values/Shipyard/Marker"
+    ]
+}

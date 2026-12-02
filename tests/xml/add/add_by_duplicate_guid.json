@@ -1,0 +1,7 @@
+{
+    "name": "GUID helper modifies only the first duplicate GUID",
+    "expected": [
+        "//Asset[Values/Marker='First']/Added[text()='Yes']",
+        "!//Asset[Values/Marker='Second']/Added"
+    ]
+}

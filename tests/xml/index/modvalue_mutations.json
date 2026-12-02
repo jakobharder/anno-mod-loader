@@ -1,0 +1,10 @@
+{
+  "name": "Indexed mutations keep live assets available to ModValue and BaseAssetGUID",
+  "expected": [
+    "//Asset[Values/Standard/GUID='100']/Values/Foo[Value='42' and Replaced/Value='42' and Merged/Value='42']",
+    "//Asset[Values/Standard/GUID='200']/Values[Copied/Value='42' and Standard/IndexUpdated]",
+    "!//ModValue",
+    "!//ModOpTemp",
+    "!//ModOpEval"
+  ]
+}
