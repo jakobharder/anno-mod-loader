@@ -114,7 +114,8 @@ def package_bundle(binary, converters, output, release_tag, target=None, extra_l
         path = converters / name
         if path.is_symlink() or not path.is_file() or fetch.sha256(path.read_bytes()) != digest:
             raise ValueError('Converter build payload checksum mismatch: ' + name)
-        payload[name] = path
+        if not Path(name).name.lower().startswith('readme'):
+            payload[name] = path
     annomod_name = 'annomod.exe' if target.startswith('windows-') else 'annomod'
     payload[annomod_name] = binary
     capabilities = json.loads(subprocess.check_output([str(binary), '--capabilities'], text=True))

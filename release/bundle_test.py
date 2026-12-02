@@ -43,9 +43,11 @@ class BuildToolsBundle(unittest.TestCase):
             license = self.converters / 'licenses' / name / 'LICENSE'
             license.parent.mkdir(parents=True)
             license.write_text(name + ' license')
+            readme = license.parent / 'README.md'
+            readme.write_text('Converter instructions')
             digest = bundle.fetch.sha256(binary.read_bytes())
             self.metadata['tools'][name] = {**entry, 'sha256': digest, 'sourceModified': False}
-            for path in (binary, license):
+            for path in (binary, license, readme):
                 self.metadata['files'][path.relative_to(self.converters).as_posix()] = bundle.fetch.sha256(path.read_bytes())
         self.write_metadata()
         for patcher in (mock.patch.object(bundle, 'ROOT', self.root),
