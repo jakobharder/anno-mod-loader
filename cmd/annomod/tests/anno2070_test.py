@@ -55,7 +55,7 @@ class Anno2070Tests(unittest.TestCase):
         self.assertEqual(len(sections), 3)
         self.assertEqual(ET.fromstring(sections[1]).findtext('.//Capacity'), '80')
         self.assertEqual(ET.fromstring(sections[2]).findtext('.//Capacity'), '40')
-        self.assertIn('Anno 2070: loader 11.2, pugixml 1.15', self.run_cli('--version').stdout)
+        self.assertIn('Anno 2070: loader 11.3-dev, pugixml 1.15', self.run_cli('--version').stdout)
 
     def test_prepatch_uses_2070_paths_and_folder_conditions(self):
         dependency = self.root / 'dependency'

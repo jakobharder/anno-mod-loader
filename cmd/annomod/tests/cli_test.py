@@ -30,7 +30,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertRegex(result.stdout.splitlines()[0], r'^annomod \d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$')
         version = result.stdout.splitlines()[0].removeprefix('annomod ')
-        for text in ('Anno 1800: loader 10.2, pugixml 1.10', 'Anno 117: loader 11.2, pugixml 1.15'):
+        for text in ('Anno 1800: loader 10.2, pugixml 1.10', 'Anno 117: loader 11.3-dev, pugixml 1.15'):
             self.assertIn(text, result.stdout)
         result = self.run_cli('--capabilities')
         self.assertEqual(result.returncode, 0, result.stderr)
