@@ -1,4 +1,5 @@
 #include "path.h"
+#include "xmlops_version.h"
 #include <MinHook.h>
 #include <array>
 #include <cstdint>
@@ -123,15 +124,18 @@ void initialize_loader() {
   const auto game = fs::path(executable).parent_path();
   auto selected = env(L"ANNO5_MODS_DIR");
   const auto mods = selected.empty() ? game / L"mods" : fs::path(selected);
-  log_file.open(game / L"anno2070-modloader.log", std::ios::trunc);
   try {
-    log_file << "anno2070-modloader 0.1.0 build=3.00.8051 mods="
-             << mods.u8string() << std::endl;
     if (!fs::exists(mods)) {
       if (!selected.empty())
         throw std::runtime_error("mods directory does not exist");
-      return;
+      fs::create_directories(mods);
     }
+    const auto log_path = mods / L"mod-loader.log";
+    log_file.open(log_path, std::ios::trunc);
+    if (!log_file)
+      throw std::runtime_error("cannot open log file: " + log_path.u8string());
+    log_file << "anno2070-modloader " << xmlops8::kLoaderVersion
+             << " build=3.00.8051 mods=" << mods.u8string() << std::endl;
     session = std::make_unique<loader2070::Session>(mods, [](std::string_view message) {
       log_file << message << std::endl;
     });

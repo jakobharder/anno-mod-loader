@@ -22,7 +22,7 @@ cc_binary(
     linkstatic = True,
     local_defines = ["NOMINMAX", "WIN32_LEAN_AND_MEAN"],
     linkopts = ["user32.lib"],
-    deps = ["//libs/loader2070", "@minhook//:minhook"],
+    deps = ["//libs/loader2070", "//libs/xmlops8", "@minhook//:minhook"],
     target_compatible_with = select({
         "@bazel_tools//src/conditions:windows": [],
         "//conditions:default": ["@platforms//:incompatible"],
