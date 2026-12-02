@@ -1,0 +1,5 @@
+<ModOps>
+  <ModOp Add="//Asset[Values/Standard/GUID='100']/Values/Standard"><RawMatch /></ModOp>
+  <ModOp GUID="100" Add="Standard"><HelperMatch /></ModOp>
+  <ModOp Add="//Asset[Values/Standard/GUID='400']/Values/Standard"><AllValues /></ModOp>
+</ModOps>

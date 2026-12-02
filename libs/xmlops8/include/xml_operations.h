@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -20,19 +21,24 @@ namespace xmlops8 {
 class XmlOperationIndex
 {
 public:
+    void BeginMutation(std::shared_ptr<pugi::xml_document> doc);
+    void EndMutation() { --mutation_depth_; }
+    [[nodiscard]] bool IsMutating() const { return mutation_depth_ != 0; }
     void AddSubtree(pugi::xml_node node);
     void RemoveSubtree(pugi::xml_node node);
     [[nodiscard]] std::vector<pugi::xml_node> FindGuid(std::shared_ptr<pugi::xml_document> doc,
-        const std::string& guid);
+        const std::string& guid, bool raw_xpath = false);
     [[nodiscard]] std::vector<pugi::xml_node> FindProperty(std::shared_ptr<pugi::xml_document> doc,
         const std::string& property);
 
 private:
     bool built_ = false;
+    size_t mutation_depth_ = 0;
     std::weak_ptr<pugi::xml_document> document_;
     using node_map_t = std::unordered_map<pugi::xml_node_struct*, pugi::xml_node>;
     std::unordered_map<std::string, node_map_t> guids_;
     std::unordered_map<std::string, node_map_t> properties_;
+    std::unordered_set<pugi::xml_node_struct*> values_containers_;
 
     void Build(std::shared_ptr<pugi::xml_document> doc);
     void AddAsset(pugi::xml_node asset);
@@ -170,6 +176,7 @@ private:
     std::string template_;
     bool mod_id_ = false;
     bool slow_asset_guid_path_ = false;
+    std::string raw_asset_guid_path_;
 
     enum SpeculativePathType {
         NONE,

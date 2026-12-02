@@ -1,0 +1,6 @@
+<AssetList><Assets><Asset><Values>
+  <Standard><GUID>100</GUID></Standard>
+  <Foo>
+    <Asset><Values><Standard><GUID>200</GUID></Standard><Foo /></Values></Asset>
+  </Foo>
+</Values></Asset></Assets></AssetList>
