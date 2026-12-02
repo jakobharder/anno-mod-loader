@@ -26,6 +26,7 @@ enum class LogType : std::uint8_t {
     OptionDefinition, // invalid option in modinfo.json
     OptionsFile,      // invalid user options file
     WrongAnno,        // modinfo Anno is not 8
+    Performance,      // valid operation known to cause avoidable loading time
     Count,
 };
 

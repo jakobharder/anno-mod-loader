@@ -1,0 +1,7 @@
+{
+    "name": "Circular includes are skipped without blocking repeated includes",
+    "issuesExpected": "1",
+    "expected": [
+        "/Root[count(Included) = 2 and count(After) = 1]"
+    ]
+}

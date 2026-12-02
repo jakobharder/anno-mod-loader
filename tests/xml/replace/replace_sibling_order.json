@@ -1,0 +1,6 @@
+{
+    "name": "Replace preserves sibling order",
+    "expected": [
+        "/Root[count(*) = 5 and *[1][self::Left] and *[2][self::B] and *[3][self::C] and *[4][self::D] and *[5][self::Right]]"
+    ]
+}

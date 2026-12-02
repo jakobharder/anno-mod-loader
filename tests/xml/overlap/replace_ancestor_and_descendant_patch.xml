@@ -1,0 +1,5 @@
+<ModOps>
+    <ModOp Replace="/Root/Parent/Child/ancestor-or-self::*[self::Parent or self::Child]">
+        <Replacement><ModValue Insert="count(//Replacement)"/></Replacement>
+    </ModOp>
+</ModOps>

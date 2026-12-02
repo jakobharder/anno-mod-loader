@@ -1,0 +1,3 @@
+<ModOps>
+    <ModOp Replace="/Root/*" Content="/Root/First/Payload"/>
+</ModOps>

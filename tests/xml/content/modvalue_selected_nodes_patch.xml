@@ -1,0 +1,5 @@
+<ModOps>
+  <ModOp Type="add" Path="/Root">
+    <Target><ModValue Insert="/Root/Source/Item[@ID='a' or @ID='c']" /></Target>
+  </ModOp>
+</ModOps>

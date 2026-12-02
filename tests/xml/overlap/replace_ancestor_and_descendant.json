@@ -1,0 +1,8 @@
+{
+    "name": "Replace applies only to the outermost XPath targets",
+    "expected": [
+        "/Root[count(*)=2]/Replacement[.='1']",
+        "/Root/Keep[.='keep']",
+        "!/Root/Parent"
+    ]
+}

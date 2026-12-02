@@ -1,0 +1,5 @@
+<ModOps>
+    <ModOp Add="/Root"><Before/></ModOp>
+    <Include File="malformed_main_patch.xml"/>
+    <ModOp Add="/Root"><After/></ModOp>
+</ModOps>

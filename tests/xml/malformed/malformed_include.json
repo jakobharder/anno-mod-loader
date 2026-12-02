@@ -1,0 +1,8 @@
+{
+    "name": "Malformed include is skipped and the parent patch continues",
+    "issuesExpected": "1",
+    "expected": [
+        "/Root[count(*)=3 and Original='keep' and Before and After]",
+        "!/Root/Partial"
+    ]
+}

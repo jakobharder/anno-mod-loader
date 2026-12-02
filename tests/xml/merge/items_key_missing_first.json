@@ -1,0 +1,10 @@
+{
+    "name": "ModItem can add a key and then merge it in another target",
+    "expected": [
+        "/Root/List[@Name='first' and count(*)=2]/Item[1][Key='2' and Amount='20']",
+        "/Root/List[@Name='first']/Item[2][Key='1' and Amount='99' and @Source='patch']",
+        "/Root/List[@Name='second' and count(*)=2]/Item[1][Key='2' and Amount='30']",
+        "/Root/List[@Name='second']/Item[2][Key='1' and Amount='99' and @Source='patch']",
+        "!//ModItem | //Item/@Merge"
+    ]
+}

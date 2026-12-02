@@ -1,0 +1,4 @@
+<ModOps>
+    <ModOp Path="/Root/A" Remove="/Root/B"/>
+    <ModOp Add="/Root"><After/></ModOp>
+</ModOps>

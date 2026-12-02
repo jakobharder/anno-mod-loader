@@ -90,15 +90,15 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
     spdlog::info("Prepatch: {}", fullPath.u8string());
 
     const auto mod_id = environment.ModID(modPath);
+    const auto absolute_mod_path = fs::absolute(modPath);
 
-    auto operations = XmlOperation::GetXmlOperationsFromFile(fullPath,
-        mod_id,
-        &environment.variables,
-        mainPatchFile,
-        fs::absolute(modPath));
+    auto context = std::make_shared<XmlOperationContext>(mainPatchFile,
+        absolute_mod_path, mod_id, &environment.variables);
+    auto operations = XmlOperation::GetXmlOperations(context, mainPatchFile);
     for (auto& operation : operations) {
         operation.Apply(doc, patch_type);
     }
+    context->LogSlowOperationSummary();
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
@@ -184,6 +184,7 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     for (auto& operation : operations) {
         operation.Apply(doc, patch_type);
     }
+    context->LogSlowOperationSummary();
 
     XmlAutoSerializer::fix(doc.get(), params.patchPath.stem());
 

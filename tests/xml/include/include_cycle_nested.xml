@@ -1,0 +1,6 @@
+<ModOps>
+    <Group>
+        <Include File="/./include_cycle_patch.xml"/>
+        <ModOp Add="/Root"><Included/></ModOp>
+    </Group>
+</ModOps>

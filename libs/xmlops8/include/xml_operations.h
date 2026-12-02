@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -56,9 +57,19 @@ public:
     void Warn(LogType type, std::string_view msg, pugi::xml_node node = {}) const;
     void Error(LogType type, std::string_view msg, pugi::xml_node node = {}) const;
 
+    void TrackSlowOperation(std::string_view pattern, std::string_view warning, pugi::xml_node node = {}) const;
+    void LogSlowOperationSummary() const;
+    [[nodiscard]] size_t GetSlowOperationCount() const;
+
     [[nodiscard]] static bool ReadFile(const fs::path& file_path, std::vector<char>& buffer, size_t& size);
 
 private:
+    struct SlowOperationState {
+        size_t count = 0;
+        bool summary_logged = false;
+        std::set<std::string> warned_patterns;
+    };
+
     std::filesystem::path mod_base_path_;
 
     const std::string mod_id_;
@@ -68,6 +79,7 @@ private:
     offset_data_t offset_data_;
     std::optional<include_loader_t> include_loader_;
     std::string doc_path_;
+    std::shared_ptr<SlowOperationState> slow_operations_ = std::make_shared<SlowOperationState>();
 
     [[nodiscard]] static offset_data_t BuildOffsetData(const char* buffer, size_t size);
 };
@@ -133,6 +145,7 @@ private:
     std::string property_;
     std::string template_;
     bool mod_id_ = false;
+    bool slow_asset_guid_path_ = false;
 
     enum SpeculativePathType {
         NONE,
@@ -140,7 +153,6 @@ private:
         VALUES_CONTAINER,
         ASSET_CONTAINER,
         SINGLE_TEMPLATE,
-        TEMPLATE_CONTAINER,
     };
 
     std::string speculative_path_;
@@ -193,6 +205,11 @@ public:
         const fs::path&     mod_path);
 
 private:
+    static std::vector<XmlOperation> ReadXmlOperations(
+        std::shared_ptr<XmlOperationContext> doc,
+        std::optional<pugi::xml_object_range<pugi::xml_node_iterator>> nodes,
+        std::set<fs::path>& active_includes);
+
     Type        type_;
     bool        skip_values_;
     std::string path_attribute_;

@@ -1,0 +1,3 @@
+<ModOps>
+    <ModOp Remove="/Root/Parent | /Root/Parent/Child"/>
+</ModOps>

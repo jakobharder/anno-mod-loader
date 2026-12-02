@@ -1,0 +1,5 @@
+<ModOps>
+    <Include File="include_cycle_nested.xml"/>
+    <Include File="include_cycle_nested.xml"/>
+    <ModOp Add="/Root"><After/></ModOp>
+</ModOps>

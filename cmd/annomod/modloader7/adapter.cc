@@ -7,11 +7,14 @@
 
 #include "anno_xml.h"
 
+#include <nlohmann/json.hpp>
+
 #include <stdexcept>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <vector>
 
@@ -29,7 +32,46 @@ bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) 
     return stricmp(a.u8string().c_str(), b.u8string().c_str()) == 0;
 }
 
-void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPath, const fs::path& patchPath)
+std::set<std::string> ReadActiveModIds(const Parameters& params)
+{
+    std::set<std::string> result;
+    const auto add = [&result](const fs::path& root) {
+        auto filename = root / "modinfo.jsonc";
+        if (!fs::exists(filename)) {
+            filename = root / "modinfo.json";
+        }
+        if (!fs::exists(filename)) {
+            return;
+        }
+        try {
+            std::ifstream input(filename);
+            if (!input) {
+                throw std::runtime_error("cannot read modinfo");
+            }
+            const auto info = nlohmann::json::parse(input, nullptr, true, true);
+            if (!info.is_object() || !info.contains("ModID")) {
+                return;
+            }
+            if (!info.at("ModID").is_string() || info.at("ModID").get<std::string>().empty()) {
+                throw std::runtime_error("ModID must be a non-empty string");
+            }
+            result.insert(info.at("ModID").get<std::string>());
+        }
+        catch (const std::exception& error) {
+            throw std::runtime_error(filename.string() + ": " + error.what());
+        }
+    };
+    for (const auto& root : params.prepatchPaths) {
+        add(root);
+    }
+    for (const auto& root : params.modPaths) {
+        add(root);
+    }
+    return result;
+}
+
+void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPath,
+    const fs::path& patchPath, const std::set<std::string>& mod_ids)
 {
     fs::path mainPatchFile = patchPath;
     if (patchPath.filename() != "export.bin.xml"
@@ -59,7 +101,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
         mainPatchFile,
         fs::absolute(modPath));
     for (auto& operation : operations) {
-        operation.Apply(doc);
+        operation.Apply(doc, mod_ids);
     }
 }
 
@@ -76,21 +118,23 @@ int command_show(const Parameters& params, std::ostream& out) {
     return 0;
 }
 
-std::shared_ptr<pugi::xml_document> _get_prepatched(const Parameters& params) {
+std::shared_ptr<pugi::xml_document> _get_prepatched(
+    const Parameters& params, const std::set<std::string>& mod_ids) {
     // Dependency preparation logs at info; the main patch uses the requested verbosity.
     spdlog::set_level(spdlog::level::info);
     auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     if (!doc) throw std::runtime_error("Could not read patch target");
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
-        apply_patch(doc, dep, patch_game_path);
+        apply_patch(doc, dep, patch_game_path, mod_ids);
     }
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     return doc;
 }
 
 std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> doc,
-    const Parameters& params, const std::string& patch_content) {
+    const Parameters& params, const std::string& patch_content,
+    const std::set<std::string>& mod_ids) {
 
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
@@ -130,7 +174,7 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
     auto start = std::chrono::high_resolution_clock::now();
     auto operations = XmlOperation::GetXmlOperations(context, game_path);
     for (auto& operation : operations) {
-        operation.Apply(doc);
+        operation.Apply(doc, mod_ids);
     }
 
     XmlAutoSerializer::fix(doc.get(), params.patchPath.stem());
@@ -149,10 +193,11 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
         spdlog::debug("Mod path: {}", path.u8string());
     }
 
-    auto doc = _get_prepatched(params);
+    const auto mod_ids = ReadActiveModIds(params);
+    auto doc = _get_prepatched(params, mod_ids);
     auto prepatched_doc = std::make_shared<pugi::xml_document>();
     prepatched_doc->reset(*doc);
-    doc = _patch(doc, params, patch_content);
+    doc = _patch(doc, params, patch_content, mod_ids);
 
     const auto inner_extension = params.patchPath.stem().extension();
     const std::string root = prepatched_doc->document_element().name();
@@ -192,8 +237,9 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
         spdlog::debug("Mod path: {}", path.u8string());
     }
 
-    auto doc = _get_prepatched(params);
-    doc = _patch(doc, params, patch_content);
+    const auto mod_ids = ReadActiveModIds(params);
+    auto doc = _get_prepatched(params, mod_ids);
+    doc = _patch(doc, params, patch_content, mod_ids);
 
     if (!params.skipOutput) {
         XmlAutoSerializer::write(doc.get(), out, params.outputFile, true);

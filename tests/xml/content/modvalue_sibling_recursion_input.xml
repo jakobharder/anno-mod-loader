@@ -1,0 +1,14 @@
+<AssetList>
+  <Assets>
+    <Asset>
+      <Values>
+        <Standard><GUID>100</GUID></Standard>
+        <Foo>
+          <Value>42</Value>
+          <Unselected />
+          <Value>99</Value>
+        </Foo>
+      </Values>
+    </Asset>
+  </Assets>
+</AssetList>
