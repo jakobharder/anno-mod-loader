@@ -1,5 +1,6 @@
 #include "path.h"
 #include "xmlops_version.h"
+#include "libs/xmlops8/src/xml_logging.h"
 #include <MinHook.h>
 #include <array>
 #include <cstdint>
@@ -23,6 +24,14 @@ Open original_open;
 Close original_close;
 unsigned char *image;
 std::ofstream log_file;
+std::mutex log_lock;
+bool verbose_log = false;
+void write_log(xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+  if (level == xmlops8::LogLevel::Debug && !verbose_log) return;
+  std::lock_guard<std::mutex> guard(log_lock);
+  log_file << xmlops8::logging::FormatLine(static_cast<xmlops8::logging::Level>(level), context, message);
+  log_file.flush();
+}
 std::mutex lock;
 std::unique_ptr<loader2070::Session> session;
 struct Backing {
@@ -40,7 +49,7 @@ std::wstring env(const wchar_t *name) {
   return value;
 }
 [[noreturn]] void fail(const std::string &message) {
-  log_file << "error " << message << std::endl;
+  write_log(xmlops8::LogLevel::Error, {}, message);
   MessageBoxA(nullptr, message.c_str(), "Anno 2070 modloader",
               MB_OK | MB_ICONERROR);
   ExitProcess(1);
@@ -109,7 +118,7 @@ bool open_file(void *file, void *string, unsigned flags) {
     *reinterpret_cast<unsigned *>(static_cast<char *>(file) + 0x28) =
         static_cast<unsigned>(owned.bytes.size());
     *reinterpret_cast<unsigned *>(static_cast<char *>(file) + 0x2c) = 0;
-    log_file << "open " << path << std::endl;
+    if (verbose_log) write_log(xmlops8::LogLevel::Debug, {}, "Opened " + path);
     return true;
   } catch (const std::exception &e) {
     fail(e.what());
@@ -131,14 +140,13 @@ void initialize_loader() {
       fs::create_directories(mods);
     }
     const auto log_path = mods / L"mod-loader.log";
-    log_file.open(log_path, std::ios::trunc);
+    log_file.open(log_path, std::ios::trunc | std::ios::binary);
+    verbose_log = env(L"ANNO5_MODS_DEBUG") == L"1";
     if (!log_file)
       throw std::runtime_error("cannot open log file: " + log_path.u8string());
-    log_file << "anno2070-modloader " << xmlops8::kLoaderVersion
-             << " build=3.00.8051 mods=" << mods.u8string() << std::endl;
-    session = std::make_unique<loader2070::Session>(mods, [](std::string_view message) {
-      log_file << message << std::endl;
-    });
+    write_log(xmlops8::LogLevel::Info, {}, std::format("anno2070-modloader {} build=3.00.8051 mods={}",
+        xmlops8::kLoaderVersion, mods.u8string()));
+    session = std::make_unique<loader2070::Session>(mods, write_log);
     if (session->pathCount() == 0)
       return;
     image = reinterpret_cast<unsigned char *>(GetModuleHandleW(nullptr));
@@ -174,7 +182,7 @@ void initialize_loader() {
                       reinterpret_cast<void **>(&original_close)) != MH_OK ||
         MH_EnableHook(MH_ALL_HOOKS) != MH_OK)
       throw std::runtime_error("cannot install CEngineFile detours");
-    log_file << "ready paths=" << session->pathCount() << std::endl;
+    write_log(xmlops8::LogLevel::Info, {}, std::format("Ready: {} modded resource paths", session->pathCount()));
   } catch (const std::exception &e) {
     fail(e.what());
   }

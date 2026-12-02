@@ -14,6 +14,14 @@ const fs::path assets = "data/config/game/assets.xml";
 const std::string warehouse = "<AssetList><Assets><Asset><Values><Standard><GUID>10035</GUID>"
     "</Standard><Warehouse><Capacity>40</Capacity></Warehouse></Values></Asset></Assets></AssetList>";
 
+loader2070::LogSink collectLog(std::string& messages) {
+    return [&messages](xmlops8::LogLevel, const xmlops8::LogContext& context, std::string_view message) {
+        if (!context.mod_id.empty()) messages += std::string{context.mod_id} + ": ";
+        messages += message;
+        messages += '\n';
+    };
+}
+
 struct Folder {
     fs::path path = fs::temp_directory_path() / ("loader2070-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     Folder() { fs::create_directories(path); }
@@ -116,14 +124,14 @@ TEST_CASE("2070 conditions and include diagnostics use declared ModIDs") {
         "<Group Condition='#load-order-folder or #other-folder'><ModOp Add='@10035/Warehouse'><Wrong/></ModOp></Group>"
         "</ModOps>");
     std::string messages;
-    loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
+    loader2070::Session session(mods.path, collectLog(messages));
     const auto result = session.compose(assets, bytes(warehouse));
     pugi::xml_document doc;
     REQUIRE(doc.load_buffer(result.data(), result.size()));
     CHECK(doc.select_node("//Warehouse/Correct"));
     CHECK_FALSE(doc.select_node("//Warehouse/Wrong"));
-    CHECK(messages.find("mod logical-main") != std::string::npos);
-    CHECK(messages.find("logical-main: patch data/config/game/assets.xml") != std::string::npos);
+    CHECK(messages.find("logical-main: Loading mod") != std::string::npos);
+    CHECK(messages.find("logical-main: Patching data/config/game/assets.xml") != std::string::npos);
     CHECK(messages.find("logical-main: Slow XPath") != std::string::npos);
 }
 
@@ -134,7 +142,7 @@ TEST_CASE("2070 skips duplicate ModIDs instead of applying two identities") {
     mods.write(fs::path("01-first") / assets, "<Root><Value>first</Value></Root>");
     mods.write(fs::path("02-duplicate") / assets, "<Root><Value>second</Value></Root>");
     std::string messages;
-    loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
+    loader2070::Session session(mods.path, collectLog(messages));
     CHECK(value(session.compose(assets, Bytes{}), "/Root/Value") == "first");
     CHECK(messages.find("same-id: duplicate ModID") != std::string::npos);
 }
@@ -154,11 +162,26 @@ TEST_CASE("2070 rejects semantic errors and indexes long-form GUID lookups") {
         "<Marker/></ModOp></ModOps>");
     std::string messages;
     const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
-        [&](std::string_view message) { messages += message; });
+        collectLog(messages));
     CHECK(messages.find("Slow XPath") == std::string::npos);
     pugi::xml_document doc;
     REQUIRE(doc.load_buffer(result.data(), result.size()));
     CHECK(doc.select_node("//Warehouse/Marker"));
+}
+
+TEST_CASE("2070 forwards XML warning severity and ModID") {
+    Folder mod;
+    mod.write("modinfo.json", "{\"Anno\":5,\"ModID\":\"logical-id\",\"Version\":\"1.0.0\"}");
+    mod.write(assets, "<ModOps><ModOp Remove='/Missing'/></ModOps>");
+    auto level = xmlops8::LogLevel::Info;
+    std::string id;
+    CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, assets, {}, {},
+        [&](xmlops8::LogLevel actual, const xmlops8::LogContext& context, std::string_view) {
+            level = actual;
+            id = context.mod_id;
+        }), Catch::Contains("No matching node"));
+    CHECK(level == xmlops8::LogLevel::Warning);
+    CHECK(id == "logical-id");
 }
 
 TEST_CASE("2070 uses the fixed ModValue sibling selection from xmlops8") {
@@ -200,7 +223,7 @@ TEST_CASE("2070 quality advisories do not hide refused operations") {
     mod.write(assets, patch);
     std::string messages;
     const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
-        [&](std::string_view message) { messages += message; });
+        collectLog(messages));
     CHECK(messages.find("51 slow operations") != std::string::npos);
     pugi::xml_document doc;
     REQUIRE(doc.load_buffer(result.data(), result.size()));
@@ -259,7 +282,7 @@ TEST_CASE("2070 only activates packages with valid mandatory Anno 5 modinfo") {
         if (*metadata) mods.write("02-invalid/modinfo.json", metadata);
         else mods.write("02-invalid/modinfo.jsonc", "{\"Anno\":5,\"ModID\":\"test\",\"Version\":\"1.0.0\"}");
         std::string messages;
-        loader2070::Session session(mods.path, [&](std::string_view message) { messages += message; });
+        loader2070::Session session(mods.path, collectLog(messages));
         CHECK(session.pathCount() == 1);
         const auto result = session.compose(assets, Bytes{});
         pugi::xml_document doc;

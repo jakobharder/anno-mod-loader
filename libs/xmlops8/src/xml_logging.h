@@ -8,6 +8,7 @@
 #include <format>
 #include <functional>
 #include <iosfwd>
+#include <string>
 #include <string_view>
 
 #include "xml_operations_log.h"
@@ -19,6 +20,10 @@ enum class Level : std::uint8_t { Debug, Info, Warning, Error, Off /* threshold 
 using Sink = std::function<void(std::string_view line)>;
 
 using Observer = std::function<void(Level level, const LogContext& context, std::string_view message)>;
+
+// Formats an entry without touching the global sink or observer.
+[[nodiscard]] std::string FormatLine(Level level, const LogContext& context,
+    std::string_view message, bool timestamps = true);
 
 /// Empty Sink on failure.
 [[nodiscard]] Sink MakeFileSink(const std::filesystem::path& file_path);

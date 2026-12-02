@@ -96,13 +96,13 @@ struct Writer : pugi::xml_writer {
 
 struct LogScope {
     std::string errors;
-    explicit LogScope(const LogSink& log) {
+    explicit LogScope(const LogSink& log, bool verbose) {
         xmlops8::logging::SetSink([](std::string_view) {});
-        xmlops8::logging::SetLevel(xmlops8::logging::Level::Info);
+        xmlops8::logging::SetLevel(verbose ? xmlops8::logging::Level::Debug : xmlops8::logging::Level::Info);
         xmlops8::SetLogCallback([this, &log](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
             const auto text = context.mod_id.empty() ? std::string{message}
                 : std::string{context.mod_id} + ": " + std::string{message};
-            if (log) log(text);
+            if (log) log(level, context, message);
             // Quality diagnostics are advisory; refused operations retain their own error type.
             if (context.type != xmlops8::LogType::Quality &&
                 (level == xmlops8::LogLevel::Warning || level == xmlops8::LogLevel::Error)) {
@@ -136,7 +136,7 @@ std::string readModId(const fs::path& root) {
 }
 
 Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative,
-    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides) {
+    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides, bool verbose) {
     std::lock_guard<std::mutex> guard(xmlMutex);
     const auto root = fs::canonical(modRoot);
     const auto read = [&](const fs::path& file) {
@@ -151,7 +151,7 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
     const auto parsed = doc->load_buffer(original.data(), original.size(),
         pugi::parse_default | pugi::parse_declaration | pugi::parse_comments | pugi::parse_pi);
     if (!parsed) throw std::runtime_error(relative.u8string() + ": " + parsed.description());
-    LogScope diagnostics(log);
+    LogScope diagnostics(log, verbose);
     const auto id = readModId(root);
     auto activeVariables = variables;
     if (!id.empty()) activeVariables[id] = "true";
@@ -163,7 +163,7 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
     auto operations = xmlops8::XmlOperation::GetXmlOperations(context, relative);
     if (operations.empty()) throw std::runtime_error("patch contains no operations: " + relative.u8string());
     xmlops8::XmlOperationIndex index;
-    for (auto& operation : operations) operation.Apply(doc, xmlops8::XmlPatchType::Assets, false, &index);
+    for (auto& operation : operations) operation.Apply(doc, xmlops8::XmlPatchType::Assets, verbose, &index);
     context->LogSlowOperationSummary();
     if (!diagnostics.errors.empty()) throw std::runtime_error(diagnostics.errors);
     unsigned flags = pugi::format_raw;
@@ -201,19 +201,20 @@ struct Session::Impl {
             try {
                 metadata = readModInfo(root);
             } catch (const std::runtime_error& error) {
-                if (log) log("skip " + root.u8string() + ": " + error.what());
+                if (log) log(xmlops8::LogLevel::Warning, {xmlops8::LogType::ModInfo},
+                    "skip " + root.u8string() + ": " + error.what());
                 continue;
             }
             const auto id = metadata["ModID"].get<std::string>();
             if (variables.contains(id)) {
-                if (log) log("skip " + id + ": duplicate ModID");
+                if (log) log(xmlops8::LogLevel::Warning, {xmlops8::LogType::ModInfo, id}, "duplicate ModID; skipping package");
                 continue;
             }
             for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})
                 if (metadata.contains(key) && !metadata[key].is_null() && !metadata[key].empty())
                     throw std::runtime_error(id + ": dependency ordering is not implemented for Anno 2070");
             variables[id] = "true";
-            if (log) log("mod " + id);
+            if (log) log(xmlops8::LogLevel::Info, {xmlops8::LogType::General, id}, "Loading mod");
             std::set<std::string> seen;
             for (const auto& folder : fs::directory_iterator(root)) {
                 const auto folderName = lower(folder.path().filename().u8string());
@@ -256,12 +257,14 @@ Bytes Session::compose(const fs::path& logicalPath, const std::function<Bytes()>
     if (cached != impl_->cache.end()) return cached->second;
     auto original = readOriginal();
     for (const auto& patch : plan->second) {
-        if (impl_->log) impl_->log(patch.id + (patch.modops ? ": patch " : ": replace ") + patch.relative.generic_u8string());
+        if (impl_->log) impl_->log(xmlops8::LogLevel::Info, {xmlops8::LogType::General, patch.id},
+            (patch.modops ? "Patching " : "Replacing ") + patch.relative.generic_u8string());
         original = patch.modops ? applyXml(std::move(original), patch.root, patch.relative, impl_->variables, patch.bytes, impl_->log)
                                 : patch.bytes;
     }
     if (original.size() > UINT32_MAX) throw std::runtime_error("replacement exceeds native file size");
-    if (impl_->log) impl_->log("compose " + path + " bytes=" + std::to_string(original.size()));
+    if (impl_->log) impl_->log(xmlops8::LogLevel::Info, {},
+        "Composed " + path + " (" + std::to_string(original.size()) + " bytes)");
     return impl_->cache.emplace(path, std::move(original)).first->second;
 }
 } // namespace loader2070

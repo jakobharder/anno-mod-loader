@@ -1,9 +1,11 @@
 #include "modloader/engine.h"
 #include "loader2070/loader.h"
 #include "xmlops_version.h"
+#include "libs/xmlops8/src/xml_logging.h"
 #include "pugixml.hpp"
 
 #include <iostream>
+#include <chrono>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -63,7 +65,9 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
         };
         for (const auto& mod : request.prepatchPaths) activate(mod);
         for (const auto& mod : request.modPaths) activate(mod);
-        const auto log = [](std::string_view message) { std::cerr << "annomod 2070: " << message << '\n'; };
+        const auto log = [](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+            std::cerr << xmlops8::logging::FormatLine(static_cast<xmlops8::logging::Level>(level), context, message);
+        };
         auto prepatched = std::move(original);
         for (const auto& mod : request.prepatchPaths) {
             auto dependencyPath = relative;
@@ -74,7 +78,13 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
         }
         loader2070::Overrides overrides;
         if (request.useStdin) overrides[loader2070::normalizeGamePath(request.stdinPath.lexically_normal())] = Bytes(stdinContent.begin(), stdinContent.end());
-        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides);
+        const auto started = std::chrono::steady_clock::now();
+        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides, request.verbose);
+        if (request.verbose) {
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+            const auto message = "Time: " + std::to_string(elapsed) + "ms Group (" + relative.generic_u8string() + ":0)";
+            log(xmlops8::LogLevel::Debug, {xmlops8::LogType::General, loader2070::readModId(root)}, message);
+        }
         if (request.command == modloader::Action::Patch) {
             if (!request.skipOutput) out.write(patched.data(), static_cast<std::streamsize>(patched.size()));
             return 0;
