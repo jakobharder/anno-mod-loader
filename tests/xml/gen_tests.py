@@ -39,7 +39,14 @@ def main():
 
 
 
-                    f.write("runner.ApplyPatches();\n")
+                    patch_type = data.get("patchType", "Assets")
+                    f.write(f"runner.ApplyPatches(XmlPatchType::{patch_type});\n")
+                    f.write("TestRunner baseline(\"%s\", \"%s\", \"%s\", &mod_options);\n" %
+                            (os.path.join("tests", "xml", test_type).replace(
+                                "\\", "/"), base_name_input.replace("\\", "/"),
+                             base_name_patch.replace("\\", "/")))
+                    f.write(f"baseline.ApplyPatches(XmlPatchType::{patch_type}, false);\n")
+                    f.write("CHECK(runner.DumpXml() == baseline.DumpXml());")
                     f.write("INFO(runner.DumpXml());")
                     f.write("INFO(runner.DumpLog());")
 

@@ -1,0 +1,21 @@
+<ModOps>
+  <ModOp GUID="100" Add="Foo">
+    <Copied><ModValue Insert="@100/Foo/Value" /></Copied>
+  </ModOp>
+  <ModOp GUID="100" Replace="Foo/Copied">
+    <Replaced><ModValue Insert="@100/Foo/Value" /></Replaced>
+  </ModOp>
+  <ModOp GUID="100" Merge="Foo">
+    <Merged><ModValue Insert="@100/Foo/Value" /></Merged>
+  </ModOp>
+  <ModOp GUID="100" Add="Foo">
+    <Asset>
+      <BaseAssetGUID>100</BaseAssetGUID>
+      <Values>
+        <Standard><GUID>200</GUID></Standard>
+        <Copied><ModValue Insert="@100/Foo/Value" /></Copied>
+      </Values>
+    </Asset>
+  </ModOp>
+  <ModOp GUID="200" Add="Standard"><IndexUpdated /></ModOp>
+</ModOps>

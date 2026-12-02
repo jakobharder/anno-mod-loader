@@ -78,8 +78,8 @@ struct LogScope {
             const auto text = context.mod_id.empty() ? std::string{message}
                 : std::string{context.mod_id} + ": " + std::string{message};
             if (log) log(text);
-            // xmlops8 adds advisory performance diagnostics absent from the older fork.
-            if (context.type != xmlops8::LogType::Performance &&
+            // Quality diagnostics are advisory; refused operations retain their own error type.
+            if (context.type != xmlops8::LogType::Quality &&
                 (level == xmlops8::LogLevel::Warning || level == xmlops8::LogLevel::Error)) {
                 if (!errors.empty()) errors += '\n';
                 errors += text;
@@ -130,7 +130,8 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
     auto context = std::make_shared<xmlops8::XmlOperationContext>(patch.data(), patch.size(), relative, id, &variables, loader);
     auto operations = xmlops8::XmlOperation::GetXmlOperations(context, relative);
     if (operations.empty()) throw std::runtime_error("patch contains no operations: " + relative.u8string());
-    for (auto& operation : operations) operation.Apply(doc, xmlops8::XmlPatchType::Assets, false);
+    xmlops8::XmlOperationIndex index;
+    for (auto& operation : operations) operation.Apply(doc, xmlops8::XmlPatchType::Assets, false, &index);
     context->LogSlowOperationSummary();
     if (!diagnostics.errors.empty()) throw std::runtime_error(diagnostics.errors);
     unsigned flags = pugi::format_raw;

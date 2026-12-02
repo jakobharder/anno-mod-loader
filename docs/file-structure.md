@@ -39,6 +39,10 @@
     A `modinfo.json` file is required in the top-level folder of your mod.
     Description, images and all other content files are optional.
 
+!!! tip "Use a unique folder name"
+    Generic folder names like `modgraphics/` are prone to collisions with other mods. Name your folder after your mod, e.g. `data/<your-mod-id>/`.
+    The mod loader warns about a `modgraphics/` folder in the mod root, in `data/` or in `data/<name>/`.
+
 File | Description
 --- | ---
 `banner.jpg` | Large 16:9 image for offline mod managers.

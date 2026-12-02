@@ -1,0 +1,7 @@
+{
+    "name": "More than 5000 mutation targets reports an error and skips the ModOp",
+    "issuesExpected": "1",
+    "expected": [
+        "/Root[count(Item)=5001 and count(Item/Marker)=0]"
+    ]
+}

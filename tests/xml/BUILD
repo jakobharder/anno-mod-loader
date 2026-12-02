@@ -48,6 +48,7 @@ cc_test(
     local_defines = ["pugi=pugi8"],
     srcs = [
         "main.cc",
+        "index_behavior_test.cc",
         "runner.h",
         ":gen_tests",
     ],

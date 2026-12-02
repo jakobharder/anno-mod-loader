@@ -1,0 +1,7 @@
+{
+    "name": "Prepatch GUID index falls back for duplicate xmlops7 GUIDs",
+    "expected": [
+        "//Asset[Values/Marker='First']/Added",
+        "!//Asset[Values/Marker='Second']/Added"
+    ]
+}

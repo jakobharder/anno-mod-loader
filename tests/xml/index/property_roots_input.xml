@@ -1,0 +1,11 @@
+<AssetList>
+  <Loose>
+    <Values><Foo /></Values>
+    <Other><Foo /></Other>
+  </Loose>
+  <Empty><Other><Foo /></Other></Empty>
+  <Assets><Asset><Values>
+    <Standard><GUID>100</GUID></Standard>
+    <Foo /><Foo />
+  </Values></Asset></Assets>
+</AssetList>

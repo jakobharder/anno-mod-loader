@@ -105,7 +105,7 @@ TEST_CASE("2070 validates include nesting depth") {
     CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, "0.include.xml"), Catch::Contains("depth"));
 }
 
-TEST_CASE("2070 distinguishes semantic patch errors from xmlops8 performance advisories") {
+TEST_CASE("2070 rejects semantic errors and indexes long-form GUID lookups") {
     Folder mod;
     mod.write(assets, "<ModOps><ModOp Remove='/Missing'/></ModOps>");
     CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, assets), Catch::Contains("No matching node"));
@@ -114,7 +114,7 @@ TEST_CASE("2070 distinguishes semantic patch errors from xmlops8 performance adv
     std::string messages;
     const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
         [&](std::string_view message) { messages += message; });
-    CHECK(messages.find("Slow XPath") != std::string::npos);
+    CHECK(messages.find("Slow XPath") == std::string::npos);
     pugi::xml_document doc;
     REQUIRE(doc.load_buffer(result.data(), result.size()));
     CHECK(doc.select_node("//Warehouse/Marker"));
@@ -127,6 +127,43 @@ TEST_CASE("2070 uses the fixed ModValue sibling selection from xmlops8") {
     const auto result = loader2070::applyXml(bytes("<AssetList><Assets><Asset><Values><Standard><GUID>100</GUID>"
         "</Standard><Foo><Value>42</Value></Foo></Values></Asset></Assets></AssetList>"), mod.path, assets);
     CHECK(value(result, "//Foo/Copied/Value") == "42");
+}
+
+TEST_CASE("2070 indexed lookups follow property and GUID mutations") {
+    Folder mod;
+    mod.write(assets, "<ModOps>"
+        "<ModOp GUID='10035' Add=''><Extra><Value>1</Value></Extra></ModOp>"
+        "<ModOp Property='Extra' Merge='Value'><Value>2</Value></ModOp>"
+        "<ModOp GUID='10035' Replace='Standard/GUID'><GUID>20000</GUID></ModOp>"
+        "<ModOp GUID='20000' Merge='Warehouse'><Capacity>99</Capacity></ModOp>"
+        "</ModOps>");
+    const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets);
+    CHECK(value(result, "//Extra/Value") == "2");
+    CHECK(value(result, "//Standard/GUID") == "20000");
+    CHECK(value(result, "//Warehouse/Capacity") == "99");
+}
+
+TEST_CASE("2070 quality advisories do not hide refused operations") {
+    Folder mod;
+    std::string source = "<Root>";
+    for (int i = 0; i < 5001; ++i) source += "<Item/>";
+    source += "</Root>";
+    mod.write(assets, "<ModOps><ModOp Add='/Root/Item'><Marker/></ModOp></ModOps>");
+    CHECK_THROWS_WITH(loader2070::applyXml(bytes(source), mod.path, assets),
+        Catch::Contains("refusing to modify more than 5000 targets"));
+
+    std::string patch = "<ModOps>";
+    for (int i = 0; i < 51; ++i)
+        patch += "<ModOp Add=\"//Asset[Values/Standard/GUID='10035']/Values[Warehouse]/Warehouse\"><Marker/></ModOp>";
+    patch += "</ModOps>";
+    mod.write(assets, patch);
+    std::string messages;
+    const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
+        [&](std::string_view message) { messages += message; });
+    CHECK(messages.find("51 slow operations") != std::string::npos);
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.data(), result.size()));
+    CHECK(doc.select_nodes("//Warehouse/Marker").size() == 51);
 }
 
 TEST_CASE("2070 preserves input XML encoding, BOM, declarations and comments") {

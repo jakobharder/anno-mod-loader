@@ -1,0 +1,9 @@
+<ModOps>
+  <ModOp Property="Foo" Add="."><Initial /></ModOp>
+  <ModOp Type="add" Path="/AssetList/Empty"><Values /></ModOp>
+  <ModOp Property="Foo" Add="."><AfterAdd /></ModOp>
+  <ModOp Type="remove" Path="/AssetList/Loose/Values" />
+  <ModOp Property="Foo" Add="."><AfterRemove /></ModOp>
+  <ModOp Property="Foo" Add=".."><Once /></ModOp>
+  <ModOp Property="*" Add="."><Wildcard /></ModOp>
+</ModOps>

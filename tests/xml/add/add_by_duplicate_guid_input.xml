@@ -1,0 +1,20 @@
+<AssetList>
+   <Assets>
+      <Asset>
+         <Values>
+            <Standard>
+               <GUID>123</GUID>
+            </Standard>
+            <Marker>First</Marker>
+         </Values>
+      </Asset>
+      <Asset>
+         <Values>
+            <Standard>
+               <GUID>123</GUID>
+            </Standard>
+            <Marker>Second</Marker>
+         </Values>
+      </Asset>
+   </Assets>
+</AssetList>

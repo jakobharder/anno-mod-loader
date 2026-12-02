@@ -71,7 +71,7 @@ std::set<std::string> ReadActiveModIds(const Parameters& params)
 }
 
 void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPath,
-    const fs::path& patchPath, const std::set<std::string>& mod_ids)
+    const fs::path& patchPath, const std::set<std::string>& mod_ids, XmlOperationIndex* index)
 {
     fs::path mainPatchFile = patchPath;
     if (patchPath.filename() != "export.bin.xml"
@@ -101,7 +101,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
         mainPatchFile,
         fs::absolute(modPath));
     for (auto& operation : operations) {
-        operation.Apply(doc, mod_ids);
+        operation.Apply(doc, mod_ids, index);
     }
 }
 
@@ -124,9 +124,10 @@ std::shared_ptr<pugi::xml_document> _get_prepatched(
     spdlog::set_level(spdlog::level::info);
     auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
     if (!doc) throw std::runtime_error("Could not read patch target");
+    XmlOperationIndex index;
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
     for (auto dep : params.prepatchPaths) {
-        apply_patch(doc, dep, patch_game_path, mod_ids);
+        apply_patch(doc, dep, patch_game_path, mod_ids, &index);
     }
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     return doc;

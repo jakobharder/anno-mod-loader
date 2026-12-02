@@ -1,0 +1,11 @@
+<ModOps>
+    <ModOp Type="add" Path="//Asset[Values/Standard/GUID='1010521']/Values[Shipyard]/Shipyard/AssemblyOptions">
+        <Item><Vehicle>Predicate</Vehicle></Item>
+    </ModOp>
+    <ModOp Type="add" Path="//Asset[Values/Standard/GUID='1010522']/Values/Shipyard/AssemblyOptions | //Asset[Values/Standard/GUID='1010999']/Values/Shipyard/AssemblyOptions">
+        <Item><Vehicle>Union</Vehicle></Item>
+    </ModOp>
+    <ModOp Type="add" Path='//Asset[Values/Standard/GUID="1010523"]/Values//AssemblyOptions'>
+        <Item><Vehicle>Descendant</Vehicle></Item>
+    </ModOp>
+</ModOps>

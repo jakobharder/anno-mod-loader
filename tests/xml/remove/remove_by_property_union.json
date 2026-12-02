@@ -1,0 +1,8 @@
+{
+    "name": "Property helper falls back for an absolute XPath union branch",
+    "expected": [
+        "//TestProperty/Keep[text()='Yes']",
+        "!//TestProperty/Local",
+        "!/AssetList/Global"
+    ]
+}

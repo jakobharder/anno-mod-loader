@@ -1,0 +1,9 @@
+{
+  "name": "Raw GUID XPath preserves duplicate and nested matches and every Values child",
+  "expected": [
+    "/AssetList[count(.//RawMatch)=3]",
+    "/AssetList[count(.//HelperMatch)=1]",
+    "//Nested/Asset/Values/Standard/RawMatch",
+    "//Asset[Values/Standard/GUID='400'][count(Values/Standard/AllValues)=2]"
+  ]
+}

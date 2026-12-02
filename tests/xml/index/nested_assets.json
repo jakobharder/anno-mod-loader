@@ -1,0 +1,11 @@
+{
+  "name": "Indexed nested GUID fallback and nested properties survive subtree mutations",
+  "expected": [
+    "//Asset[Values/Standard/GUID='200']/Values/Standard/NestedGuidFound",
+    "//Foo/Asset/Values/Foo[PropertyFound and AfterRemoval]",
+    "//AssetList/Assets/Asset/Values/Foo[PropertyFound and AfterRemoval]",
+    "/AssetList[count(.//AfterRemoval)=2]",
+    "!//Asset[Values/Standard/GUID='400']",
+    "!//StaleGuid"
+  ]
+}
