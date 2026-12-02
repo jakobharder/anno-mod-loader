@@ -23,9 +23,10 @@ Bytes readFile(const std::filesystem::path& path);
 std::string readModId(const std::filesystem::path& root);
 
 // Shared by annomod and the native runtime. All 2070 XML uses xmlops8 unchanged.
+// The CLI keeps mod diagnostics in the log; the runtime rejects failed patches.
 Bytes applyXml(Bytes original, const std::filesystem::path& root,
     const std::filesystem::path& relative, const Variables& variables = {},
-    const std::optional<Bytes>& patchContent = {}, const LogSink& log = {}, const Overrides& overrides = {}, bool verbose = false);
+    const std::optional<Bytes>& patchContent = {}, const LogSink& log = {}, const Overrides& overrides = {}, bool verbose = false, bool failOnDiagnostics = true);
 
 class Session {
 public:

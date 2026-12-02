@@ -139,6 +139,10 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
 
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
+    if (!(params.useStdin && path_equal(game_path, params.stdinPath))) {
+        std::ifstream input(params.patchPath, std::ios::binary);
+        if (!input) throw std::runtime_error("Cannot read patch " + params.patchPath.u8string());
+    }
     spdlog::debug("Game Path: {}", game_path.u8string());
     const auto mod_name = "annomod";
 
@@ -250,14 +254,13 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
-    modloader_tools::Diagnostics diagnostics;
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     try {
         int result;
         if (params.command == modloader::Action::Show) result = command_show(params, out);
         else if (params.command == modloader::Action::Diff) result = command_diff(params, patch_content, out);
         else result = command_patch(params, patch_content, out);
-        return result || diagnostics.failed() ? 1 : 0;
+        return result;
     } catch (const std::exception& error) {
         spdlog::error("{}", error.what());
         return 1;

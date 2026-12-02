@@ -120,11 +120,11 @@ class CliTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.patch.read_bytes(), before)
 
-    def test_invalid_xml_never_replaces_existing_output(self):
+    def test_invalid_targets_and_missing_inputs_preserve_existing_output(self):
         valid_target = self.target.read_text()
         for game in ('1800', '117'):
             for command in ('patch', 'diff', 'show'):
-                for invalid in ('target', 'patch', 'missing-patch'):
+                for invalid in ('target', 'missing-patch'):
                     if command == 'show' and invalid != 'target': continue
                     with self.subTest(game=game, command=command, invalid=invalid):
                         self.target.write_text('<Assets>' if invalid == 'target' else valid_target)
@@ -137,12 +137,20 @@ class CliTests(unittest.TestCase):
                         self.assertEqual(self.output.read_text(), 'keep existing output')
                         self.assertFalse(list(self.root.glob('.annomod-output-*')))
 
-    def test_native_errors_fail_but_warnings_remain_successful(self):
+    def test_invalid_mod_xml_is_a_logged_diagnostic(self):
+        for game in ('1800', '117', '2070'):
+            with self.subTest(game=game):
+                self.patch.write_text('<ModOps>')
+                result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '--no-output')
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('[error]', result.stdout + result.stderr)
+
+    def test_mod_errors_and_warnings_remain_successful(self):
         for game in ('1800', '117'):
             with self.subTest(game=game):
                 self.patch.write_text('<ModOps><Include File="missing.xml"/></ModOps>')
                 result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '--no-output')
-                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn('[error]', result.stdout)
                 self.patch.write_text('<ModOps><ModOp Type="remove" Path="/Missing"/></ModOps>')
                 result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '--no-output')

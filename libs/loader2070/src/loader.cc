@@ -136,7 +136,7 @@ std::string readModId(const fs::path& root) {
 }
 
 Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative,
-    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides, bool verbose) {
+    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides, bool verbose, bool failOnDiagnostics) {
     std::lock_guard<std::mutex> guard(xmlMutex);
     const auto root = fs::canonical(modRoot);
     const auto read = [&](const fs::path& file) {
@@ -145,14 +145,21 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
         return found == overrides.end() ? readFile(actual) : found->second;
     };
     const auto patch = content ? *content : read(relative);
-    std::set<fs::path> active;
-    checkIncludes(patch, relative, root, active, read);
     auto doc = std::make_shared<pugi::xml_document>();
     const auto parsed = doc->load_buffer(original.data(), original.size(),
         pugi::parse_default | pugi::parse_declaration | pugi::parse_comments | pugi::parse_pi);
     if (!parsed) throw std::runtime_error(relative.u8string() + ": " + parsed.description());
     LogScope diagnostics(log, verbose);
     const auto id = readModId(root);
+    std::set<fs::path> active;
+    try {
+        checkIncludes(patch, relative, root, active, read);
+    } catch (const std::exception& error) {
+        if (failOnDiagnostics) throw;
+        if (log) log(xmlops8::LogLevel::Error, {xmlops8::LogType::General, id},
+            std::string{error.what()} + " (" + relative.generic_u8string() + ":1)");
+        return original;
+    }
     auto activeVariables = variables;
     if (!id.empty()) activeVariables[id] = "true";
     const auto loader = [&](const fs::path& file) {
@@ -161,11 +168,11 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
     };
     auto context = std::make_shared<xmlops8::XmlOperationContext>(patch.data(), patch.size(), relative, id, &activeVariables, loader);
     auto operations = xmlops8::XmlOperation::GetXmlOperations(context, relative);
-    if (operations.empty()) throw std::runtime_error("patch contains no operations: " + relative.u8string());
     xmlops8::XmlOperationIndex index;
     for (auto& operation : operations) operation.Apply(doc, xmlops8::XmlPatchType::Assets, verbose, &index);
     context->LogSlowOperationSummary();
-    if (!diagnostics.errors.empty()) throw std::runtime_error(diagnostics.errors);
+    if (failOnDiagnostics && !diagnostics.errors.empty()) throw std::runtime_error(diagnostics.errors);
+    if (operations.empty()) return original;
     unsigned flags = pugi::format_raw;
     if ((original.size() >= 3 && static_cast<unsigned char>(original[0]) == 0xef &&
             static_cast<unsigned char>(original[1]) == 0xbb && static_cast<unsigned char>(original[2]) == 0xbf) ||

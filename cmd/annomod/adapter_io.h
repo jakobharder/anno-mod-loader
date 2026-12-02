@@ -2,46 +2,16 @@
 // Private tool helpers: compiled separately against each adapter's parser.
 #include "pugixml.hpp"
 #include "modloader/engine.h"
-#include <spdlog/spdlog.h>
-#include <spdlog/sinks/base_sink.h>
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <limits>
 #include <memory>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace modloader_tools {
-class ErrorSink : public spdlog::sinks::base_sink<std::mutex> {
-public:
-    ErrorSink() { set_level(spdlog::level::err); }
-    std::atomic<bool> failed{false};
-protected:
-    void sink_it_(const spdlog::details::log_msg& message) override {
-        if (message.level >= spdlog::level::err) failed = true;
-    }
-    void flush_() override {}
-};
-class Diagnostics {
-public:
-    Diagnostics() : previous_(spdlog::default_logger()), errors_(std::make_shared<ErrorSink>()) {
-        auto logger = previous_->clone("annomod");
-        logger->sinks().push_back(errors_);
-        spdlog::set_default_logger(logger);
-    }
-    Diagnostics(const Diagnostics&) = delete;
-    Diagnostics& operator=(const Diagnostics&) = delete;
-    ~Diagnostics() { spdlog::set_default_logger(previous_); }
-    bool failed() const { return errors_->failed.load(); }
-private:
-    std::shared_ptr<spdlog::logger> previous_;
-    std::shared_ptr<ErrorSink> errors_;
-};
-
 template<class Serializer>
 std::shared_ptr<pugi::xml_document> readTarget(const modloader::Request& request) {
     const auto& path = request.targetPath;

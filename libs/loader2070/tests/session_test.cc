@@ -154,6 +154,28 @@ TEST_CASE("2070 validates include nesting depth") {
     CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, "0.include.xml"), Catch::Contains("depth"));
 }
 
+TEST_CASE("2070 accepts empty patches without changing the original bytes") {
+    Folder mod;
+    const auto source = bytes("<?xml version='1.0'?>\n<Root>  <Item/> </Root>\n");
+    for (const auto patch : {"<ModOps/>", "<ModOps><!-- empty --></ModOps>"}) {
+        mod.write(assets, patch);
+        const auto result = loader2070::applyXml(source, mod.path, assets);
+        CHECK(result == source);
+    }
+}
+
+TEST_CASE("2070 CLI mode reports mod diagnostics and retains successful operations") {
+    Folder mod;
+    mod.write(assets, "<ModOps><ModOp Type='invalid' Path='/'/><ModOp Remove='/Missing'/>"
+        "<ModOp Merge='@10035/Warehouse'><Capacity>80</Capacity></ModOp></ModOps>");
+    std::string messages;
+    const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
+        collectLog(messages), {}, false, false);
+    CHECK(messages.find("Unknown ModOp invalid") != std::string::npos);
+    CHECK(messages.find("No matching node") != std::string::npos);
+    CHECK(value(result, "//Warehouse/Capacity") == "80");
+}
+
 TEST_CASE("2070 rejects semantic errors and indexes long-form GUID lookups") {
     Folder mod;
     mod.write(assets, "<ModOps><ModOp Remove='/Missing'/></ModOps>");

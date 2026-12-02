@@ -44,6 +44,36 @@ class Anno2070Tests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return ET.parse(self.output)
 
+    def test_missing_include_is_a_mod_diagnostic(self):
+        self.write(self.mod / ASSETS, '<ModOps><Include File="missing.xml"/></ModOps>')
+        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-o', self.output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('[error]', result.stderr)
+        self.assertEqual(ET.parse(self.output).findtext('.//Warehouse/Capacity'), '40')
+
+    def test_empty_patches_are_successful_noops(self):
+        for patch in ('<ModOps/>', '<ModOps><!-- empty --></ModOps>', '<ModOps><Group/></ModOps>'):
+            with self.subTest(patch=patch):
+                self.write(self.mod / ASSETS, patch)
+                self.assertEqual(self.patch().findtext('.//Warehouse/Capacity'), '40')
+                diff = self.run_cli('diff', '2070', self.target, self.mod / ASSETS, '-m', self.mod)
+                self.assertEqual(diff.returncode, 0, diff.stderr)
+                sections = diff.stdout.split('##annodiff##')
+                self.assertEqual(len(sections), 3)
+                self.assertIsNone(ET.fromstring(sections[1]).find('Asset'))
+                self.assertIsNone(ET.fromstring(sections[2]).find('Asset'))
+
+    def test_mod_diagnostics_do_not_abort_later_operations(self):
+        for operation, severity in (('<ModOp Type="invalid" Path="/"/>', 'error'),
+                                    ('<ModOp Remove="/Missing"/>', 'warning')):
+            with self.subTest(severity=severity):
+                self.write(self.mod / ASSETS, '<ModOps>' + operation + PATCH.removeprefix('<ModOps>'))
+                self.assertEqual(self.patch().findtext('.//Warehouse/Capacity'), '80')
+                result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-s')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('[' + severity + ']', result.stderr)
+                self.assertNotIn('annomod 2070:', result.stderr)
+
     def test_patch_show_diff_and_xmlops8_version(self):
         self.assertEqual(self.patch().findtext('.//Warehouse/Capacity'), '80')
         shown = self.run_cli('show', '2070', self.target, '10035')
@@ -81,7 +111,7 @@ class Anno2070Tests(unittest.TestCase):
         self.assertNotIn('Time:', quiet.stderr)
         self.write(self.mod / ASSETS, body.replace('Merge="@10035/Warehouse"', 'Type="invalid" Path="/"'))
         invalid = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-s', '-v')
-        self.assertNotEqual(invalid.returncode, 0)
+        self.assertEqual(invalid.returncode, 0, invalid.stderr)
         self.assertRegex(invalid.stderr, r'\[error\] live-test: Unknown ModOp invalid \(data/config/game/assets.xml:2\)')
 
     def test_diagnostics_use_declared_modid_for_include_errors(self):
@@ -89,7 +119,7 @@ class Anno2070Tests(unittest.TestCase):
         self.write(self.mod / ASSETS, '<ModOps><Include File="/helper.include.xml"/></ModOps>')
         self.write(self.mod / 'helper.include.xml', '<ModOps><ModOp Remove="/Missing"/></ModOps>')
         result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-o', self.output)
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('declared-main: No matching node', result.stderr)
         self.assertNotIn('warehouse: No matching node', result.stderr)
 
@@ -132,8 +162,7 @@ class Anno2070Tests(unittest.TestCase):
 
     def test_failed_patch_keeps_previous_output(self):
         self.write(self.output, 'previous output')
-        self.write(self.mod / ASSETS, '<ModOps><ModOp Remove="/Missing"/></ModOps>')
-        result = self.run_cli('patch', '2070', self.target, self.mod / ASSETS, '-m', self.mod, '-o', self.output)
+        result = self.run_cli('patch', '2070', self.root / 'missing.xml', self.mod / ASSETS, '-m', self.mod, '-o', self.output)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.output.read_text(), 'previous output')
 

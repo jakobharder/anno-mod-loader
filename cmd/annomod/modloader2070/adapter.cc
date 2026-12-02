@@ -74,12 +74,12 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
             if (request.patchPath.stem().extension() == ".include") dependencyPath = "data/config/game/assets.xml";
             if (!fs::exists(mod / dependencyPath)) continue;
             std::cerr << "Prepatch " << loader2070::readModId(mod) << ": " << dependencyPath.u8string() << '\n';
-            prepatched = loader2070::applyXml(std::move(prepatched), mod, dependencyPath, variables, {}, log);
+            prepatched = loader2070::applyXml(std::move(prepatched), mod, dependencyPath, variables, {}, log, {}, false, false);
         }
         loader2070::Overrides overrides;
         if (request.useStdin) overrides[loader2070::normalizeGamePath(request.stdinPath.lexically_normal())] = Bytes(stdinContent.begin(), stdinContent.end());
         const auto started = std::chrono::steady_clock::now();
-        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides, request.verbose);
+        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides, request.verbose, false);
         if (request.verbose) {
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
             const auto message = "Time: " + std::to_string(elapsed) + "ms Group (" + relative.generic_u8string() + ":0)";

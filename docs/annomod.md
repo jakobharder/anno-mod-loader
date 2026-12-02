@@ -44,12 +44,13 @@ Do not combine an archive-qualified target with `--source`.
 active. It does not read the game's user options or activation list.
 
 2070 accepts UTF-8/UTF-16 XML and one `--mod` include root. Asset-fragment
-prepatches use `data/config/game/assets.xml`. Semantic warnings fail the patch;
-performance advice remains non-fatal. Metadata indexing is limited to 1800/117.
+prepatches use `data/config/game/assets.xml`. Empty ModOps and Groups are valid
+no-ops. Metadata indexing is limited to 1800/117.
 See [2070 package requirements](anno2070.md#create-mods).
 
-Outputs cannot overwrite inputs; failed operations preserve existing output files.
-Native errors return a nonzero status. For 1800/117, warnings remain successful.
+Outputs cannot overwrite inputs; command failures preserve existing output files.
+Mod warnings and errors remain in the log and return status 0. Command failures,
+such as unreadable targets or output-write failures, return a nonzero status.
 
 Use `annomod --version`, `annomod --capabilities` or `annomod <command> --help`.
 

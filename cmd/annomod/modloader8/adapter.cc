@@ -33,22 +33,6 @@ void set_log_level(bool verbose) {
     logging::SetLevel(verbose ? logging::Level::Debug : logging::Level::Info);
 }
 
-// Remembers whether xmlops8 logged an error (the counterpart of modloader_tools::Diagnostics for the library logger).
-class LibraryErrors {
-public:
-    LibraryErrors() {
-        SetLogCallback([this](LogLevel level, const LogContext&, std::string_view) {
-            if (level == LogLevel::Error) failed_ = true;
-        });
-    }
-    LibraryErrors(const LibraryErrors&) = delete;
-    LibraryErrors& operator=(const LibraryErrors&) = delete;
-    ~LibraryErrors() { SetLogCallback({}); }
-    bool failed() const { return failed_; }
-private:
-    bool failed_ = false;
-};
-
 bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) {
 #ifndef _WIN32
     auto stricmp = [](auto a, auto b) { return strcasecmp(a, b); };
@@ -142,6 +126,10 @@ std::shared_ptr<pugi::xml_document> _patch(std::shared_ptr<pugi::xml_document> d
 
     const auto mod_path = fs::absolute(params.modPaths.front());
     const auto game_path = fs::absolute(params.patchPath).lexically_relative(mod_path);
+    if (!(params.useStdin && path_equal(game_path, params.stdinPath))) {
+        std::ifstream input(params.patchPath, std::ios::binary);
+        if (!input) throw std::runtime_error("Cannot read patch " + params.patchPath.u8string());
+    }
     spdlog::debug("Game Path: {}", game_path.u8string());
     const auto mod_id = environment.ModID(mod_path);
     const auto& variables = environment.variables;
@@ -264,16 +252,13 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
-    modloader_tools::Diagnostics diagnostics;
-    // Errors logged by xmlops8 bypass spdlog (and thus `diagnostics`), count them via the library callback.
-    LibraryErrors library_errors;
     set_log_level(params.verbose);
     try {
         int result;
         if (params.command == modloader::Action::Show) result = command_show(params, out);
         else if (params.command == modloader::Action::Diff) result = command_diff(params, patch_content, out);
         else result = command_patch(params, patch_content, out);
-        return result || diagnostics.failed() || library_errors.failed() ? 1 : 0;
+        return result;
     } catch (const std::exception& error) {
         spdlog::error("{}", error.what());
         return 1;
