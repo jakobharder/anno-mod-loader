@@ -1,28 +1,21 @@
 #include "path.h"
 #include <MinHook.h>
-#include <algorithm>
 #include <array>
-#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
-#include <functional>
-#include <map>
 #include <memory>
 #include <mutex>
-#include <set>
-#include <spdlog/sinks/ostream_sink.h>
-#include <spdlog/spdlog.h>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include <windows.h>
-#include <xml_operations.h>
+#include "loader2070/loader.h"
 
+namespace fs = std::filesystem;
 namespace {
-using Bytes = std::vector<unsigned char>;
+using Bytes = loader2070::Bytes;
 using Open = bool (*)(void *, void *, unsigned);
 using Close = void (*)(void *);
 Open original_open;
@@ -30,25 +23,12 @@ Close original_close;
 unsigned char *image;
 std::ofstream log_file;
 std::mutex lock;
-struct Patch {
-  fs::path root, relative;
-  Bytes bytes;
-  bool modops;
-};
-std::map<std::string, std::vector<Patch>> plans;
-std::map<std::string, std::string> variables;
+std::unique_ptr<loader2070::Session> session;
 struct Backing {
   std::array<unsigned char, 16> original;
   Bytes bytes;
 };
 std::unordered_map<void *, Backing> backing;
-std::map<std::string, Bytes> cache;
-std::string lower(std::string s) {
-  std::transform(s.begin(), s.end(), s.begin(),
-                 [](unsigned char c) { return std::tolower(c); });
-  std::replace(s.begin(), s.end(), '\\', '/');
-  return s;
-}
 std::wstring env(const wchar_t *name) {
   DWORD n = GetEnvironmentVariableW(name, nullptr, 0);
   if (!n)
@@ -57,12 +37,6 @@ std::wstring env(const wchar_t *name) {
   GetEnvironmentVariableW(name, value.data(), n);
   value.resize(n - 1);
   return value;
-}
-Bytes read(const fs::path &path) {
-  std::ifstream input(path, std::ios::binary);
-  if (!input)
-    throw std::runtime_error("cannot read " + path.u8string());
-  return Bytes(std::istreambuf_iterator<char>(input), {});
 }
 [[noreturn]] void fail(const std::string &message) {
   log_file << "error " << message << std::endl;
@@ -85,97 +59,6 @@ void close_file(void *file) {
   }
   original_close(file);
 }
-// Check all includes before invoking the upstream reader (which follows disk
-// paths).
-void check_includes(const fs::path &file, const fs::path &root,
-                    std::set<fs::path> &active, unsigned depth = 0) {
-  const auto actual = fs::canonical(file);
-  auto relative = actual.lexically_relative(fs::canonical(root));
-  if (relative.empty() || *relative.begin() == ".." || depth > 32 ||
-      !active.insert(actual).second)
-    throw std::runtime_error(
-        "include escapes package, cycles, or exceeds depth: " +
-        file.u8string());
-  pugi::xml_document doc;
-  if (!doc.load_file(file.c_str()) ||
-      lower(doc.document_element().name()) != "modops")
-    throw std::runtime_error("invalid patch XML: " + file.u8string());
-  std::function<void(pugi::xml_node)> walk = [&](pugi::xml_node node) {
-    if (lower(node.name()) == "include") {
-      auto include = node.attribute("File").as_string();
-      if (!*include)
-        throw std::runtime_error("Include requires File");
-      std::string value(include);
-      auto nested = value.front() == '/'
-                        ? root / fs::u8path(value.substr(1))
-                        : file.parent_path() / fs::u8path(value);
-      check_includes(nested, root, active, depth + 1);
-    }
-    for (auto child : node.children())
-      walk(child);
-  };
-  walk(doc);
-  active.erase(actual);
-}
-struct Writer : pugi::xml_writer {
-  Bytes bytes;
-  void write(const void *data, size_t size) override {
-    auto p = static_cast<const unsigned char *>(data);
-    bytes.insert(bytes.end(), p, p + size);
-  }
-};
-Bytes compose(const std::string &path, Bytes bytes) {
-  for (const auto &patch : plans.at(path)) {
-    if (!patch.modops) {
-      bytes = patch.bytes;
-      continue;
-    }
-    auto doc = std::make_shared<pugi::xml_document>();
-    auto parsed =
-        doc->load_buffer(bytes.data(), bytes.size(),
-                         pugi::parse_default | pugi::parse_declaration |
-                             pugi::parse_comments | pugi::parse_pi);
-    if (!parsed)
-      throw std::runtime_error(path + ": " + parsed.description());
-    std::set<fs::path> includes;
-    check_includes(patch.root / patch.relative, patch.root, includes);
-    std::ostringstream diagnostics;
-    auto logger = std::make_shared<spdlog::logger>(
-        "modops",
-        std::make_shared<spdlog::sinks::ostream_sink_mt>(diagnostics));
-    logger->set_level(spdlog::level::warn);
-    struct LoggerScope {
-      std::shared_ptr<spdlog::logger> previous = spdlog::default_logger();
-      ~LoggerScope() { spdlog::set_default_logger(previous); }
-    } logger_scope;
-    spdlog::set_default_logger(logger);
-    auto operations = xmlops::XmlOperation::GetXmlOperationsFromFile(
-        patch.root / patch.relative, patch.root.filename().u8string(),
-        patch.root.filename().u8string(), &variables, path, patch.root);
-    if (operations.empty())
-      throw std::runtime_error("patch contains no operations");
-    for (auto &operation : operations)
-      operation.Apply(doc, xmlops::XmlPatchType::Assets, false);
-    if (!diagnostics.str().empty())
-      throw std::runtime_error(diagnostics.str());
-    unsigned flags = pugi::format_raw;
-    if ((bytes.size() >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb &&
-         bytes[2] == 0xbf) ||
-        (bytes.size() >= 2 && ((bytes[0] == 0xff && bytes[1] == 0xfe) ||
-                               (bytes[0] == 0xfe && bytes[1] == 0xff))))
-      flags |= pugi::format_write_bom;
-    if (doc->first_child().type() != pugi::node_declaration)
-      flags |= pugi::format_no_declaration;
-    Writer writer;
-    doc->save(writer, "", flags, parsed.encoding);
-    bytes = std::move(writer.bytes);
-  }
-  if (bytes.size() > UINT32_MAX)
-    throw std::runtime_error("replacement exceeds native file size");
-  if (bytes.empty())
-    bytes.reserve(1);
-  return bytes;
-}
 bool open_file(void *file, void *string, unsigned flags) {
   {
     std::lock_guard<std::mutex> guard(lock);
@@ -194,34 +77,29 @@ bool open_file(void *file, void *string, unsigned flags) {
                               : reinterpret_cast<wchar_t *>(raw);
     const auto path =
         anno2070::normalize_game_path(fs::path(std::wstring(data, length)));
-    if (plans.find(path) == plans.end())
+    if (!session || !session->contains(path))
       return success;
     std::lock_guard<std::mutex> guard(lock);
-    auto cached = cache.find(path);
-    if (cached == cache.end()) {
+    auto bytes = session->compose(path, [&] {
       Bytes source;
       std::array<unsigned char, 16> source_fields;
       std::memcpy(source_fields.data(), static_cast<char *>(file) + 0x20, 16);
       if (success) {
-        auto size =
-            reinterpret_cast<unsigned (*)(void *)>(image + 0x77bca0)(file);
+        auto size = reinterpret_cast<unsigned (*)(void *)>(image + 0x77bca0)(file);
         if (size > 64 * 1024 * 1024)
           throw std::runtime_error("baseline exceeds 64MiB");
         source.resize(size);
         auto count = reinterpret_cast<unsigned (*)(void *, void *, unsigned)>(
             image + 0x77ba70)(file, source.data(), size);
         std::memcpy(static_cast<char *>(file) + 0x20, source_fields.data(), 16);
-        if (count != size)
-          throw std::runtime_error("short baseline read");
+        if (count != size) throw std::runtime_error("short baseline read");
       }
-      cached = cache.emplace(path, compose(path, std::move(source))).first;
-      log_file << "compose " << path << " bytes=" << cached->second.size()
-               << std::endl;
-    }
+      return source;
+    });
     Backing replacement;
     std::memcpy(replacement.original.data(), static_cast<char *>(file) + 0x20,
                 16);
-    replacement.bytes = cached->second;
+    replacement.bytes = std::move(bytes);
     if (replacement.bytes.empty())
       replacement.bytes.reserve(1);
     auto &owned = backing.emplace(file, std::move(replacement)).first->second;
@@ -234,48 +112,6 @@ bool open_file(void *file, void *string, unsigned flags) {
     return true;
   } catch (const std::exception &e) {
     fail(e.what());
-  }
-}
-void scan(const fs::path &mods) {
-  std::vector<fs::path> roots;
-  for (const auto &item : fs::directory_iterator(mods))
-    if (item.is_directory() &&
-        item.path().filename().u8string().front() != '-') {
-      if (item.is_symlink())
-        throw std::runtime_error("symlink package is unsupported");
-      roots.push_back(item.path());
-    }
-  std::sort(roots.begin(), roots.end());
-  for (const auto &root : roots) {
-    if (fs::exists(root / "modinfo.json"))
-      throw std::runtime_error(
-          "modinfo.json dependency ordering is not implemented");
-    variables[root.filename().u8string()] = "true";
-    log_file << "mod " << root.u8string() << std::endl;
-    std::set<std::string> seen;
-    for (const auto *folder : {"data", "addondata"}) {
-      if (!fs::is_directory(root / folder))
-        continue;
-      for (const auto &item : fs::recursive_directory_iterator(root / folder)) {
-        if (item.is_symlink())
-          throw std::runtime_error("symlinks are not supported in mods");
-        if (!item.is_regular_file() ||
-            item.path().filename().u8string().size() >= 12 &&
-                item.path().filename().u8string().substr(
-                    item.path().filename().u8string().size() - 12) ==
-                    ".include.xml")
-          continue;
-        auto relative = item.path().lexically_relative(root);
-        auto path = anno2070::normalize_game_path(relative);
-        if (!seen.insert(path).second)
-          throw std::runtime_error("duplicate normalized path " + path);
-        auto bytes = read(item.path());
-        pugi::xml_document doc;
-        bool modops = doc.load_buffer(bytes.data(), bytes.size()) &&
-                      lower(doc.document_element().name()) == "modops";
-        plans[path].push_back({root, relative, std::move(bytes), modops});
-      }
-    }
   }
 }
 } // namespace
@@ -296,8 +132,10 @@ void initialize_loader() {
         throw std::runtime_error("mods directory does not exist");
       return;
     }
-    scan(mods);
-    if (plans.empty())
+    session = std::make_unique<loader2070::Session>(mods, [](std::string_view message) {
+      log_file << message << std::endl;
+    });
+    if (session->pathCount() == 0)
       return;
     image = reinterpret_cast<unsigned char *>(GetModuleHandleW(nullptr));
     auto dos = reinterpret_cast<IMAGE_DOS_HEADER *>(image);
@@ -332,7 +170,7 @@ void initialize_loader() {
                       reinterpret_cast<void **>(&original_close)) != MH_OK ||
         MH_EnableHook(MH_ALL_HOOKS) != MH_OK)
       throw std::runtime_error("cannot install CEngineFile detours");
-    log_file << "ready paths=" << plans.size() << std::endl;
+    log_file << "ready paths=" << session->pathCount() << std::endl;
   } catch (const std::exception &e) {
     fail(e.what());
   }

@@ -32,7 +32,9 @@ Library targets: `//libs/xmlops7` and `//libs/xmlops8`. Their only dependencies
 are the matching parser and logging. Consumers must compile with the matching
 private `pugi=pugi7` or `pugi=pugi8` definition and include path. Never include
 both parser versions in one translation unit. Adapters live under
-`cmd/annomod/modloader7` and `modloader8`; their public interface has no parser types.
+`cmd/annomod/modloader7`, `modloader8` and `modloader2070`; their public interface
+has no parser types. Anno 2070 shares unchanged xmlops8 and pugixml with 117;
+its runtime and CLI use `libs/loader2070`.
 
 Package only the host executable for local use:
 
@@ -69,3 +71,22 @@ integer widths and leaves the frozen xmlops implementations unchanged.
 Run `python3 cmd/annomod/tests/rdp_test.py /path/to/annomod` for compatibility
 with the legacy FileDBReader fixture, abbreviated closing tags, malformed
 payload rejection and output preservation.
+
+## Anno 2070 DLL
+
+Run from the repository root in an x64 Visual Studio developer shell:
+
+```sh
+bazel build //cmd/loader2070:version.dll -c opt
+bazel test //cmd/loader2070/... //libs/loader2070/tests/... //cmd/annomod:anno2070-tests -c opt
+```
+
+Package the DLL separately from annomod:
+
+```sh
+python cmd/loader2070/scripts/check-pe.py bazel-bin/cmd/loader2070/version.dll
+python cmd/loader2070/scripts/package_runtime.py --binary bazel-bin/cmd/loader2070/version.dll --minhook-license "$(bazel info output_base)/external/minhook/LICENSE.txt"
+```
+
+Test the integrated DLL in-game with the warehouse example at
+`cmd/loader2070/examples/01-warehouse-storage`.

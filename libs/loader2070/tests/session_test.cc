@@ -1,0 +1,165 @@
+#include "loader2070/loader.h"
+#include "catch2/catch.hpp"
+#include "pugixml.hpp"
+
+#include <chrono>
+#include <fstream>
+#include <sstream>
+
+namespace {
+namespace fs = std::filesystem;
+using loader2070::Bytes;
+Bytes bytes(std::string_view text) { return Bytes(text.begin(), text.end()); }
+const fs::path assets = "data/config/game/assets.xml";
+const std::string warehouse = "<AssetList><Assets><Asset><Values><Standard><GUID>10035</GUID>"
+    "</Standard><Warehouse><Capacity>40</Capacity></Warehouse></Values></Asset></Assets></AssetList>";
+
+struct Folder {
+    fs::path path = fs::temp_directory_path() / ("loader2070-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    Folder() { fs::create_directories(path); }
+    ~Folder() { std::error_code error; fs::remove_all(path, error); }
+    void write(const fs::path& file, const Bytes& content) {
+        const auto target = path / file;
+        fs::create_directories(target.parent_path());
+        std::ofstream out(target, std::ios::binary);
+        out.write(content.data(), static_cast<std::streamsize>(content.size()));
+        REQUIRE(out.good());
+    }
+    void write(const fs::path& file, std::string_view text) { write(file, bytes(text)); }
+};
+
+std::string value(const Bytes& data, const char* xpath) {
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(data.data(), data.size()));
+    return doc.select_node(xpath).node().child_value();
+}
+} // namespace
+
+TEST_CASE("2070 warehouse example uses xmlops8 without game-specific XML changes") {
+    Folder mods;
+    mods.write(fs::path("01-warehouse-storage") / assets,
+        loader2070::readFile("cmd/loader2070/examples/01-warehouse-storage/data/config/game/assets.xml"));
+    loader2070::Session session(mods.path);
+    CHECK(session.pathCount() == 1);
+    CHECK(session.contains("././DATA\\config\\game\\Assets.xml"));
+    CHECK_FALSE(session.contains("addondata/config/game/assets.xml"));
+    CHECK(value(session.compose(assets, bytes(warehouse)), "//Warehouse/Capacity") == "80");
+}
+
+TEST_CASE("2070 packages compose alphabetically and keep base and addon paths separate") {
+    Folder mods;
+    mods.write(fs::path("01-replacement") / assets, "<Root><Value>1</Value></Root>");
+    mods.write(fs::path("02-patch") / assets,
+        "<ModOps><ModOp Type='merge' Path='/Root/Value'><Value><ModValue Insert='number(.) + 2'/>"
+        "</Value></ModOp></ModOps>");
+    mods.write(fs::path("-disabled") / assets, "<Root><Value>99</Value></Root>");
+    mods.write("02-patch/addondata/config/game/assets.xml", "<Root><Value>7</Value></Root>");
+    loader2070::Session session(mods.path);
+    CHECK(session.pathCount() == 2);
+    CHECK(value(session.compose(assets, bytes("<Root><Value>0</Value></Root>")), "/Root/Value") == "3");
+    CHECK(value(session.compose("addondata/config/game/assets.xml", Bytes{}), "/Root/Value") == "7");
+}
+
+TEST_CASE("2070 caches composed files without rereading the game baseline") {
+    Folder mods;
+    mods.write("test/data/new.bin", Bytes{});
+    loader2070::Session session(mods.path);
+    unsigned reads = 0;
+    const auto read = [&] { ++reads; return bytes("vanilla"); };
+    CHECK(session.compose("data/new.bin", read).empty());
+    mods.write("test/data/new.bin", "changed");
+    CHECK(session.compose("data/new.bin", read).empty());
+    CHECK(reads == 1);
+    CHECK(session.compose("data/untouched.bin", read) == bytes("vanilla"));
+    CHECK(reads == 2);
+}
+
+TEST_CASE("2070 includes and folder variables use the shared pipeline") {
+    Folder mods;
+    mods.write(fs::path("test") / assets, "<ModOps><Include File='/helpers/add.include.xml'/></ModOps>");
+    mods.write("test/helpers/add.include.xml",
+        "<ModOps><Group Condition='#test'><ModOp Add='/Root'><Included/></ModOp></Group></ModOps>");
+    loader2070::Session session(mods.path);
+    CHECK(session.pathCount() == 1);
+    const auto result = session.compose(assets, bytes("<Root/>"));
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.data(), result.size()));
+    CHECK(doc.select_node("/Root/Included"));
+}
+
+TEST_CASE("2070 rejects circular and outside-package includes") {
+    Folder mods;
+    mods.write(fs::path("test") / assets, "<ModOps><Include File='/loop.include.xml'/></ModOps>");
+    mods.write("test/loop.include.xml", "<ModOps><Include File='/loop.include.xml'/></ModOps>");
+    loader2070::Session session(mods.path);
+    CHECK_THROWS_WITH(session.compose(assets, bytes("<Root/>")), Catch::Contains("cycles"));
+    mods.write("outside.include.xml", "<ModOps><ModOp Add='/Root'><Outside/></ModOp></ModOps>");
+    CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mods.path / "test", assets, {},
+        bytes("<ModOps><Include File='/../outside.include.xml'/></ModOps>")), Catch::Contains("escapes package"));
+}
+
+TEST_CASE("2070 validates include nesting depth") {
+    Folder mod;
+    for (unsigned i = 0; i < 34; ++i)
+        mod.write(std::to_string(i) + ".include.xml", "<ModOps><Include File='/" + std::to_string(i + 1) + ".include.xml'/></ModOps>");
+    CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, "0.include.xml"), Catch::Contains("depth"));
+}
+
+TEST_CASE("2070 distinguishes semantic patch errors from xmlops8 performance advisories") {
+    Folder mod;
+    mod.write(assets, "<ModOps><ModOp Remove='/Missing'/></ModOps>");
+    CHECK_THROWS_WITH(loader2070::applyXml(bytes("<Root/>"), mod.path, assets), Catch::Contains("No matching node"));
+    mod.write(assets, "<ModOps><ModOp Add=\"//Asset[Values/Standard/GUID='10035']/Values/Warehouse\">"
+        "<Marker/></ModOp></ModOps>");
+    std::string messages;
+    const auto result = loader2070::applyXml(bytes(warehouse), mod.path, assets, {}, {},
+        [&](std::string_view message) { messages += message; });
+    CHECK(messages.find("Slow XPath") != std::string::npos);
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.data(), result.size()));
+    CHECK(doc.select_node("//Warehouse/Marker"));
+}
+
+TEST_CASE("2070 uses the fixed ModValue sibling selection from xmlops8") {
+    Folder mod;
+    mod.write(assets, "<ModOps><ModOp GUID='100' Type='add' Path='Values/Foo'>"
+        "<Copied><ModValue Insert='@100/Foo/Value'/></Copied></ModOp></ModOps>");
+    const auto result = loader2070::applyXml(bytes("<AssetList><Assets><Asset><Values><Standard><GUID>100</GUID>"
+        "</Standard><Foo><Value>42</Value></Foo></Values></Asset></Assets></AssetList>"), mod.path, assets);
+    CHECK(value(result, "//Foo/Copied/Value") == "42");
+}
+
+TEST_CASE("2070 preserves input XML encoding, BOM, declarations and comments") {
+    Folder mod;
+    mod.write(assets, "<ModOps><ModOp Replace='/Root/Value'><Value>2</Value></ModOp></ModOps>");
+    for (bool bigEndian : {false, true}) {
+        Bytes source = bigEndian ? Bytes{char(0xfe), char(0xff)} : Bytes{char(0xff), char(0xfe)};
+        for (char c : std::string("<?xml version='1.0' encoding='utf-16'?><!--keep--><?test yes?><Root><Value>1</Value></Root>")) {
+            source.push_back(bigEndian ? '\0' : c); source.push_back(bigEndian ? c : '\0');
+        }
+        const auto result = loader2070::applyXml(source, mod.path, assets);
+        REQUIRE(result.size() > 2);
+        CHECK(result[0] == source[0]); CHECK(result[1] == source[1]);
+        CHECK(value(result, "/Root/Value") == "2");
+        pugi::xml_document doc;
+        REQUIRE(doc.load_buffer(result.data(), result.size(), pugi::parse_full));
+        CHECK(doc.first_child().type() == pugi::node_declaration);
+        CHECK(doc.select_node("/comment()")); CHECK(doc.select_node("/processing-instruction()"));
+    }
+}
+
+TEST_CASE("2070 keeps unsupported modinfo dependencies explicit") {
+    Folder mods;
+    mods.write("test/modinfo.json", "{}");
+    CHECK_THROWS_WITH(loader2070::Session(mods.path), Catch::Contains("dependency ordering"));
+}
+
+TEST_CASE("2070 stdin overrides can replace included files") {
+    Folder mod;
+    mod.write(assets, "<ModOps><Include File='/missing.include.xml'/></ModOps>");
+    loader2070::Overrides overrides{{"missing.include.xml", bytes("<ModOps><ModOp Add='/Root'><Stdin/></ModOp></ModOps>")}};
+    const auto result = loader2070::applyXml(bytes("<Root/>"), mod.path, assets, {}, {}, {}, overrides);
+    pugi::xml_document doc;
+    REQUIRE(doc.load_buffer(result.data(), result.size()));
+    CHECK(doc.select_node("/Root/Stdin"));
+}

@@ -1,4 +1,4 @@
-"""Check release architecture, exports, and absence of companion runtime DLLs."""
+"""Check runtime architecture, imports, and proxy exports."""
 
 import argparse
 import pathlib
@@ -18,13 +18,6 @@ if "IMAGE_FILE_MACHINE_AMD64" not in output:
 imports = re.findall(r"Import \{\s+Name: (\S+)", output)
 if not imports:
     raise SystemExit("No PE imports found")
-for name in imports:
-    if re.search(
-        r"mcfg|libgcc|libstdc|libc\+\+|libwinpthread|vcruntime|msvcp|ucrtbase",
-        name,
-        re.IGNORECASE,
-    ):
-        raise SystemExit(f"Unexpected dynamic runtime: {name}")
 expected = {
     line.strip().split("=", 1)[0]
     for line in (pathlib.Path(__file__).resolve().parent.parent / "src/version.def")

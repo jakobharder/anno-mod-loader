@@ -47,3 +47,12 @@ http_archive(
     strip_prefix = "zlib-1.3.1",
     build_file = "//:zlib.BUILD",
 )
+
+# Native Anno 2070 file hooks; revision matches lukts30's original runtime.
+http_archive(
+    name = "minhook",
+    urls = ["https://github.com/TsudaKageyu/minhook/archive/c3fcafdc10146beb5919319d0683e44e3c30d537.tar.gz"],
+    strip_prefix = "minhook-c3fcafdc10146beb5919319d0683e44e3c30d537",
+    sha256 = "31757833475be039c16359d4e276e718db6ba2ba61a6b870053a112106015822",
+    build_file = "//third_party:minhook.BUILD",
+)
