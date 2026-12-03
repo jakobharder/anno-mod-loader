@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 
@@ -71,6 +72,40 @@ class CliTests(unittest.TestCase):
                 _, patched, original = result.stdout.split('##annodiff##')
                 self.assertIn('<Name>After</Name>', patched)
                 self.assertIn('<Name>Before</Name>', original)
+
+    def test_unchanged_diffs_explain_empty_results_without_changing_patch_output(self):
+        comment = '<!-- No changes with the current options. -->'
+        patches = (self.body.replace('After', 'Before'),
+                   self.body.replace('<ModOp ', '<ModOp Condition="false()" '), '<ModOps/>')
+        for game in ('1800', '117', '2070'):
+            for body in patches:
+                with self.subTest(game=game, body=body):
+                    self.patch.write_text(body)
+                    result = self.run_cli('diff', game, self.target, self.patch, '-m', self.root)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    _, patched, original = result.stdout.split('##annodiff##')
+                    for side in (patched, original):
+                        self.assertEqual(side.count(comment), 1)
+                        self.assertEqual(ET.fromstring(side).tag, 'Assets')
+                        self.assertEqual(len(ET.fromstring(side)), 0)
+                    result = self.run_cli('patch', game, self.target, self.patch, '-m', self.root, '-o', self.output)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertNotIn(comment, self.output.read_text())
+                    self.assertEqual(ET.parse(self.output).findtext('.//Name'), 'Before')
+
+    def test_changed_diffs_do_not_claim_no_changes_on_an_empty_side(self):
+        added = '<Asset><Values><Standard><GUID>43</GUID></Standard></Values></Asset>'
+        patches = (self.body, '<ModOps><ModOp Type="add" Path="/Assets">' + added + '</ModOp></ModOps>',
+                   '<ModOps><ModOp Type="remove" GUID="42"/></ModOps>')
+        for game in ('1800', '117', '2070'):
+            for body in patches:
+                with self.subTest(game=game, body=body):
+                    self.patch.write_text(body)
+                    result = self.run_cli('diff', game, self.target, self.patch, '-m', self.root)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    _, patched, original = result.stdout.split('##annodiff##')
+                    self.assertNotIn('No changes', patched + original)
+                    self.assertTrue(len(ET.fromstring(patched)) or len(ET.fromstring(original)))
 
     def test_stdin_no_output_and_diff_output_file(self):
         for game in ('1800', '117'):

@@ -221,11 +221,17 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
         const std::string open_mode = "<" + patched.get_mode() + "s>";
         const std::string close_mode = "</" + patched.get_mode() + "s>";
 
-        out << "##annodiff##";
-        out << open_mode << std::endl << original.diff(patched) << close_mode << std::endl;
+        auto changed = original.diff(patched);
+        auto touched = original.get_touched();
+        if (changed.empty() && touched.empty()) {
+            changed = touched = "  <!-- No changes with the current options. -->\n";
+        }
 
         out << "##annodiff##";
-        out << open_mode << std::endl << original.get_touched() << close_mode << std::endl;
+        out << open_mode << std::endl << changed << close_mode << std::endl;
+
+        out << "##annodiff##";
+        out << open_mode << std::endl << touched << close_mode << std::endl;
     }
 
     return 0;

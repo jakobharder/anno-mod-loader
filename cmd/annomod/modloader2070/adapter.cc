@@ -105,8 +105,13 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
                 }
             }
             for (const auto& [guid, text] : newAssets) if (!oldAssets.count(guid)) changed << text;
-            out << "##annodiff##<Assets>\n" << changed.str() << "</Assets>\n";
-            out << "##annodiff##<Assets>\n" << touched.str() << "</Assets>\n";
+            auto changedText = changed.str();
+            auto touchedText = touched.str();
+            if (changedText.empty() && touchedText.empty()) {
+                changedText = touchedText = "  <!-- No changes with the current options. -->\n";
+            }
+            out << "##annodiff##<Assets>\n" << changedText << "</Assets>\n";
+            out << "##annodiff##<Assets>\n" << touchedText << "</Assets>\n";
         }
         return 0;
     } catch (const std::exception& error) {
