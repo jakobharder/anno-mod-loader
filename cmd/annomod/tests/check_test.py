@@ -610,13 +610,37 @@ class CheckTests(unittest.TestCase):
                 self.assertNotIn('guid-invalid', self.codes(report))
                 self.assertNotIn('guid-ownership', self.codes(report))
 
-    def test_no_baseline_does_not_misclassify_vanilla_overrides(self):
-        self.add_asset(42)
+    def test_guid_definitions_are_checked_with_or_without_game_data(self):
+        self.info['CreatorName'] = 'Someone Else'
+        self.metadata()
+        for guid, code in [(42, 'guid-invalid'), (1337473000, 'guid-ownership'),
+                           (1337476000, 'guid-unregistered'), (2001000000, 'guid-personal')]:
+            # Even a definition present in game data must pass the same reservation rules.
+            self.write(self.source / PATHS['117'], '<Assets><Asset><Values><Standard><GUID>' + str(guid) + '</GUID></Standard></Values></Asset></Assets>')
+            self.add_asset(guid)
+            for source in (False, True):
+                with self.subTest(guid=guid, source=source):
+                    status, report = self.check(source=source)
+                    self.assertEqual(status, 1, report)
+                    self.assertIn(code, self.codes(report))
+                    self.assertNotIn('guid-skipped', self.codes(report))
+
+    def test_offline_known_ownership_is_checked_without_game_data(self):
+        self.info['CreatorName'] = 'Someone Else'
+        self.metadata()
+        self.add_asset(1337473000)
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        self.assertIn('guid-ownership', self.codes(report))
+        self.info['GuidRanges'] = ['dennish2602']
+        self.metadata()
+        self.assertEqual(self.check('--no-guidranges', source=False)[0], 0)
+
+    def test_guid_references_are_not_asset_definitions(self):
+        self.write(self.patch, '<ModOps><ModOp Type="addNextSibling" GUID="42"><Asset><BaseAssetGUID>42</BaseAssetGUID></Asset></ModOp></ModOps>')
         status, report = self.check(source=False)
         self.assertEqual(status, 0, report)
-        self.assertFalse(report['summary']['complete'])
-        self.assertNotIn('guid-invalid', self.codes(report))
-        self.assertNotIn('creator-missing', self.codes(report))
+        self.assertFalse(any(d['code'].startswith('guid-') for d in report['diagnostics']))
 
     def test_ambiguous_reservations_are_information_not_ownership_errors(self):
         self.info['CreatorName'] = 'Other Creator'

@@ -53,7 +53,7 @@ void help(const std::string& command = "") {
             "  --capabilities  Machine-readable tool version, supported games and commands\n";
     } else if (command == "check") {
         std::cout << "annomod check <mod-folder|modinfo.json>... [options]\n"
-            "  --rda path              Game installation, RDA or extracted data; enables patch and GUID checks\n"
+            "  --rda path              Game installation, RDA or extracted data; enables patch execution\n"
             "  --game 1800|117|2070     Require metadata to match this game\n"
             "  --mods directory        Search for required mods (repeatable)\n"
             "  --nested none|author|all Include nested mods (default: all)\n"

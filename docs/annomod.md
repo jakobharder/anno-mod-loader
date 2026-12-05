@@ -16,7 +16,7 @@ Nested mods are included by default and checked separately.
 
 | Option | Description |
 | --- | --- |
-| `--rda path` | Game installation, RDA archive or extracted data for patch and GUID checks. |
+| `--rda path` | Game installation, RDA archive or extracted data for patch execution. |
 | `--mods folder` | Find [required mods](./modinfo.md#dependencies). Repeat for additional folders. These mods are not checked themselves. |
 | `--nested none\|author\|all` | Include no nested mods, only those matching the root mod's CreatorName, or all (default). Missing creator names do not match. |
 | `--no-guidranges` | Use built-in [GUID ranges](https://github.com/anno-mods/GuidRanges) without downloading updates. Unknown reservations are not rejected. |
@@ -25,7 +25,7 @@ Nested mods are included by default and checked separately.
 | `--warnings-as-errors` | Fail for warnings as well as errors. |
 
 Rules and a GUID range snapshot are built in. By default, GUID checks download the current registry using `curl`.
-With `--no-guidranges`, personal-use GUIDs, declaration syntax and known reservations are still checked; ownership checks need game data.
+With `--no-guidranges`, personal-use GUIDs, declaration syntax and known reservations are still checked; GUID checks apply to every asset definition and need no game data.
 Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 
 !!! note "Incomplete Checks"
@@ -46,8 +46,8 @@ Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 | Personal-use asset GUID definition (`2001000000–2001009999`) | Error |
 | Missing CreatorName when adding assets | Error |
 | Invalid GuidRanges declaration | Error |
-| Unregistered new asset GUID | Error |
-| New asset GUID outside CreatorName and declared GuidRanges reservations | Error |
+| Unregistered asset GUID | Error |
+| Asset GUID outside CreatorName and declared GuidRanges reservations | Error |
 | Unknown properties in `modinfo.json(c)` | Warning |
 | Invalid DLC declaration | Warning |
 | Non-UTF-8 modinfo.json(c) | Warning |

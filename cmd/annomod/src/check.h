@@ -39,7 +39,7 @@ void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
               const std::string& text, Report& report);
 void checkCreatorName(const Module& mod, const std::map<fs::path, std::string>& xml, Report& report);
 void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
-                const std::set<long long>& vanilla, bool hasBaseline, const Json& registry, Report& report);
+                const Json& registry, Report& report);
 Json bundledGuidRegistry(const std::string& game);
 Json downloadGuidRegistry(const std::string& game);
 }

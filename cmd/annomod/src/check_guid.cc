@@ -174,7 +174,7 @@ void checkPersonalGuids(const std::map<fs::path, std::string>& xml, Report& repo
     }
 }
 void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
-                const std::set<long long>& vanilla, bool hasBaseline, const Json& data, Report& report) {
+                const Json& data, Report& report) {
     auto policy = reservations(mod, data, report);
     const auto& registry = policy.registry;
     const auto& allowed = policy.allowed;
@@ -182,12 +182,10 @@ void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
     const auto declarationsValid = policy.declarationsValid;
     const bool current = data["provenance"].value("mode", "current") == "current";
     checkPersonalGuids(xml, report);
-    bool hasDefinitions = false;
     for (const auto& [file, text] : xml) {
         pugi::xml_document doc;
         if (!doc.load_buffer(text.data(), text.size(), pugi::parse_default | pugi::parse_fragment)) continue;
         for (auto selected : doc.select_nodes("//Asset/Values/Standard/GUID")) {
-            hasDefinitions = true;
             const auto node = selected.node();
             auto value = std::string{node.child_value()};
             const auto first = value.find_first_not_of(" \t\r\n"), last = value.find_last_not_of(" \t\r\n");
@@ -205,9 +203,7 @@ void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
                 }
                 continue;
             }
-            if (hasBaseline && vanilla.contains(guid)) continue;
             if (guid >= 2001000000 && guid <= 2001009999) continue;
-            if (!hasBaseline) continue; // Vanilla overrides need a baseline before classification.
             std::vector<Range> matches;
             for (const auto& range : registry) if (range.start <= guid && guid <= range.end) matches.push_back(range);
             if (!current && matches.empty()) continue; // An absent snapshot entry is not proof of an unregistered GUID.
@@ -228,9 +224,6 @@ void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
             }
         }
     }
-    if (!hasBaseline && hasDefinitions) {
-        report.complete = false;
-        report.add("guid-skipped", "info", mod.metadata, 1, "New-GUID ownership checks need the game's baseline assets via --rda.");
-    }
+
 }
 }

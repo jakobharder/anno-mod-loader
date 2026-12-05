@@ -25,8 +25,8 @@ void Report::add(const std::string& code, const std::string& severity, const fs:
         {"guid-personal", "Personal-use asset GUID definition (2001000000–2001009999)"},
         {"creator-missing", "Missing CreatorName when adding assets"},
         {"guid-declaration", "Invalid GuidRanges declaration"},
-        {"guid-unregistered", "Unregistered new asset GUID"},
-        {"guid-ownership", "New asset GUID outside CreatorName and declared GuidRanges reservations"},
+        {"guid-unregistered", "Unregistered asset GUID"},
+        {"guid-ownership", "Asset GUID outside CreatorName and declared GuidRanges reservations"},
         {"path-format", "Resource path contains uppercase letters or spaces"},
         {"xml-syntax", "Malformed XML"}, {"xml-comment", "Malformed XML"},
         {"modop-type", "Invalid ModOp or XPath"}, {"modop-element", "Invalid ModOp or XPath"},
@@ -71,9 +71,7 @@ bool resource(const fs::path& relative) {
     const auto name = lower(relative.begin()->u8string());
     return name == "data" || name == "addondata" || name == "scripts";
 }
-std::string assetsPath(const std::string& game) {
-    return game == "117" ? "data/base/config/export/assets.xml" : game == "2070" ? "data/config/game/assets.xml" : "data/config/export/main/asset/assets.xml";
-}
+
 std::vector<std::string> dependencies(const Module& mod) {
     std::vector<std::string> result;
     const auto append = [&](const Json& values) {
@@ -202,8 +200,6 @@ int checkCommand(int argc, const char** argv) {
     std::unique_ptr<gamedata::Source> source;
     if (!sourcePath.empty()) source = std::make_unique<gamedata::Source>(sourcePath);
     std::map<std::string, Json> registries;
-    std::map<std::string, std::set<long long>> baselines;
-    std::set<std::string> baselineAvailable;
     Json provenance = rules()["provenance"];
     provenance.erase("guidRanges");
     provenance.erase("guidPolicySpecSha256");
@@ -389,18 +385,7 @@ int checkCommand(int argc, const char** argv) {
             report.add("guid-skipped", "info", mod.metadata, 1, "GUID registry unavailable; registry checks skipped.");
             continue;
         }
-        if (source && !baselines.contains(mod.game)) {
-            auto& ids = baselines[mod.game];
-            try {
-                auto bytes = source->read(assetsPath(mod.game), true);
-                pugi::xml_document doc;
-                if (!bytes.empty() && doc.load_buffer(bytes.data(), bytes.size())) {
-                    baselineAvailable.insert(mod.game);
-                    for (auto node : doc.select_nodes("//Asset/Values/Standard/GUID")) ids.insert(node.node().text().as_llong());
-                }
-            } catch (const std::exception&) { /* Report missing baseline as coverage below. */ }
-        }
-        checkGuids(mod, xml, baselines[mod.game], baselineAvailable.contains(mod.game), registries[mod.game], report);
+        checkGuids(mod, xml, registries[mod.game], report);
     }
     std::sort(report.diagnostics.begin(), report.diagnostics.end(), [](const auto& a, const auto& b) {
         return std::make_tuple(a["file"].template get<std::string>(), a["line"].template get<size_t>(), a["code"].template get<std::string>(), a["message"].template get<std::string>()) <
