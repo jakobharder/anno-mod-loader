@@ -1,0 +1,616 @@
+"""Read-only mod checking through the public CLI, with real patch engines and archives."""
+import hashlib
+import json
+import os
+import shutil
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from rda_fixture import archive
+
+BINARY = str(Path(sys.argv.pop(1)).resolve())
+CURL_FIXTURE = Path(sys.argv.pop(1)).resolve()
+PATHS = {'1800': 'data/config/export/main/asset/assets.xml',
+         '117': 'data/base/config/export/assets.xml', '2070': 'data/config/game/assets.xml'}
+VANILLA = '<Assets><Asset><Values><Standard><GUID>42</GUID><Name>Original</Name></Standard></Values></Asset></Assets>'
+PATCH = '<ModOps><ModOp Type="replace" GUID="42" Path="/Values/Standard/Name"><Name>Changed</Name></ModOp></ModOps>'
+
+
+class CheckTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.mod = self.root / 'mod'
+        self.source = self.root / 'source'
+        self.registry = self.root / 'registry'
+        self.registry.mkdir()
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        shutil.copy2(CURL_FIXTURE, self.bin / ('curl.exe' if os.name == 'nt' else 'curl'))
+        if os.name == 'nt':
+            # CreateProcess searches the working directory before system32's curl.
+            shutil.copy2(CURL_FIXTURE, self.root / 'curl.exe')
+        self.env = {**os.environ, 'PATH': str(self.bin) + os.pathsep + os.environ.get('PATH', ''),
+                    'ANNOMOD_TEST_REGISTRY': str(self.registry)}
+        for game in ('1800', '117'):
+            data = json.loads((Path(__file__).resolve().parents[1] / 'check_data' / (game + '.json')).read_text())
+            # Include a registered legacy interval outside the signed 32-bit range.
+            data['ranges'].append({'name': 'Legacy', 'start': 3000000000, 'end': 3000000099})
+            data['ranges'].append({'name': 'Legacy', 'start': -100, 'end': -1})
+            text = '# GUID ranges\nSafe: **{} - {}**.\n| User | Start ID | End ID |\n| --- | ---: | ---: |\n'.format(data['safe']['start'], data['safe']['end'])
+            text += ''.join('| {name} | {start} | {end} |\n'.format(**row) for row in data['ranges'])
+            (self.registry / (game + '.md')).write_text(text)
+        self.configure()
+
+    def write(self, file, text):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding='utf-8')
+
+    def configure(self, game='117', **extra):
+        self.game = game
+        self.info = {'Anno': {'117': 8, '1800': 7, '2070': 5}[game], 'ModID': 'quality-test',
+                     'Version': '1.0.0', 'Category': {'English': 'Test'}, 'ModName': {'English': 'Test'}}
+        if game == '117': self.info['Difficulty'] = 'unchanged'
+        self.info.update(extra)
+        self.metadata()
+        self.patch = self.mod / PATHS[game]
+        self.write(self.patch, PATCH)
+        self.write(self.source / PATHS[game], VANILLA)
+
+    def metadata(self):
+        self.write(self.mod / 'modinfo.json', json.dumps(self.info))
+
+    def check(self, *args, source=True):
+        command = [BINARY, 'check', str(self.mod), '--json']
+        if source: command += ['--rda', str(self.source)]
+        result = subprocess.run([*command, *map(str, args)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        self.assertEqual(result.stderr, '', result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['formatVersion'], 1)
+        return result.returncode, report
+
+    def codes(self, report):
+        return {item['code'] for item in report['diagnostics']}
+
+    def snapshot(self):
+        return {str(p.relative_to(self.root)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in self.root.rglob('*') if p.is_file() and p.name != 'requests'}
+
+    def test_all_games_apply_in_memory_and_write_no_files(self):
+        for game in PATHS:
+            with self.subTest(game=game):
+                self.configure(game)
+                # Remove the other games' test files between configurations.
+                for other, path in PATHS.items():
+                    if other != game: (self.mod / path).unlink(missing_ok=True)
+                before = self.snapshot()
+                status, report = self.check()
+                self.assertEqual(status, 0, report)
+                self.assertEqual(report['summary']['checked'], 1)
+                self.assertEqual(report['summary']['errors'], 0)
+                self.assertEqual(before, self.snapshot())
+                if game != '2070': self.assertTrue(report['summary']['complete'])
+
+    def test_static_only_reports_skipped_coverage(self):
+        status, report = self.check(source=False)
+        self.assertEqual(status, 0)
+        self.assertEqual(report['summary']['checked'], 0)
+        self.assertFalse(report['summary']['complete'])
+        self.assertIn('patch-skipped', self.codes(report))
+
+    def test_engine_errors_and_warnings_are_structured(self):
+        self.write(self.patch, '<ModOps><ModOp Type="invalid" Path="/"/><ModOp Type="remove" GUID="999"/></ModOps>')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        diagnostics = [d for d in report['diagnostics'] if d['code'] == 'patch-diagnostic']
+        self.assertTrue(all(d['severity'] == 'warning' for d in diagnostics), report)
+        self.assertTrue(any(d['severity'] == 'warning' for d in diagnostics), report)
+        self.assertEqual({d['message'] for d in diagnostics},
+                         {'Invalid ModOp or XPath', 'Unmatched operation target'})
+        self.assertTrue(all('details' in d for d in diagnostics))
+        self.assertEqual(report['summary']['checked'], 1)
+
+    def test_each_patch_and_missing_targets_are_checked(self):
+        self.write(self.mod / 'data/missing.xml', PATCH)
+        status, report = self.check()
+        self.assertEqual(status, 0)
+        self.assertEqual(report['summary']['patches'], 2)
+        self.assertIn('patch-skipped', self.codes(report))
+
+    def test_metadata_schema_checks_nested_fields_and_unknown_properties(self):
+        self.info.update({'ModID': 'Invalid ID', 'Version': 'no', 'Unknown': True,
+                          'GameSetup': {'Campaign': 'yes'}, 'Options': {'cost': {'default': 2}},
+                          'Scripts': {'Modules': ['UPPER.LUA']}})
+        self.metadata()
+        status, report = self.check()
+        self.assertEqual(status, 1)
+        messages = '\n'.join(d.get('details', d['message']) for d in report['diagnostics'])
+        for value in ('ModID', 'Version', 'Unknown', 'Campaign', 'default', 'Modules'):
+            self.assertIn(value, messages)
+
+    def test_jsonc_trailing_commas_and_duplicate_properties(self):
+        text = json.dumps(self.info)
+        self.write(self.mod / 'modinfo.json', '// comment\n' + text[:-1] + ',}')
+        self.assertEqual(self.check()[0], 0)
+        self.write(self.mod / 'modinfo.json', text[:-1] + ',"Version":"1.0.0"}')
+        status, report = self.check()
+        self.assertEqual(status, 1)
+        self.assertIn('metadata-invalid', self.codes(report))
+
+    def test_jsonc_metadata_defaults_are_used_by_every_adapter(self):
+        for game in PATHS:
+            with self.subTest(game=game):
+                self.configure(game)
+                for other, path in PATHS.items():
+                    if other != game: (self.mod / path).unlink(missing_ok=True)
+                (self.mod / 'modinfo.json').unlink()
+                self.write(self.mod / 'modinfo.jsonc', '// source metadata\n' + json.dumps(self.info)[:-1] + ',}')
+                status, report = self.check()
+                self.assertEqual(status, 0, report)
+                self.assertEqual(report['summary']['checked'], 1)
+                (self.mod / 'modinfo.jsonc').unlink()
+
+    def test_bad_metadata_does_not_hide_other_mods(self):
+        other = self.mod / 'submod'
+        self.write(other / 'modinfo.json', json.dumps({**self.info, 'ModID': 'other-test'}))
+        self.write(other / PATHS['117'], PATCH)
+        self.write(self.mod / 'modinfo.json', '{invalid')
+        status, report = self.check()
+        self.assertEqual(status, 1)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertIn('metadata-invalid', self.codes(report))
+
+    def test_game_and_duplicate_mod_ids(self):
+        other = self.mod / 'submod'
+        self.write(other / 'modinfo.json', json.dumps(self.info))
+        status, report = self.check('--game', '1800')
+        self.assertEqual(status, 1)
+        self.assertIn('metadata-invalid', self.codes(report))
+        status, report = self.check()
+        self.assertNotIn('metadata-duplicate-id', self.codes(report))
+
+    def test_case_warning_and_warning_exit_policy(self):
+        self.write(self.mod / 'data/UI/Icon.png', 'image')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertIn('path-format', self.codes(report))
+        self.assertEqual(self.check('--warnings-as-errors')[0], 1)
+
+    def test_case_collision_is_not_reported(self):
+        first = self.mod / 'data/name.xml'
+        second = self.mod / 'data/NAME.xml'
+        self.write(first, '<Root/>')
+        self.write(second, '<Root/>')
+        self.assertNotIn('path-collision', self.codes(self.check()[1]))
+
+    def test_editor_static_xml_checks_and_resource_paths(self):
+        self.write(self.patch, '<ModOps><ModOp Merge="@42/Values/Name" Unexpected="1"/><ModOp/><Include/></ModOps>')
+        self.write(self.mod / 'data/wrong/assets.xml', '<ModOps/>')
+        status, report = self.check(source=False)
+        self.assertEqual(status, 0)
+        self.assertTrue({'modop-type', 'include-file'} <= self.codes(report))
+        self.assertTrue({'modop-attribute', 'patch-path', 'xpath-at-values', 'xpath-short-values'}.isdisjoint(self.codes(report)))
+
+    def test_resource_lookup_is_not_a_rule(self):
+        self.write(self.patch, '<ModOps><ModOp Type="add" GUID="42" Path="/Values"><IconFilename>data/ui/missing.png</IconFilename></ModOp></ModOps>')
+        self.assertNotIn('resource-missing', self.codes(self.check()[1]))
+        self.assertNotIn('resource-skipped', self.codes(self.check(source=False)[1]))
+
+    def test_include_cycles_are_reported_before_engine_application(self):
+        self.write(self.patch, '<ModOps><Include File="/helper.include.xml"/></ModOps>')
+        self.write(self.mod / 'helper.include.xml', '<ModOps><Include File="helper.include.xml"/></ModOps>')
+        status, report = self.check()
+        self.assertEqual(status, 0)
+        self.assertIn('include-cycle', self.codes(report))
+        self.assertEqual(report['summary']['checked'], 0)
+
+    def test_included_files_outside_resource_folders_receive_static_checks(self):
+        self.write(self.patch, '<ModOps><Include File="/helper.txt"/></ModOps>')
+        self.write(self.mod / 'helper.txt', '<ModOps><ModOp/></ModOps>')
+        status, report = self.check(source=False)
+        self.assertEqual(status, 0)
+        self.assertIn('modop-type', self.codes(report))
+
+    def test_balanced_diamond_includes_do_not_report_a_cycle(self):
+        self.write(self.patch, '<ModOps><Include File="/a.include.xml"/><Include File="/b.include.xml"/></ModOps>')
+        for name in ('a', 'b'):
+            self.write(self.mod / (name + '.include.xml'), '<ModOps><Include File="c.include.xml"/></ModOps>')
+        self.write(self.mod / 'c.include.xml', '<ModOps/>')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertNotIn('include-cycle', self.codes(report))
+
+    def add_asset(self, guid):
+        self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets"><Asset><Values><Standard><GUID>' + str(guid) + '</GUID></Standard></Values></Asset></ModOp></ModOps>')
+
+    def test_guid_creator_and_named_additional_reservation(self):
+        self.info['CreatorName'] = 'Dennish2602 (annotation [nested])'
+        self.metadata()
+        self.add_asset(1337473000)
+        self.assertEqual(self.check()[0], 0)
+        self.info['CreatorName'] = 'Someone Else'
+        self.metadata()
+        self.assertIn('guid-ownership', self.codes(self.check()[1]))
+        self.info['GuidRanges'] = ['dennish2602']
+        self.metadata()
+        self.assertEqual(self.check()[0], 0)
+
+    def test_guid_explicit_subset_and_registry_validation(self):
+        self.info.update(CreatorName='Someone Else', GuidRanges=[{'1337473000-1337473001': 'dennish2602'}])
+        self.metadata()
+        self.add_asset(1337473000)
+        self.assertEqual(self.check()[0], 0)
+        self.add_asset(1337473002)
+        self.assertIn('guid-ownership', self.codes(self.check()[1]))
+        self.info['GuidRanges'] = [{'1337473000-1337475000': 'dennish2602'}]
+        self.metadata()
+        self.assertIn('guid-declaration', self.codes(self.check()[1]))
+        self.info['GuidRanges'] = [{'20-10': 'dennish2602'}]
+        self.metadata()
+        self.assertIn('guid-declaration', self.codes(self.check()[1]))
+
+    def test_guid_personal_unregistered_reserved_and_computed(self):
+        for guid, code in ((2001000000, 'guid-personal'), (1337476000, 'guid-unregistered'),
+                           (1337471142, 'guid-reserved'), ('[computed]', 'guid-unresolved'),
+                           (2147483648, 'guid-invalid'), (0, 'guid-invalid')):
+            with self.subTest(guid=guid):
+                self.add_asset(guid)
+                self.assertIn(code, self.codes(self.check()[1]))
+
+    def test_creator_required_only_for_new_definitions_and_vanilla_is_exempt(self):
+        self.add_asset(1337473000)
+        self.assertIn('creator-missing', self.codes(self.check()[1]))
+        self.write(self.source / PATHS['117'], VANILLA.replace('42', '1337473000'))
+        self.assertNotIn('creator-missing', self.codes(self.check()[1]))
+        self.assertNotIn('guid-ownership', self.codes(self.check()[1]))
+        self.assertNotIn('guid-ownership', self.codes(self.check(source=False)[1]))
+
+    def test_archive_source_and_multiple_patches(self):
+        rda = self.root / 'config.rda'
+        archive(rda, {PATHS['117']: VANILLA.encode(), 'data/custom.xml': b'<Root><Name>Original</Name></Root>'})
+        self.write(self.mod / 'data/custom.xml', '<ModOps><ModOp Type="replace" Path="/Root/Name"><Name>Changed</Name></ModOp></ModOps>')
+        result = subprocess.run([BINARY, 'check', str(self.mod), '--json', '--rda', str(rda)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)['summary']['checked'], 2)
+
+    def test_dependency_presence_and_cycles(self):
+        self.info['Dependencies'] = {'Require': ['missing-mod']}
+        self.metadata()
+        self.assertNotIn('dependency-missing', self.codes(self.check()[1]))
+        other = self.mod / 'submod'
+        self.write(other / 'modinfo.json', json.dumps({**self.info, 'ModID': 'missing-mod', 'Dependencies': {'Require': ['quality-test']}}))
+        self.assertNotIn('dependency-cycle', self.codes(self.check()[1]))
+
+    def test_dependency_alternatives_and_incompatibilities(self):
+        self.info['Dependencies'] = {'Require': [{'oneOf': ['absent-one', 'absent-two']}]}
+        self.metadata()
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertNotIn('dependency-missing', self.codes(report))
+        self.assertNotIn('metadata-schema', self.codes(report))
+        self.write(self.mod / 'submod/modinfo.json', json.dumps({**self.info, 'ModID': 'absent-two', 'Dependencies': {}}))
+        self.info['IncompatibleIds'] = ['absent-two']
+        self.metadata()
+        status, report = self.check()
+        self.assertEqual(status, 0)
+        self.assertNotIn('dependency-incompatible', self.codes(report))
+        self.assertNotIn('dependency-missing', self.codes(report))
+
+    def test_nested_required_mod_is_prepatched_and_activated(self):
+        self.info['Dependencies'] = {'Require': ['dependency-mod']}
+        self.metadata()
+        dependency = self.mod / 'submod'
+        self.write(dependency / 'modinfo.json', json.dumps({**self.info, 'ModID': 'dependency-mod', 'Dependencies': {}}))
+        self.write(dependency / PATHS['117'], PATCH)
+        self.write(self.patch, '<ModOps><ModOp Type="replace" Path="//Name[text()=\'Changed\']" Condition="#dependency-mod"><Name>Twice</Name></ModOp></ModOps>')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+        self.info['Dependencies'] = {'Require': [{'oneOf': ['absent-mod', 'dependency-mod']}]}
+        self.metadata()
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+
+    def test_plain_output_goes_to_stderr_and_commands_do_not_publish_files(self):
+        before = self.snapshot()
+        result = subprocess.run([BINARY, 'check', str(self.mod)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('some checks skipped', result.stderr)
+        self.assertEqual(before, self.snapshot())
+
+    def test_no_guidranges_never_downloads_or_checks_reservations(self):
+        self.info.update(CreatorName='Someone Else', GuidRanges=['Not Registered'])
+        self.metadata()
+        self.add_asset(2001000000)
+        (self.registry / '117.md').unlink()
+        status, report = self.check('--no-guidranges')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['errors'], 0)
+        self.assertFalse(report['summary']['complete'])
+        self.assertIn('guid-skipped', self.codes(report))
+        self.assertFalse((self.registry / 'requests').exists())
+        self.assertEqual(report['rules']['guidRanges'], {})
+
+    def test_download_failure_is_operational_and_has_no_snapshot_fallback(self):
+        self.info['CreatorName'] = 'dennish2602'
+        self.metadata()
+        self.add_asset(1337473000)
+        (self.registry / '117.md').unlink()
+        status, report = self.check()
+        self.assertEqual(status, 2, report)
+        self.assertTrue(report['summary']['operationalError'])
+        self.assertFalse(report['summary']['complete'])
+        self.assertEqual(report['summary']['errors'], 0)
+        self.assertIn('fixture download failed', report['rules']['guidRanges']['117']['error'])
+        self.assertNotIn('guid-ownership', self.codes(report))
+
+    def test_malformed_registry_is_not_used_for_findings(self):
+        (self.registry / '117.md').write_text('Safe: **100 - 200**\n| Someone | broken | 150 |\n')
+        status, report = self.check()
+        self.assertEqual(status, 2, report)
+        self.assertFalse(report['summary']['complete'])
+        self.assertEqual(report['summary']['errors'], 0)
+
+    def test_registry_changes_take_effect_on_next_run(self):
+        self.info['CreatorName'] = 'Fresh Reservation'
+        self.metadata()
+        self.add_asset(1337476000)
+        self.assertIn('guid-unregistered', self.codes(self.check()[1]))
+        with (self.registry / '117.md').open('a') as file:
+            file.write('| Fresh Reservation | 1.337.476.000 | 1.337.476.999 |\n')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertNotIn('guid-unregistered', self.codes(report))
+        self.assertNotIn('guid-ownership', self.codes(report))
+        self.assertEqual(len((self.registry / 'requests').read_text().splitlines()), 2)
+        snapshot = report['rules']['guidRanges']['117']['snapshot']
+        self.assertEqual(snapshot['ranges'][-1]['name'], 'Fresh Reservation')
+
+    def test_registry_downloaded_once_per_game_in_a_run(self):
+        for name in ('one', 'two'):
+            self.write(self.mod / name / 'modinfo.json', json.dumps({**self.info, 'ModID': name}))
+            self.write(self.mod / name / PATHS['117'], PATCH)
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 3)
+        self.assertEqual(len((self.registry / 'requests').read_text().splitlines()), 1)
+
+    def test_registered_legacy_guids_are_allowed(self):
+        for game, creator, guid in (('1800', 'Jakob', 2268), ('117', 'Legacy', 3000000000), ('117', 'Legacy', -10)):
+            with self.subTest(game=game, guid=guid):
+                self.configure(game, CreatorName=creator)
+                for other, path in PATHS.items():
+                    if other != game: (self.mod / path).unlink(missing_ok=True)
+                self.add_asset(guid)
+                status, report = self.check()
+                self.assertEqual(status, 0, report)
+                self.assertEqual(report['summary']['errors'], 0)
+                self.assertNotIn('guid-invalid', self.codes(report))
+                self.assertNotIn('guid-ownership', self.codes(report))
+
+    def test_no_baseline_does_not_misclassify_vanilla_overrides(self):
+        self.add_asset(42)
+        status, report = self.check(source=False)
+        self.assertEqual(status, 0, report)
+        self.assertFalse(report['summary']['complete'])
+        self.assertNotIn('guid-invalid', self.codes(report))
+        self.assertNotIn('creator-missing', self.codes(report))
+
+    def test_ambiguous_reservations_are_information_not_ownership_errors(self):
+        self.info['CreatorName'] = 'Other Creator'
+        self.metadata()
+        self.add_asset(1337473000)
+        with (self.registry / '117.md').open('a') as file:
+            file.write('| Overlapping Creator | 1337473000 | 1337473001 |\n')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertIn('guid-ambiguous', self.codes(report))
+        self.assertNotIn('guid-ownership', self.codes(report))
+        self.assertFalse(report['summary']['complete'])
+        self.assertTrue(all(d['severity'] == 'info' for d in report['diagnostics']))
+
+    def test_invalid_declarations_suppress_ownership_followups(self):
+        self.info.update(CreatorName='Someone Else', GuidRanges=[{'10-20': 'dennish2602'}])
+        self.metadata()
+        self.add_asset(1337473000)
+        status, report = self.check()
+        self.assertEqual(status, 1, report)
+        self.assertIn('guid-declaration', self.codes(report))
+        self.assertNotIn('guid-ownership', self.codes(report))
+
+    def test_uppercase_and_spaces_are_grouped_without_parent_duplicates(self):
+        self.write(self.mod / 'data/My Folder/a.txt', 'a')
+        self.write(self.mod / 'data/My Folder/b.txt', 'b')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        findings = [d for d in report['diagnostics'] if d['code'] == 'path-format']
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]['severity'], 'warning')
+        self.assertEqual(findings[0]['message'], 'Resource path contains uppercase letters or spaces')
+        self.assertIn('data/My Folder/a.txt', findings[0]['details'])
+        self.assertIn('data/My Folder/b.txt', findings[0]['details'])
+        self.assertEqual(findings[0]['details'].count('data/My Folder'), 2)
+
+    def test_content_errors_warn_and_warnings_as_errors_is_opt_in(self):
+        for content, code in (('<ModOps><', 'xml-syntax'),
+                              ('<ModOps><Include File="missing.xml"/></ModOps>', 'include-file'),
+                              ('<ModOps><ModOp/></ModOps>', 'modop-type'),
+                              ('<ModOps><ModOp Type="invalid" Path="/"/></ModOps>', 'patch-diagnostic')):
+            with self.subTest(code=code):
+                self.write(self.patch, content)
+                status, report = self.check()
+                self.assertEqual(status, 0, report)
+                self.assertIn(code, self.codes(report))
+                self.assertEqual(report['summary']['errors'], 0)
+                self.assertTrue(all(d['severity'] != 'error' for d in report['diagnostics']))
+                self.assertEqual(self.check('--warnings-as-errors')[0], 1)
+                self.assertNotIn('patch-failed', self.codes(report))
+
+    def test_deprecated_maintenance_selector_is_not_checked(self):
+        self.configure('1800')
+        (self.mod / PATHS['117']).unlink()
+        self.write(self.patch, '<ModOps><ModOp Type="remove" GUID="190611" AllowNoMatch="1"/></ModOps>')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertNotIn('game-buildings-with-maintenance', self.codes(report))
+
+    def test_collision_prone_folder_advice_is_not_a_check_rule(self):
+        self.write(self.mod / 'data/modgraphics/file.bin', 'content')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+
+    def test_dependency_search_only_supplies_context(self):
+        self.info['Dependencies'] = {'Require': ['dependency-mod']}
+        self.metadata()
+        dependency = self.root / 'available' / 'dependency'
+        self.write(dependency / 'modinfo.json', json.dumps({**self.info, 'ModID': 'dependency-mod', 'Dependencies': {'Require': ['workspace-mod']}}))
+        self.write(dependency / PATHS['117'], PATCH)
+        self.write(dependency / 'data/Not Lowercase.xml', '<malformed')
+        workspace_mod = self.root / 'workspace' / 'another-mod'
+        self.write(workspace_mod / 'modinfo.json', json.dumps({**self.info, 'ModID': 'workspace-mod', 'Dependencies': {}}))
+        self.write(workspace_mod / PATHS['117'], PATCH)
+        self.write(self.patch, '<ModOps><ModOp Type="replace" Path="//Name[text()=\'Changed\']" Condition="#dependency-mod"><Name>Twice</Name></ModOp></ModOps>')
+        status, report = self.check('--mods', self.root / 'workspace', '--mods', self.root / 'available')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+        self.assertTrue(report['summary']['complete'])
+        self.assertFalse(any(str(dependency) in d['file'] for d in report['diagnostics']))
+
+    def test_optional_and_load_after_mods_are_not_activated(self):
+        self.info.update(Dependencies={'Optional': ['other-mod'], 'LoadAfter': ['other-mod']},
+                         LoadAfterIds=['other-mod'])
+        self.metadata()
+        other = self.root / 'available' / 'other'
+        self.write(other / 'modinfo.json', json.dumps({**self.info, 'ModID': 'other-mod', 'Dependencies': {}, 'LoadAfterIds': []}))
+        self.write(other / PATHS['117'], PATCH)
+        self.write(self.patch, '<ModOps><ModOp Type="replace" Path="//Name[text()=\'Original\']"><Name>Changed</Name></ModOp></ModOps>')
+        status, report = self.check('--mods', self.root / 'available')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+        self.assertTrue(report['summary']['complete'])
+
+    def test_removed_check_options_are_rejected(self):
+        for option in ('--prepatch', '-p', '--dependency-folder', '-d'):
+            with self.subTest(option=option):
+                result = subprocess.run([BINARY, 'check', str(self.mod), option, str(self.root)],
+                                        cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Unknown check option: ' + option, result.stderr)
+        self.assertFalse((self.registry / 'requests').exists())
+
+    def test_missing_dependency_context_does_not_produce_target_findings(self):
+        self.info['Dependencies'] = {'Require': ['not-present']}
+        self.metadata()
+        self.write(self.patch, '<ModOps><ModOp Type="remove" GUID="999"/></ModOps>')
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 0)
+        self.assertFalse(report['summary']['complete'])
+        self.assertIn('patch-skipped', self.codes(report))
+        self.assertNotIn('patch-diagnostic', self.codes(report))
+        self.assertNotIn('dependency-missing', self.codes(report))
+
+
+    def nested_mod(self, relative, creator=None):
+        root = self.mod / relative
+        info = {**self.info, 'ModID': relative.replace('/', '-')}
+        info.pop('CreatorName', None)
+        if creator is not None:
+            info['CreatorName'] = creator
+        self.write(root / 'modinfo.json', json.dumps(info))
+        self.write(root / PATHS['117'], PATCH)
+        self.write(root / 'data/Bad Path.txt', 'content')
+        return root.resolve()
+
+    def test_nested_modes_default_to_all_and_filter_against_root_creator(self):
+        self.info['CreatorName'] = 'Root Creator'
+        self.metadata()
+        same = self.nested_mod('same', 'root.creator (annotation)')
+        other = self.nested_mod('other', 'Other Creator')
+        unknown = self.nested_mod('unknown')
+        grandchild = self.nested_mod('other/grandchild', 'Root Creator')
+        for args, checked, expected_roots in (
+                ((), 5, {same, other, unknown, grandchild}),
+                (('--nested', 'all'), 5, {same, other, unknown, grandchild}),
+                (('--nested', 'author'), 3, {same, grandchild}),
+                (('--nested', 'none'), 1, set())):
+            with self.subTest(args=args):
+                status, report = self.check(*args)
+                self.assertEqual(status, 0, report)
+                self.assertEqual(report['summary']['checked'], checked)
+                actual = {Path(d['file']) for d in report['diagnostics'] if d['code'] == 'path-format'}
+                self.assertEqual(actual, expected_roots)
+                self.assertTrue(report['summary']['complete'])
+
+    def test_same_author_does_not_match_missing_or_empty_creators(self):
+        self.nested_mod('unknown')
+        self.nested_mod('empty', '[] !!!')
+        status, report = self.check('--nested', 'author')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertEqual(report['summary']['warnings'], 0)
+
+    def test_explicit_nested_input_is_checked_even_with_nested_none(self):
+        child = self.nested_mod('child', 'Other Creator')
+        status, report = self.check('--nested', 'none', child / 'modinfo.json')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 2)
+        self.assertEqual({d['file'] for d in report['diagnostics'] if d['code'] == 'path-format'}, {str(child)})
+
+    def test_excluded_nested_metadata_errors_are_not_reported(self):
+        self.info['CreatorName'] = 'Root Creator'
+        self.metadata()
+        child = self.nested_mod('invalid')
+        self.write(child / 'modinfo.json', '{invalid')
+        status, report = self.check('--nested', 'author')
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['errors'], 0)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertTrue(report['summary']['complete'])
+        self.assertIn('metadata-invalid', self.codes(self.check()[1]))
+
+    def test_nested_none_still_applies_required_nested_mods_as_context(self):
+        self.info.update(CreatorName='Root Creator', Dependencies={'Require': ['dependency']})
+        self.metadata()
+        dependency = self.nested_mod('dependency', 'Other Creator')
+        info = {**self.info, 'ModID': 'dependency', 'CreatorName': 'Other Creator', 'Dependencies': {}}
+        self.write(dependency / 'modinfo.json', json.dumps(info))
+        self.write(self.patch, '<ModOps><ModOp Type="replace" Path="//Name[text()=\'Changed\']"><Name>Twice</Name></ModOp></ModOps>')
+        for mode in ('none', 'author'):
+            with self.subTest(mode=mode):
+                status, report = self.check('--nested', mode)
+                self.assertEqual(status, 0, report)
+                self.assertEqual(report['summary']['checked'], 1)
+                self.assertEqual(report['summary']['warnings'], 0, report)
+                self.assertTrue(report['summary']['complete'])
+
+    def test_collection_roots_remain_selected_with_nested_none(self):
+        collection = self.root / 'collection'
+        for name in ('first', 'second'):
+            mod = collection / name
+            self.write(mod / 'modinfo.json', json.dumps({**self.info, 'ModID': name}))
+            self.write(mod / PATHS['117'], PATCH)
+        result = subprocess.run([BINARY, 'check', str(collection), '--nested', 'none', '--json', '--rda', str(self.source)],
+                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['summary']['checked'], 2)
+
+    def test_invalid_nested_mode_is_rejected(self):
+        result = subprocess.run([BINARY, 'check', str(self.mod), '--nested', 'invalid'],
+                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--nested must be none, author or all', result.stderr)
+        self.assertFalse((self.registry / 'requests').exists())
+
+
+
+if __name__ == '__main__': unittest.main()

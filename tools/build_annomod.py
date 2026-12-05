@@ -14,10 +14,13 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
     if sys.platform == 'darwin':
         # libc++'s floating-point std::format support requires macOS 13.3.
         common += ['-mmacosx-version-min=13.3']
-    includes = [root, root / 'third_party/spdlog/include']
+    includes = [root, build_dir, root / 'third_party/spdlog/include']
     interface = root / 'libs/modloader/include'
     archives = []
     build_dir.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, str(root / 'cmd/annomod/embed_check_data.py'),
+                    str(build_dir / 'cmd/annomod/check_data.h'),
+                    *map(str, sorted((root / 'cmd/annomod/check_data').glob('*.json')))], check=True)
 
     def library(name, sources, headers, defines=()):
         directory = build_dir / name

@@ -1,0 +1,753 @@
+{
+  "safe": {
+    "start": 1337471142,
+    "end": 2147483647
+  },
+  "ranges": [
+    {
+      "name": "*Personal use*",
+      "start": 2001000000,
+      "end": 2001009999
+    },
+    {
+      "name": "Jakob",
+      "start": 2268,
+      "end": 2268
+    },
+    {
+      "name": "Jakob",
+      "start": 601382,
+      "end": 601384
+    },
+    {
+      "name": "Taludas (Noblesse oblige pop levels)",
+      "start": 601387,
+      "end": 601389
+    },
+    {
+      "name": "Robin",
+      "start": 601390,
+      "end": 601391
+    },
+    {
+      "name": "Fishboss",
+      "start": 850000,
+      "end": 859999
+    },
+    {
+      "name": "Spice it Up",
+      "start": 900000,
+      "end": 930000
+    },
+    {
+      "name": "Alucard",
+      "start": 940000,
+      "end": 945750
+    },
+    {
+      "name": "Spice it Up",
+      "start": 976000,
+      "end": 976999
+    },
+    {
+      "name": "New Horizons",
+      "start": 1337000,
+      "end": 1447999
+    },
+    {
+      "name": "Combat Overhaul",
+      "start": 6700000,
+      "end": 6870033
+    },
+    {
+      "name": "Spice it Up",
+      "start": 8855000,
+      "end": 8857999
+    },
+    {
+      "name": "WalGier",
+      "start": 8877200,
+      "end": 8877500
+    },
+    {
+      "name": "JohnSpoc",
+      "start": 8888000,
+      "end": 8889999
+    },
+    {
+      "name": "New Horizons",
+      "start": 13370000,
+      "end": 15522999
+    },
+    {
+      "name": "Barthi82",
+      "start": 19820000,
+      "end": 19829999
+    },
+    {
+      "name": "Spice it Up 2.8",
+      "start": 99334100,
+      "end": 99334199
+    },
+    {
+      "name": "Hackner",
+      "start": 103690000,
+      "end": 103699999
+    },
+    {
+      "name": "New Horizons",
+      "start": 133700000,
+      "end": 133700999
+    },
+    {
+      "name": "Zazuno",
+      "start": 1011921800,
+      "end": 1011923800
+    },
+    {
+      "name": "Asmodai",
+      "start": 1200200000,
+      "end": 1200201000
+    },
+    {
+      "name": "Vibood",
+      "start": 1337460000,
+      "end": 1337470000
+    },
+    {
+      "name": "adjagu",
+      "start": 1337471142,
+      "end": 1337471999
+    },
+    {
+      "name": "Harlekin",
+      "start": 1337472000,
+      "end": 1337472999
+    },
+    {
+      "name": "stotzem",
+      "start": 1337473000,
+      "end": 1337473999
+    },
+    {
+      "name": "Fiasco",
+      "start": 1337474000,
+      "end": 1337474999
+    },
+    {
+      "name": "Phreakz",
+      "start": 1337475000,
+      "end": 1337476999
+    },
+    {
+      "name": "Mensmaximus",
+      "start": 1337477000,
+      "end": 1337478999
+    },
+    {
+      "name": "Lethani",
+      "start": 1337499000,
+      "end": 1337499999
+    },
+    {
+      "name": "muggenstuermer",
+      "start": 1337500000,
+      "end": 1337519999
+    },
+    {
+      "name": "zeltice",
+      "start": 1337520000,
+      "end": 1337529999
+    },
+    {
+      "name": "schwubbe",
+      "start": 1357000000,
+      "end": 1359999999
+    },
+    {
+      "name": "Sabular/Sabunata",
+      "start": 1360000000,
+      "end": 1360099999
+    },
+    {
+      "name": "Pawel Malecki",
+      "start": 1400000000,
+      "end": 1400099999
+    },
+    {
+      "name": "Fruti",
+      "start": 1400100000,
+      "end": 1400100199
+    },
+    {
+      "name": "exelsior6957",
+      "start": 1400150000,
+      "end": 1400150500
+    },
+    {
+      "name": "Xobra",
+      "start": 1400200000,
+      "end": 1400200999
+    },
+    {
+      "name": "Intetsch",
+      "start": 1400201000,
+      "end": 1400201999
+    },
+    {
+      "name": "Natoncy",
+      "start": 1404000000,
+      "end": 1404009999
+    },
+    {
+      "name": "Lordys",
+      "start": 1404410000,
+      "end": 1404449999
+    },
+    {
+      "name": "Phatchara",
+      "start": 1410000000,
+      "end": 1410000999
+    },
+    {
+      "name": "New Horizons",
+      "start": 1414000000,
+      "end": 1414999999
+    },
+    {
+      "name": "Chocolate Project",
+      "start": 1415000000,
+      "end": 1415009999
+    },
+    {
+      "name": "Vaeloridas",
+      "start": 1416000000,
+      "end": 1419999999
+    },
+    {
+      "name": "agentquack",
+      "start": 1420000000,
+      "end": 1420004999
+    },
+    {
+      "name": "Spice it Up 3.0",
+      "start": 1440133000,
+      "end": 1440137199
+    },
+    {
+      "name": "Taubenangriff",
+      "start": 1440138000,
+      "end": 1440138999
+    },
+    {
+      "name": "-A-J-",
+      "start": 1450150000,
+      "end": 1450170000
+    },
+    {
+      "name": "Serp's Mods",
+      "start": 1500000000,
+      "end": 1500010000
+    },
+    {
+      "name": "Jakob",
+      "start": 1500010001,
+      "end": 1500023999
+    },
+    {
+      "name": "Rodagasto",
+      "start": 1500024000,
+      "end": 1500024999
+    },
+    {
+      "name": "ManuKero",
+      "start": 1500027000,
+      "end": 1500027999
+    },
+    {
+      "name": "MrR0b3rt",
+      "start": 1500030000,
+      "end": 1500039999
+    },
+    {
+      "name": "NW Tier 4",
+      "start": 1500040000,
+      "end": 1500099999
+    },
+    {
+      "name": "bergi",
+      "start": 1500100000,
+      "end": 1500100999
+    },
+    {
+      "name": "UhrMensch",
+      "start": 1500110000,
+      "end": 1500112999
+    },
+    {
+      "name": "HerrTurTur",
+      "start": 1500113000,
+      "end": 1500113999
+    },
+    {
+      "name": "Gensho",
+      "start": 1500200000,
+      "end": 1500200999
+    },
+    {
+      "name": "RafaelExposito",
+      "start": 1500201000,
+      "end": 1500201999
+    },
+    {
+      "name": "Qurila",
+      "start": 1500300000,
+      "end": 1500303999
+    },
+    {
+      "name": "Builder_HD",
+      "start": 1507000000,
+      "end": 1507000999
+    },
+    {
+      "name": "S1LV3R-p0tat0",
+      "start": 1510000000,
+      "end": 1510003000
+    },
+    {
+      "name": "Jaradis",
+      "start": 1554900000,
+      "end": 1554999999
+    },
+    {
+      "name": "Drakkam",
+      "start": 1555000000,
+      "end": 1555099999
+    },
+    {
+      "name": "Terra Lion",
+      "start": 1610000000,
+      "end": 1610019999
+    },
+    {
+      "name": "Pnski",
+      "start": 1600000000,
+      "end": 1600020000
+    },
+    {
+      "name": "2VetOp",
+      "start": 1632000000,
+      "end": 1633000000
+    },
+    {
+      "name": "DanceInGold",
+      "start": 1644000000,
+      "end": 1650000000
+    },
+    {
+      "name": "Robin",
+      "start": 1651000000,
+      "end": 1651005000
+    },
+    {
+      "name": "Fam",
+      "start": 1660010000,
+      "end": 1660019999
+    },
+    {
+      "name": "Archipelago Randomizer (DarkListener)",
+      "start": 1701000000,
+      "end": 1701099999
+    },
+    {
+      "name": "sd808",
+      "start": 1738000000,
+      "end": 1738099999
+    },
+    {
+      "name": "Hier0nimus",
+      "start": 1742000000,
+      "end": 1742999999
+    },
+    {
+      "name": "AnnoX7",
+      "start": 1743000000,
+      "end": 1744999999
+    },
+    {
+      "name": "CaptainPandora",
+      "start": 1746000000,
+      "end": 1746009999
+    },
+    {
+      "name": "Jopo-JP",
+      "start": 1750000000,
+      "end": 1750099999
+    },
+    {
+      "name": "Lady Meridonia",
+      "start": 1777650000,
+      "end": 1777659999
+    },
+    {
+      "name": "DonnyBresko",
+      "start": 1800000100,
+      "end": 1800002099
+    },
+    {
+      "name": "Alex.S.",
+      "start": 1800003000,
+      "end": 1800004000
+    },
+    {
+      "name": "SuppaiOnigiri",
+      "start": 1818000000,
+      "end": 1818000999
+    },
+    {
+      "name": "Hanthe2th",
+      "start": 1821456000,
+      "end": 1821457000
+    },
+    {
+      "name": "JohnSpoc",
+      "start": 1888888000,
+      "end": 1888988000
+    },
+    {
+      "name": "Satanoy",
+      "start": 1888999001,
+      "end": 1889100000
+    },
+    {
+      "name": "Grusin99",
+      "start": 1900000000,
+      "end": 1900009999
+    },
+    {
+      "name": "neltymind/Nils",
+      "start": 1900010000,
+      "end": 1900019999
+    },
+    {
+      "name": "zakraffy",
+      "start": 1900050000,
+      "end": 1900051000
+    },
+    {
+      "name": "Fridhmyr",
+      "start": 1900100000,
+      "end": 1900200000
+    },
+    {
+      "name": "Tisogno",
+      "start": 1957000000,
+      "end": 1957999999
+    },
+    {
+      "name": "Incipium",
+      "start": 1998000000,
+      "end": 1998999999
+    },
+    {
+      "name": "Taludas",
+      "start": 1999000000,
+      "end": 1999999999
+    },
+    {
+      "name": "Ghostbuster",
+      "start": 2000000000,
+      "end": 2000099999
+    },
+    {
+      "name": "Vadim",
+      "start": 2000100000,
+      "end": 2000100999
+    },
+    {
+      "name": "XAN",
+      "start": 2000150000,
+      "end": 2000259999
+    },
+    {
+      "name": "Gilded Wraith",
+      "start": 2000260000,
+      "end": 2000269999
+    },
+    {
+      "name": "citybuilders",
+      "start": 2000502000,
+      "end": 2000502999
+    },
+    {
+      "name": "0skater0",
+      "start": 2000510000,
+      "end": 2000519999
+    },
+    {
+      "name": "HadleyB",
+      "start": 2000999000,
+      "end": 2000999999
+    },
+    {
+      "name": "*Personal use*",
+      "start": 2001000000,
+      "end": 2001009999
+    },
+    {
+      "name": "PamboS",
+      "start": 2001010000,
+      "end": 2001019999
+    },
+    {
+      "name": "zreoecho",
+      "start": 2001050000,
+      "end": 2001050999
+    },
+    {
+      "name": "realeyeSefia",
+      "start": 2001071000,
+      "end": 2001071999
+    },
+    {
+      "name": "Panther",
+      "start": 2001200000,
+      "end": 2001229999
+    },
+    {
+      "name": "Yunaicy",
+      "start": 2002000000,
+      "end": 2002009999
+    },
+    {
+      "name": "Yodel Kindergarten",
+      "start": 2023000000,
+      "end": 2025999999
+    },
+    {
+      "name": "Criss McCloud",
+      "start": 2026500000,
+      "end": 2026500999
+    },
+    {
+      "name": "ClaudiaSN",
+      "start": 2027000000,
+      "end": 2027000999
+    },
+    {
+      "name": "JoaquinhoMB",
+      "start": 2030000000,
+      "end": 2030000999
+    },
+    {
+      "name": "JimDiGriz77",
+      "start": 2077000000,
+      "end": 2077999999
+    },
+    {
+      "name": "Sir Ludicrous",
+      "start": 2100000000,
+      "end": 2100114999
+    },
+    {
+      "name": "Lion053",
+      "start": 2100115000,
+      "end": 2100119999
+    },
+    {
+      "name": "Sir Ludicrous",
+      "start": 2100120000,
+      "end": 2100199999
+    },
+    {
+      "name": "Hackner",
+      "start": 2103690000,
+      "end": 2103699999
+    },
+    {
+      "name": "Melliores",
+      "start": 2103700000,
+      "end": 2103700999
+    },
+    {
+      "name": "jookeers",
+      "start": 2103701000,
+      "end": 2103701999
+    },
+    {
+      "name": "PlatonischerRebell",
+      "start": 2104701000,
+      "end": 2104701999
+    },
+    {
+      "name": "Phloup",
+      "start": 2122330000,
+      "end": 2122339999
+    },
+    {
+      "name": "Maliatchi",
+      "start": 2122340000,
+      "end": 2122340999
+    },
+    {
+      "name": "GaiusG",
+      "start": 2122341000,
+      "end": 2122341999
+    },
+    {
+      "name": "Dreamfisher",
+      "start": 2122350000,
+      "end": 2122350999
+    },
+    {
+      "name": "Ricky/MrKoekie",
+      "start": 2122360000,
+      "end": 2122369999
+    },
+    {
+      "name": "Quentfr21/Moidu21",
+      "start": 2122380000,
+      "end": 2122389999
+    },
+    {
+      "name": "altmarkwilly",
+      "start": 2122390000,
+      "end": 2122390999
+    },
+    {
+      "name": "StreaMRoLLeR",
+      "start": 2130000000,
+      "end": 2130009999
+    },
+    {
+      "name": "LEGION",
+      "start": 2130010000,
+      "end": 2130019999
+    },
+    {
+      "name": "Finchen",
+      "start": 2130020000,
+      "end": 2130020999
+    },
+    {
+      "name": "lsalazarm99",
+      "start": 2130021000,
+      "end": 2130021999
+    },
+    {
+      "name": "Pinkcamouflage",
+      "start": 2130022000,
+      "end": 2130022999
+    },
+    {
+      "name": "rty-666",
+      "start": 2130023000,
+      "end": 2130023999
+    },
+    {
+      "name": "e-kon",
+      "start": 2130024000,
+      "end": 2130024999
+    },
+    {
+      "name": "Aleph",
+      "start": 2130025000,
+      "end": 2130025999
+    },
+    {
+      "name": "Spectra Arcrex",
+      "start": 2140000000,
+      "end": 2140000999
+    },
+    {
+      "name": "Fistfullobeer",
+      "start": 2140001000,
+      "end": 2140002999
+    },
+    {
+      "name": "Western Frontier / Gyeong-gi-do",
+      "start": 2140010000,
+      "end": 2140019999
+    },
+    {
+      "name": "Wolfman",
+      "start": 2141010000,
+      "end": 2141011999
+    },
+    {
+      "name": "Lirvan",
+      "start": 2141592000,
+      "end": 2141593999
+    },
+    {
+      "name": "Evangeline",
+      "start": 2142000000,
+      "end": 2142000500
+    },
+    {
+      "name": "SacklGlopfa",
+      "start": 2143000000,
+      "end": 2143005000
+    },
+    {
+      "name": "fran-t96",
+      "start": 2143500000,
+      "end": 2143505000
+    },
+    {
+      "name": "Khobs",
+      "start": 2143505001,
+      "end": 2143559999
+    },
+    {
+      "name": "gz2k2",
+      "start": 2144000000,
+      "end": 2144009999
+    },
+    {
+      "name": "Garthnait",
+      "start": 2145000001,
+      "end": 2145009999
+    },
+    {
+      "name": "Shounbourgh",
+      "start": 2145010000,
+      "end": 2145010999
+    },
+    {
+      "name": "arcalys",
+      "start": 2145100000,
+      "end": 2145100999
+    },
+    {
+      "name": "CaptainHurricane",
+      "start": 2146000000,
+      "end": 2146000999
+    },
+    {
+      "name": "Hyperion50",
+      "start": 2146001000,
+      "end": 2146002000
+    },
+    {
+      "name": "DrRobert",
+      "start": 2146003000,
+      "end": 2146012999
+    },
+    {
+      "name": "reserved for special cases",
+      "start": 2147480000,
+      "end": 2147483599
+    },
+    {
+      "name": "Jakob",
+      "start": 2147483600,
+      "end": 2147483609
+    },
+    {
+      "name": "reserved for special cases",
+      "start": 2147483610,
+      "end": 2147483647
+    }
+  ]
+}

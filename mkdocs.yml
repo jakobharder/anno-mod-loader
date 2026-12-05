@@ -33,6 +33,7 @@ nav:
     - Install Mods: install.md
     - Debug Mods: debug.md
     - Test Patches with annomod: annomod.md
+    - Check Mods with annomod: annomod-check.md
     - Mod Profiles: profiles.md
   - External:
     - XPath Cheat Sheet: https://devhints.io/xpath

@@ -1,0 +1,442 @@
+{
+  "$id": "https://example.com/product.schema.json",
+  "description": "Mod Meta Information for the modloader and mod managers.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Anno": {
+          "description": "8: for Anno 117.\n7: for Anno 1800.\n5: for Anno 2070.",
+          "markdownDescription": "`8`: for Anno 117.\n\n`7`: for Anno 1800.\n\n`5`: for Anno 2070.",
+          "type": "number",
+          "enum": [5, 7]
+        },
+        "ModID": {
+          "description": "Unique identifier of the mod.\n\nUse dashes and append the creator, e.g. \"modname-creatorname\".",
+          "type": "string"
+        },
+        "ModioResourceId": {
+          "description": "Mod.io #ID\nOptional",
+          "type": "number"
+        },
+        "Version": { "$ref": "#/definitions/Version" },
+        "Category": { "$ref": "#/definitions/ModName" },
+        "ModName": { "$ref": "#/definitions/ModName" },
+
+        "LoadAfterIds": { "$ref": "#/definitions/LoadAfterIds" },
+        "ModDependencies": { "$ref": "#/definitions/ModDependencies" },
+        "IncompatibleIds": { "$ref": "#/definitions/IncompatibleIds" },
+        "DeprecateIds": { "$ref": "#/definitions/DeprecateIds" },
+
+        "OptionalDependencies": { "$ref": "#/definitions/DevDependencies" },
+        "out": { "$ref": "#/definitions/DevTargetPath" },
+        "bundle": { "$ref": "#/definitions/DevBundle" },
+        "Development": { "$ref": "#/definitions/Development" },
+
+        "Description": { "$ref": "#/definitions/Description" },
+        "KnownIssues": { "$ref": "#/definitions/KnownIssues" },
+        "DLCDependencies": {
+          "type": [ "array", "null" ],
+          "items": {
+            "type": "object",
+            "description": "List of DLC dependencies of this mod\nOptional",
+            "properties": {
+              "DLC": {
+                "type": "string",
+                "enum": [ "SunkenTreasures", "Botanica", "ThePassage", "Anarchist", "Christmas", "SeatOfPower", "BrightHarvest", "LandOfLions", "AmusementPark", "CityLife", "Docklands", "Tourism", "Highlife", "VehicleSkins", "PedestrianZone", "VibrantCity", "SeedsOfChange", "EmpireOfTheSkies", "NewWorldRising", "SeasonalDecorations", "IndustryOrnaments", "OldTown", "DragonGarden", "Fiesta" ]
+              },
+              "Dependant": {
+                "type": "string",
+                "enum": [ "required", "partly", "atLeastOneRequired" ]
+              }
+            }
+          }
+        },
+        "GuidRanges": { "$ref": "#/definitions/GuidRanges" },
+        "CreatorName": { "$ref": "#/definitions/CreatorName" },
+        "CreatorContact": { "$ref": "#/definitions/CreatorContact" },
+        "Image": {
+          "description": "(Deprecated)\nBase64 encoded image string",
+          "type": [ "string", "null" ]
+        }
+      },
+      "required": [ "ModID", "Version", "Category", "ModName" ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Anno": {
+          "description": "8: for Anno 117.\n7: for Anno 1800.\n5: for Anno 2070.",
+          "markdownDescription": "`8`: for Anno 117.\n\n`7`: for Anno 1800.\n\n`5`: for Anno 2070.",
+          "type": "number",
+          "const": 8
+        },
+        "ModID": { "$ref": "#/definitions/StrictOwnModID" },
+        "Version": { "$ref": "#/definitions/Version" },
+        "Category": { "$ref": "#/definitions/ModName" },
+        "ModName": { "$ref": "#/definitions/ModName" },
+
+        "LoadAfterIds": { "$ref": "#/definitions/LoadAfterIds" },
+        "ModDependencies": { "$ref": "#/definitions/ModDependencies" },
+        "IncompatibleIds": { "$ref": "#/definitions/IncompatibleIds" },
+        "DeprecateIds": { "$ref": "#/definitions/DeprecateIds" },
+
+        "Dependencies": {
+          "type": "object",
+          "description": "Mod + DLC dependencies, loading order and incompatibities.",
+          "additionalProperties": false,
+          "properties": {
+            "Require": {
+              "description": "Mod and DLC dependencies required to use this mod",
+              "type": [ "array" ],
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/DlcID"
+                  },
+                  {
+                    "$ref": "#/definitions/ModID"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "additionalProperties": false,
+                      "oneOf": { "$ref": "#/definitions/ModOrDlcIDs" }
+                    }
+                  }
+                ]
+              }
+            },
+            "Optional": {
+              "description": "Mod and DLC that enable further content, but are not required.",
+              "type": [ "array" ],
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/DlcID"
+                  },
+                  {
+                    "$ref": "#/definitions/ModID"
+                  }
+                ]
+              }
+            },
+            "LoadAfter": {
+              "description": "Mods to load after.\n`*` for loading last is allowed.",
+              "type": [ "array" ],
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/ModID"
+                  },
+                  {
+                    "const": "*",
+                    "description": "Load after all other mods."
+                  }
+                ]
+              }
+            },
+            "Deprecate": {
+              "description": "Mod IDs to disable because this mod replaces its function.",
+              "type": [ "array" ],
+              "items": {
+                "$ref": "#/definitions/ModID"
+              }
+            }
+          }
+        },
+
+        "Development": { "$ref": "#/definitions/Development" },
+
+        "Difficulty": {
+          "description": "Define how the mod changes difficulty\n\"cheat\": e.g. no construction costs\n\"easier\": makes the game easier, e.g. reduced needs consumption\n\"unchanged\": is balanced similar as the vanilla game\n\"harder\": makes the game harder",
+          "markdownDescription": "Define how the mod changes difficulty\n\n- `cheat`: e.g. no construction costs\n- `easier`: makes the game easier, e.g. reduced needs consumption\n- `unchanged`: is balanced similar as the vanilla game\n- `harder`: makes the game harder",
+          "type": "string",
+          "enum": [ "cheat", "easier", "unchanged", "harder"]
+        },
+
+        "GameSetup": {
+          "type": "object",
+          "description": "Properties describing difficulty, supported game modes and savegame compatibility.",
+          "additionalProperties": false,
+          "properties": {
+            "RequiresNewGame": {
+              "description": "Set to `true` if the mod only works with a new savegame. For example like river slots.\nOptional. Default is `false`.",
+              "type": "boolean"
+            },
+            "SafeToRemove": {
+              "description": "Set to `true` if the mod can be removed from a savegame without leaving trails. For example construction menu reordering.\nOptional. Default is `false`.",
+              "type": "boolean"
+            },
+            "Campaign": {
+              "description": "Set to `true` if the mod can be used in the campaign without major issues.\nOptional. Default is `true`.",
+              "type": "boolean"
+            },
+            "Multiplayer": {
+              "description": "Set to `true` if the mod can be used in multiplayer games.\nOptional. Default is `true`.",
+              "type": "boolean"
+            }
+          }
+        },
+
+        "Scripts": {
+          "description": "Lua Scripts\nOptional",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Modules": {
+              "description": "Lua script files to be loaded.",
+              "type": "array",
+              "items": {
+                "description": "Path to Lua file. Use lower case, numbers, `-`, `_`, and `/` as separator. Use your own folder to avoid collection: `<creator-name>/name.lua`",
+                "markdownDescription": "Path to Lua file.\nUse lower case, numbers, `-`, `_`, and `/` as separator.\n\nUse your own folder to avoid collection: `<creator-name>/name.lua`",
+                "type": "string",
+                "pattern": "^([a-z0-9\\-_]+\\/)?[a-z0-9\\-_]+\\.lua$"
+              }
+            },
+            "Init": {
+              "description": "Executed after mod loading.",
+              "type": "string"
+            },
+            "Load": {
+              "description": "Executed after load of a save or new game.",
+              "type": "string"
+            },
+            "Unload": {
+              "description": "Executed on unload of the current game.",
+              "type": "string"
+            },
+            "Tick": {
+              "description": "Executed on meta game tick.",
+              "type": "string"
+            }
+          }
+        },
+
+        "Options": {
+          "description": "Options accessible in Patch ModOps.\nOptional",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "default": {
+                      "description": "Default to be used when there's no user choice yet. Quote numeric defaults as strings.",
+                      "type": [ "string", "boolean" ]
+                    }
+                  },
+                  "required": [ "default" ]
+                }
+              ]
+            }
+          }
+        },
+
+        "Description": { "$ref": "#/definitions/Description" },
+        "GuidRanges": { "$ref": "#/definitions/GuidRanges" },
+        "CreatorName": { "$ref": "#/definitions/CreatorName" },
+        "CreatorContact": { "$ref": "#/definitions/CreatorContact" },
+        "Custom": {
+          "description": "Area to add freeform information that is not validated.\nOptional",
+          "type": "object"
+        }
+      },
+      "required": [ "Anno", "ModID", "Version", "Difficulty", "Category", "ModName" ]
+    }
+  ],
+  "definitions": {
+    "ModName": {
+      "description": "Localized name for display `[Category] ModName`.",
+      "type": "object",
+      "properties": {
+        "English": { "type": [ "string", "null" ] },
+        "German": { "type": [ "string", "null" ] },
+        "Chinese": { "type": [ "string", "null" ] },
+        "French": { "type": [ "string", "null" ] },
+        "Italian": { "type": [ "string", "null" ] },
+        "Japanese": { "type": [ "string", "null" ]},
+        "Korean": { "type": [ "string", "null" ] },
+        "Polish": { "type": [ "string", "null" ] },
+        "Russian": { "type": [ "string", "null" ] },
+        "Spanish": { "type": [ "string", "null" ] },
+        "Taiwanese": { "type": [ "string", "null" ] }
+      },
+      "required": [ "English" ],
+      "additionalProperties": false
+    },
+    "Description": {
+      "description": "Localized description for display.",
+      "properties": {
+        "English": { "type": [ "string", "null" ] },
+        "German": { "type": [ "string", "null" ] },
+        "Chinese": { "type": [ "string", "null" ] },
+        "French": { "type": [ "string", "null" ] },
+        "Italian": { "type": [ "string", "null" ] },
+        "Japanese": { "type": [ "string", "null" ]},
+        "Korean": { "type": [ "string", "null" ] },
+        "Polish": { "type": [ "string", "null" ] },
+        "Russian": { "type": [ "string", "null" ] },
+        "Spanish": { "type": [ "string", "null" ] },
+        "Taiwanese": { "type": [ "string", "null" ] }
+      },
+      "required": [ "English" ],
+      "additionalProperties": false
+    },
+    "GuidRanges": {
+      "description": "GUID reservation names, or objects mapping GUIDs and GUID ranges to reservation names.",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "patternProperties": {
+              "^[0-9]+(-[0-9]+)?$": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "examples": [
+        [ "Taludas", { "1440224": "NewHorizons" }, { "1440000-1440224": "Lordys" } ]
+      ]
+    },
+    "CreatorName": {
+      "description": "Your name\nOptional",
+      "type": [ "string", "null" ]
+    },
+    "CreatorContact": {
+      "description": "A link to contact you, e.g. in case of bugs. Best use your GitHub repository.\nOptional",
+      "type": [ "string", "null" ]
+    },
+    "Version": {
+      "description": "Version `MAJOR.Minor.patch`\nMAJOR: increase when a new game is recommended. Use 0 if you don't guarantee not breaking save games.\nMinor: increase for feature additions.\npatch: bugfixes only.",
+      "type": "string",
+      "pattern": "^([0-9]+\\.)?[0-9]+\\.[0-9]+$"
+    },
+    "StrictOwnModID": {
+      "description": "Append your creator name to ensure a unique mod name, e.g. \"mod-name-creator\".",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]+(\\-[a-z0-9]+)*$"
+    },
+    "ModID": {
+      "description": "Mod ID",
+      "type": "string"
+    },
+    "DlcID": {
+      "description": "Select DLC or type Mod ID",
+      "type": "string",
+      "enum": [ "DLC 1", "DLC 2", "DLC 3" ]
+    },
+    "ModIDOrUrl": {
+      "description": "Mod ID or URL to Zip file.\nZip file: `bundle` the content as sub-mod, and use Zip file name as Mod ID.",
+      "type": "string"
+    },
+    "FolderOrUrl": {
+      "description": "Mod folder or URL to Zip file",
+      "type": "string"
+    },
+    "ModOrDlcIDs": { 
+      "type": "array",
+      "items": {
+        "anyOf": [
+          { 
+            "$ref": "#/definitions/DlcID"
+          },
+          { 
+            "$ref": "#/definitions/ModID"
+          }
+        ]
+      }
+    },
+    "LoadAfterIds": { 
+      "description": "List of mods that need to be loaded before - independent of being required.\nUse `*` to load after all mods - except those which also use `*`.\nOptional",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/ModID"
+      }
+    },
+    "ModDependencies": { 
+      "description": "List of mods that are required - independent of loading order.\nOptional",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/ModIDOrUrl"
+      }
+    },
+    "IncompatibleIds": { 
+      "description": "List of mods incompatible with this mod.\nOptional",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/ModID"
+      }
+    },
+    "DeprecateIds": { 
+      "description": "List of mods to disable.\nOptional",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/ModID"
+      }
+    },
+    "KnownIssues": { 
+      "description": "List of localized known issues.\nOptional",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/LocalizedText"
+      }
+    },
+    "LocalizedText": {
+      "type": [ "object", "null" ],
+      "additionalProperties": false,
+      "properties": {
+        "English": { "type": [ "string", "null" ] },
+        "German": { "type": [ "string", "null" ] },
+        "Chinese": { "type": [ "string", "null" ] },
+        "French": { "type": [ "string", "null" ] },
+        "Italian": { "type": [ "string", "null" ] },
+        "Japanese": { "type": [ "string", "null" ]},
+        "Korean": { "type": [ "string", "null" ] },
+        "Polish": { "type": [ "string", "null" ] },
+        "Russian": { "type": [ "string", "null" ] },
+        "Spanish": { "type": [ "string", "null" ] },
+        "Taiwanese": { "type": [ "string", "null" ] }
+      }
+    },
+    "Development": {
+      "type": "object",
+      "description": "Properties for development purposes.",
+      "additionalProperties": false,
+      "properties": {
+        "Dependencies": { "$ref": "#/definitions/DevDependencies" },
+        "DeployPath": { "$ref": "#/definitions/DevTargetPath" },
+        "Bundle": { "$ref": "#/definitions/DevBundle" }
+      }
+    },
+    "DevTargetPath": {
+      "description": "Development: Target path for mod deployment.\nDefault is `${annoMods}/${modName}`.",
+      "markdownDescription": "*Development*: Target path for mod deployment.\n\nDefault is `${annoMods}/${modName}`.\n\n[More about Deploy](https://anno-mods.github.io/vscode-anno/tools/deploy/)",
+      "type": "string"
+    },
+    "DevDependencies": {
+      "description": "Development: List of mods that should be loaded for patch error analysis and GUID references.",
+      "markdownDescription": "*Development*: List of mods that should be loaded for patch error analysis and GUID references.",
+      "type": [ "array", "null" ],
+      "items": {
+        "$ref": "#/definitions/ModID"
+      }
+    },
+    "DevBundle": {
+      "description": "Development: List of mods that should be included as a sub mod.",
+      "markdownDescription": "*Development:* List of mods that should be included as a sub mod.\n\n[More about Deploy](https://anno-mods.github.io/vscode-anno/tools/deploy/)",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/FolderOrUrl"
+      }
+    }
+  }
+}

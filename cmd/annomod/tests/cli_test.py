@@ -45,14 +45,14 @@ class CliTests(unittest.TestCase):
         self.assertEqual(capabilities['buildVersion'], 1)
         self.assertEqual(capabilities['buildZipVersion'], 1)
         self.assertEqual(set(capabilities['commands']),
-                         {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build'})
+                         {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build', 'check'})
         for name, game in capabilities['games'].items():
-            expected = {'patch', 'diff', 'show', 'build'}
+            expected = {'patch', 'diff', 'show', 'build', 'check'}
             if name != '2070': expected.add('index')
             self.assertEqual(set(game['commands']), expected)
 
     def test_help_for_every_command(self):
-        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'build'):
+        for command in ('patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'build', 'check'):
             with self.subTest(command=command):
                 result = self.run_cli(command, '--help')
                 self.assertEqual(result.returncode, 0, result.stderr)

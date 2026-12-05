@@ -54,6 +54,8 @@ such as unreadable targets or output-write failures, return a nonzero status.
 
 Use `annomod --version`, `annomod --capabilities` or `annomod <command> --help`.
 
+To check a whole mod without generating files, use [annomod check](annomod-check.md).
+
 ## Build and Deploy Mods
 
 ```sh

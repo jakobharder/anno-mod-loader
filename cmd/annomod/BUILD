@@ -12,7 +12,7 @@ cc_binary(
         ],
         "//conditions:default": [],
     }),
-    srcs = glob(["src/*.cc", "src/*.h"]),
+    srcs = glob(["src/*.cc", "src/*.h"]) + [":check-data"],
     local_defines = ["pugi=pugi8"],
     deps = [
         "//libs/modloader:interface",
@@ -153,4 +153,34 @@ py_test(
     args = ["$(location :annomod)"],
     data = [":annomod"] + glob(["tests/data/*"]),
     python_version = "PY3",
+)
+
+py_binary(
+    name = "embed-check-data",
+    srcs = ["embed_check_data.py"],
+    main = "embed_check_data.py",
+    python_version = "PY3",
+)
+
+genrule(
+    name = "check-data",
+    srcs = glob(["check_data/*.json"]),
+    outs = ["check_data.h"],
+    tools = [":embed-check-data"],
+    cmd = "$(location :embed-check-data) $@ $(SRCS)",
+)
+
+py_test(
+    name = "check-tests",
+    srcs = ["tests/check_test.py", "tests/rda_fixture.py"],
+    main = "tests/check_test.py",
+    imports = ["tests"],
+    args = ["$(location :annomod)", "$(location :check-curl-fixture)"],
+    data = [":annomod", ":check-curl-fixture", "check_data/1800.json", "check_data/117.json"],
+    python_version = "PY3",
+)
+
+cc_binary(
+    name = "check-curl-fixture",
+    srcs = ["tests/curl_fixture.cc"],
 )

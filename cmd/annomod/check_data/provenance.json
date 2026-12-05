@@ -1,0 +1,50 @@
+{
+  "vscodeCommit": "62cfcb26cb002ae4efb2d4a75e06f7a820d682bf",
+  "guidRanges": {
+    "117": {
+      "source": "https://github.com/anno-mods/GuidRanges/blob/4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7/117/guids.md",
+      "commit": "4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7",
+      "retrieved_at": "2026-12-04T08:30:32.708131+00:00",
+      "markdown_sha256": "62f685fb093606d170e9e951b8a5ba97ef2b93346c93f7062755c087ef5e652d",
+      "json_sha256": "6e995b64d44520b0eed9bae65fdeca0782d2e9a73386dac121f1041c00761bf7"
+    },
+    "1800": {
+      "source": "https://github.com/anno-mods/GuidRanges/blob/4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7/1800/guids.md",
+      "commit": "4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7",
+      "retrieved_at": "2026-12-04T08:34:42.399150+00:00",
+      "markdown_sha256": "d0b56f408a6c2a8366dcbe70003cf536dd9073233565a05da2d298bfae6651ee",
+      "json_sha256": "a705f3c48416651194b8876ea1fc23517a83cd56112f701c5f14e56839f9a884"
+    }
+  },
+  "files": {
+    "modinfo-schema.json": {
+      "source": "https://github.com/anno-mods/vscode-anno/blob/62cfcb26cb002ae4efb2d4a75e06f7a820d682bf/languages/modinfo-schema.json",
+      "sha256": "5111e310fca6a14fb3be2ba76a3635746f062fa92351f32116a1edd92315c802"
+    },
+    "modops7.json": {
+      "source": "https://github.com/anno-mods/vscode-anno/blob/62cfcb26cb002ae4efb2d4a75e06f7a820d682bf/src/languages/xml/modops/modops7.json",
+      "sha256": "9cd618bd7872bf0653462400e34e7a91304649b813c640f2fe6eb87eb6a7daf7"
+    },
+    "modops8.json": {
+      "source": "https://github.com/anno-mods/vscode-anno/blob/62cfcb26cb002ae4efb2d4a75e06f7a820d682bf/src/languages/xml/modops/modops8.json",
+      "sha256": "b6c9bfcf1ef5cd72a758d85cc9fb88f1f99cae36bbbef530c00af7d52d1d2e2e"
+    },
+    "issues7.json": {
+      "source": "https://github.com/anno-mods/vscode-anno/blob/62cfcb26cb002ae4efb2d4a75e06f7a820d682bf/src/languages/xml/diagnostics/issues7.json",
+      "sha256": "ec53fe25241e45cbbda6fef246a819312a610b0d9fac251a06427d30f17f6151"
+    },
+    "issues8.json": {
+      "source": "https://github.com/anno-mods/vscode-anno/blob/62cfcb26cb002ae4efb2d4a75e06f7a820d682bf/src/languages/xml/diagnostics/issues8.json",
+      "sha256": "5439d5b8a2f6f664980362f807e43f15ac8142faf77c01535fb67e1af4c4443e"
+    },
+    "1800.json": {
+      "source": "https://github.com/anno-mods/GuidRanges/blob/4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7/1800/guids.md",
+      "sha256": "a705f3c48416651194b8876ea1fc23517a83cd56112f701c5f14e56839f9a884"
+    },
+    "117.json": {
+      "source": "https://github.com/anno-mods/GuidRanges/blob/4493a56c8f4527d3ba8b7f10c43f9d945a5fb7e7/117/guids.md",
+      "sha256": "6e995b64d44520b0eed9bae65fdeca0782d2e9a73386dac121f1041c00761bf7"
+    }
+  },
+  "guidPolicySpecSha256": "8f457d46ae3c37ae2ab6dabd309c94f2e5d648c2a336a7cab40422064c23a12f"
+}

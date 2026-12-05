@@ -7,6 +7,7 @@
 #include "fc_command.h"
 #include "version.h"
 #include "build_command.h"
+#include "check_command.h"
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <filesystem>
@@ -37,6 +38,7 @@ void help(const std::string& command = "") {
     if (command.empty()) {
         std::cout << "annomod: Anno Mod Kit\n"
             "  annomod build <mod-folder|modinfo.json|glob>... [-o directory] [options]\n"
+            "  annomod check <mod-folder|modinfo.json>... [--rda path] [--json]\n"
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117|2070> <target> <patch> [options]\n"
@@ -49,6 +51,16 @@ void help(const std::string& command = "") {
             "Use annomod <command> --help for options.\n"
             "  --version       Tool version and embedded loader/parser versions\n"
             "  --capabilities  Machine-readable tool version, supported games and commands\n";
+    } else if (command == "check") {
+        std::cout << "annomod check <mod-folder|modinfo.json>... [options]\n"
+            "  --rda path              Game installation, RDA or extracted data; enables patch and GUID checks\n"
+            "  --game 1800|117|2070     Require metadata to match this game\n"
+            "  --mods directory        Search for required mods (repeatable)\n"
+            "  --nested none|author|all Include nested mods (default: all)\n"
+            "  --no-guidranges         Skip downloading and checking GUID registries\n"
+            "  --json                  Versioned diagnostics and coverage report on stdout\n"
+            "  --warnings-as-errors    Fail for warnings as well as errors\n"
+            "Writes diagnostics only; no patched files, conversions, caches or packages.\n";
     } else if (command == "build") {
         std::cout << "annomod build <mod-folder|modinfo.json|glob>... [options]\n"
             "  -o, --output directory   Mods destination root (default: ./out)\n"
@@ -111,10 +123,10 @@ int execute(int argc, const char** argv) {
                 std::cout << "Anno " << engine->game << ": loader " << engine->loaderVersion
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
-            const json gameCommands = {"patch", "diff", "show", "index", "build"};
-            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1},
-                {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}, {"2070", {{"commands", {"patch", "diff", "show", "build"}}}}}},
-                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build"}}}.dump() << '\n';
+            const json gameCommands = {"patch", "diff", "show", "index", "build", "check"};
+            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1}, {"checkVersion", 1},
+                {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}, {"2070", {{"commands", {"patch", "diff", "show", "build", "check"}}}}}},
+                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build", "check"}}}.dump() << '\n';
         }
         return 0;
     }
@@ -123,6 +135,7 @@ int execute(int argc, const char** argv) {
         help(command); return 0;
     }
     if (command == "rdp") return rdpCommand(argc - 2, argv + 2);
+    if (command == "check") return checkCommand(argc - 2, argv + 2);
     if (command == "build") return buildCommand(argc - 2, argv + 2);
     if (command == "fc") return fcCommand(argc - 2, argv + 2);
     const bool patch = command == "patch" || command == "diff" || command == "show";
