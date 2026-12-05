@@ -67,7 +67,7 @@ class CheckTests(unittest.TestCase):
     def check(self, *args, source=True):
         command = [BINARY, 'check', str(self.mod), '--json']
         if source: command += ['--rda', str(self.source)]
-        result = subprocess.run([*command, *map(str, args)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        result = subprocess.run([*command, *map(str, args)], cwd=self.root, capture_output=True, text=True, encoding='utf-8', timeout=30, env=self.env)
         self.assertEqual(result.stderr, '', result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report['formatVersion'], 1)
@@ -238,7 +238,7 @@ class CheckTests(unittest.TestCase):
         personal = {Path(d['file']).name: d['line'] for d in findings if d['code'] == 'guid-personal'}
         self.assertEqual(personal, {'assets.xml': 10, 'helper.include.xml': 3})
         creator = next(d for d in findings if d['code'] == 'creator-missing')
-        self.assertIn(str(self.patch.resolve()) + ':7', creator['details'])
+        self.assertIn(self.patch.resolve().as_posix() + ':7', creator['details'])
 
     def test_large_single_line_patch_finishes_with_static_coverage(self):
         self.info['CreatorName'] = 'dennish2602'
@@ -390,7 +390,7 @@ class CheckTests(unittest.TestCase):
                 findings = [d for d in report['diagnostics'] if d['code'] == 'creator-missing']
                 self.assertEqual(len(findings), 1)
                 self.assertEqual(findings[0]['message'], 'Missing CreatorName when adding assets')
-                self.assertIn(str(self.patch.resolve()), findings[0]['details'])
+                self.assertIn(self.patch.resolve().as_posix(), findings[0]['details'])
         self.assertFalse((self.registry / 'requests').exists())
 
     def test_creator_declaration_rule_does_not_exempt_vanilla_guids(self):
@@ -434,7 +434,7 @@ class CheckTests(unittest.TestCase):
         rda = self.root / 'config.rda'
         archive(rda, {PATHS['117']: VANILLA.encode(), 'data/custom.xml': b'<Root><Name>Original</Name></Root>'})
         self.write(self.mod / 'data/custom.xml', '<ModOps><ModOp Type="replace" Path="/Root/Name"><Name>Changed</Name></ModOp></ModOps>')
-        result = subprocess.run([BINARY, 'check', str(self.mod), '--json', '--rda', str(rda)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        result = subprocess.run([BINARY, 'check', str(self.mod), '--json', '--rda', str(rda)], cwd=self.root, capture_output=True, text=True, encoding='utf-8', timeout=30, env=self.env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)['summary']['checked'], 2)
 
@@ -479,7 +479,7 @@ class CheckTests(unittest.TestCase):
 
     def test_plain_output_goes_to_stderr_and_commands_do_not_publish_files(self):
         before = self.snapshot()
-        result = subprocess.run([BINARY, 'check', str(self.mod)], cwd=self.root, capture_output=True, text=True, timeout=30, env=self.env)
+        result = subprocess.run([BINARY, 'check', str(self.mod)], cwd=self.root, capture_output=True, text=True, encoding='utf-8', timeout=30, env=self.env)
         self.assertEqual(result.stdout, '')
         self.assertIn('some checks skipped', result.stderr)
         self.assertEqual(before, self.snapshot())
@@ -545,7 +545,7 @@ class CheckTests(unittest.TestCase):
         self.metadata()
         self.add_asset(1337473000)
         result = subprocess.run([str(standalone), 'check', str(self.mod), '--rda', str(self.source), '--no-guidranges', '--json'],
-                                cwd=standalone.parent, env=self.env, capture_output=True, text=True, timeout=30)
+                                cwd=standalone.parent, env=self.env, capture_output=True, text=True, encoding='utf-8', timeout=30)
         self.assertEqual(result.stderr, '')
         report = json.loads(result.stdout)
         self.assertEqual(result.returncode, 1, report)
@@ -742,7 +742,7 @@ class CheckTests(unittest.TestCase):
         for option in ('--prepatch', '-p', '--dependency-folder', '-d'):
             with self.subTest(option=option):
                 result = subprocess.run([BINARY, 'check', str(self.mod), option, str(self.root)],
-                                        cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+                                        cwd=self.root, env=self.env, capture_output=True, text=True, encoding='utf-8', timeout=30)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('Unknown check option: ' + option, result.stderr)
         self.assertFalse((self.registry / 'requests').exists())
@@ -804,7 +804,7 @@ class CheckTests(unittest.TestCase):
         status, report = self.check('--nested', 'none', child / 'modinfo.json')
         self.assertEqual(status, 0, report)
         self.assertEqual(report['summary']['checked'], 2)
-        self.assertEqual({d['file'] for d in report['diagnostics'] if d['code'] == 'path-format'}, {str(child)})
+        self.assertEqual({d['file'] for d in report['diagnostics'] if d['code'] == 'path-format'}, {child.as_posix()})
 
     def test_excluded_nested_metadata_errors_are_not_reported(self):
         self.info['CreatorName'] = 'Root Creator'
@@ -840,14 +840,14 @@ class CheckTests(unittest.TestCase):
             self.write(mod / 'modinfo.json', json.dumps({**self.info, 'ModID': name}))
             self.write(mod / PATHS['117'], PATCH)
         result = subprocess.run([BINARY, 'check', str(collection), '--nested', 'none', '--json', '--rda', str(self.source)],
-                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+                                cwd=self.root, env=self.env, capture_output=True, text=True, encoding='utf-8', timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         report = json.loads(result.stdout)
         self.assertEqual(report['summary']['checked'], 2)
 
     def test_invalid_nested_mode_is_rejected(self):
         result = subprocess.run([BINARY, 'check', str(self.mod), '--nested', 'invalid'],
-                                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
+                                cwd=self.root, env=self.env, capture_output=True, text=True, encoding='utf-8', timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('--nested must be none, author or all', result.stderr)
         self.assertFalse((self.registry / 'requests').exists())
