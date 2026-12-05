@@ -103,6 +103,7 @@ Local or URL dependencies in `Development.Bundle` (legacy `bundle`) are bundled.
 
 Patch, diff and show targets may use `archive.rda:game-relative/path` references.
 Do not combine an archive-qualified target with `--rda`.
+`--source` remains an alias for `--rda` in these commands.
 
 The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
 encrypted and memory-resident blocks. `extract`, `list`, `read` and `index` take
@@ -113,8 +114,12 @@ No extraction is needed before indexing.
 
 `list` reads archive directories without decompressing file contents. Paths use
 forward slashes; `--json` adds uncompressed sizes and source archive paths.
-A folder represents the effective tree: higher numbered archives override lower
-ones per file. When `config.rda` or numbered `zz_patchfiles_*.rda` archives are
+A folder represents the effective tree. If `file_h.db` or `file.db` is present beside
+the archives, its archive order and per-file deletion flags take precedence. Missing
+archives are skipped; unlisted archives follow the database entries in natural order.
+An invalid database fails the command rather than silently ignoring deletion flags.
+Without a database, higher numbered archives override lower ones per file.
+When `config.rda` or numbered `zz_patchfiles_*.rda` archives are
 present, only these archives supply Anno 117's `data/base/config/` namespace.
 Other folders merge all archives generically. `list`, `read`, `extract` and `index`
 use the same selection policy. Single archives always expose their own files.
@@ -123,8 +128,12 @@ use the same selection policy. Single archives always expose their own files.
 Globs match the complete path without case sensitivity: `*` matches within a
 segment, `?` matches one character, and `**` spans directories. Without filters,
 all files are included. Extraction preserves game-relative paths and overwrites
-matching destination files. Empty matches return an error. Unsafe archive paths
+matching destination files and removes matching files marked deleted in the database.
+Other destination files are preserved. Empty matches return an error. Unsafe archive paths
 and symlinks below the extraction destination are rejected.
+
+The database participates in source signatures and input-overwrite protection.
+Nested-container database entries (`container|member`) are not extracted separately.
 
 `read` accepts exactly one game-relative filename and writes its original bytes
 to stdout. Diagnostics go to stderr and errors return a nonzero exit status.

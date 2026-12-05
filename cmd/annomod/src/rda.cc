@@ -1,4 +1,5 @@
 #include "rda.h"
+#include "filedb.h"
 #include "nlohmann/json.hpp"
 #include <zlib.h>
 #include <algorithm>
@@ -187,6 +188,33 @@ Source::Source(const fs::path& path) : root(fs::absolute(path)) {
         const bool bAddon = key(b.parent_path().filename().u8string()) == "addondata";
         return aAddon != bAddon ? !aAddon : naturalLess(a, b);
     });
+    // A selected archive remains independent of its installation's database.
+    // For folders, prefer the game's archive table to filename heuristics.
+    auto databaseFolder = files.front().parent_path();
+    for (const auto* name : {"file_h.db", "file.db"}) if (fs::is_regular_file(databaseFolder / name)) {
+        databasePath = databaseFolder / name;
+        auto policy = readFileDbPolicy(databasePath);
+        deletedFiles = std::move(policy.deleted);
+        std::map<std::string, size_t> ranks;
+        for (size_t i = 0; i < policy.archives.size(); ++i) {
+            auto reference = fs::u8path(key(policy.archives[i]));
+            for (const auto& file : files) {
+                auto relative = key(file.lexically_relative(databaseFolder).generic_u8string());
+                auto installed = key(file.lexically_relative(databaseFolder.parent_path()).generic_u8string());
+                if (reference.generic_u8string() == relative || reference.generic_u8string() == installed ||
+                    reference.generic_u8string() == "maindata/" + relative)
+                    ranks[key(file.generic_u8string())] = i;
+            }
+        }
+        std::stable_sort(files.begin(), files.end(), [&](const fs::path& a, const fs::path& b) {
+            auto rank = [&](const fs::path& path) {
+                auto found = ranks.find(key(path.generic_u8string()));
+                return found == ranks.end() ? policy.archives.size() : found->second;
+            };
+            return rank(a) < rank(b);
+        });
+        break;
+    }
     for (const auto& file : files) archives.push_back(std::make_unique<Archive>(file));
 }
 bool Source::eligible(const Archive& archive, const std::string& normalizedPath) const {
@@ -200,6 +228,10 @@ void Source::loadDiskFiles() {
 }
 std::vector<char> Source::read(const std::string& path, bool optional) {
     auto normalized = key(safePath(path));
+    if (deletedFiles.count(normalized)) {
+        if (optional) return {};
+        throw std::runtime_error("Game data marks deleted: " + path);
+    }
     if (extracted) {
         auto actual = root / fs::u8path(safePath(path));
         if (!fs::is_regular_file(actual)) { loadDiskFiles(); auto found = diskFiles.find(normalized); if (found != diskFiles.end()) actual = found->second; }
@@ -224,16 +256,27 @@ std::vector<File> Source::list() {
         loadDiskFiles(); for (const auto& file : diskFiles)
             files[file.first] = {file.second.lexically_relative(root).generic_u8string(), file.second, fs::file_size(file.second)};
     } else for (const auto& archive : archives) for (const auto& file : archive->directory()) {
-        if (eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
+        if (!deletedFiles.count(file.first) && eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
     }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
+}
+std::vector<std::string> Source::deletions() {
+    std::set<std::string> paths;
+    for (const auto& [normalized, path] : deletedFiles) paths.insert(path);
+    // An older extraction may have used a different spelling of the same path.
+    if (!deletedFiles.empty()) for (const auto& archive : archives) for (const auto& [normalized, entry] : archive->directory())
+        if (deletedFiles.count(normalized)) paths.insert(entry.path);
+    return {paths.begin(), paths.end()};
 }
 std::vector<fs::path> Source::inputs() {
     std::vector<fs::path> result;
     if (extracted) {
         loadDiskFiles();
         for (const auto& file : diskFiles) result.push_back(file.second);
-    } else for (const auto& archive : archives) result.push_back(archive->filename);
+    } else {
+        for (const auto& archive : archives) result.push_back(archive->filename);
+        if (!databasePath.empty()) result.push_back(databasePath);
+    }
     return result;
 }
 std::string Source::signature(const std::vector<std::string>& required) {
@@ -249,7 +292,10 @@ std::string Source::signature(const std::vector<std::string>& required) {
             if (fs::is_regular_file(path)) add(path);
             else files.push_back({relative, "missing"});
         }
-    } else for (const auto& archive : archives) add(archive->filename);
+    } else {
+        for (const auto& archive : archives) add(archive->filename);
+        if (!databasePath.empty()) add(databasePath);
+    }
     return files.dump();
 }
 }

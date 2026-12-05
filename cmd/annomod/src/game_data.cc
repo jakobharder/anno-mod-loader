@@ -187,10 +187,13 @@ std::regex glob(std::string text) {
     }
     return std::regex(result + "$", std::regex::ECMAScript | std::regex::icase);
 }
-void write(const fs::path& path, const char* data, size_t size) {
+void safeOutput(const fs::path& path) {
     // Refuse symlink destinations and parents, including symlinks out of an extraction root.
     for (auto parent = fs::absolute(path); !parent.empty() && parent != parent.root_path(); parent = parent.parent_path())
         if (fs::is_symlink(fs::symlink_status(parent))) throw std::runtime_error("Refusing symlink output: " + parent.u8string());
+}
+void write(const fs::path& path, const char* data, size_t size) {
+    safeOutput(path);
     if (!path.parent_path().empty()) fs::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     if (!output || !output.write(data, static_cast<std::streamsize>(size))) throw std::runtime_error("Cannot write " + path.u8string());
@@ -325,8 +328,27 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
             else writeJson(output / "database.json", database);
         } else {
             json files = json::array(); size_t matches = 0;
+            const auto selected = [&](const std::string& path) {
+                return filters.empty() || std::any_of(filters.begin(), filters.end(), [&](const auto& filter) { return std::regex_match(path, filter); });
+            };
+            if (command == "extract") {
+                if (fs::exists(output) && !fs::is_directory(output)) throw std::runtime_error("Extraction output must be a directory");
+                const bool cleanExisting = fs::is_directory(output) && !fs::is_empty(output);
+                std::set<std::string> inputs;
+                for (const auto& input : source.inputs()) inputs.insert(key(fs::weakly_canonical(input).generic_u8string()));
+                for (const auto& path : source.deletions()) {
+                    if (!selected(path)) continue;
+                    ++matches;
+                    if (!cleanExisting) continue;
+                    auto target = (output / fs::u8path(safePath(path))).lexically_normal();
+                    safeOutput(target);
+                    if (inputs.count(key(target.generic_u8string()))) throw std::runtime_error("Cannot delete source file: " + target.u8string());
+                    if (fs::is_directory(target)) throw std::runtime_error("Refusing to delete directory: " + target.u8string());
+                    fs::remove(target);
+                }
+            }
             for (const auto& file : source.list()) {
-                if (!filters.empty() && std::none_of(filters.begin(), filters.end(), [&](const auto& filter) { return std::regex_match(file.path, filter); })) continue;
+                if (!selected(file.path)) continue;
                 ++matches;
                 if (command == "extract") { auto data = source.read(file.path); write(output / fs::u8path(safePath(file.path)), data.data(), data.size()); }
                 else if (asJson) files.push_back({{"path", file.path}, {"size", file.size}, {"archive", file.archive.u8string()}});

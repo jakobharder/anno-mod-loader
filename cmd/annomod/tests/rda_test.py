@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 import zlib
-from rda_fixture import archive
+from rda_fixture import archive, file_database
 
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 GAME = sys.argv.pop(1)
@@ -133,6 +133,124 @@ class RdaCommands(unittest.TestCase):
         self.assertEqual(self.call('read', self.root, 'data/a.txt').stdout, b'new')
         self.assertEqual(len(json.loads(self.call('list', self.root, '--filter', '**/a.txt', '--json').stdout)), 1)
         self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
+
+    def test_filedb_order_deletions_and_existing_extractions(self):
+        for hashed in (False, True):
+            for installation in (False, True):
+                with self.subTest(hashed=hashed, installation=installation):
+                    root = self.root/f'{hashed}-{installation}'
+                    folder = root/'maindata' if installation else root
+                    archive(folder/'a.rda', {'data/live.txt': b'database winner', 'DATA/Gone.txt': b'old', 'data/keep.bin': b'keep'})
+                    archive(folder/'z.rda', {'data/live.txt': b'filename winner', 'data/gone.txt': b'also old'})
+                    database = folder/('file_h.db' if hashed else 'file.db')
+                    file_database(database, ['maindata/z.rda', 'maindata/a.rda'],
+                                  {'data/live.txt': (1, 0), 'data/gone.txt': (1, 8)}, hashed)
+                    self.assertEqual(self.call('read', root, 'data/live.txt').stdout, b'database winner')
+                    self.call('read', root, 'DATA/GONE.TXT', ok=False)
+                    listed = json.loads(self.call('list', root, '--json').stdout)
+                    self.assertEqual({entry['path'] for entry in listed}, {'data/live.txt', 'data/keep.bin'})
+                    self.assertEqual(Path(next(entry['archive'] for entry in listed if entry['path'] == 'data/live.txt')).name, 'a.rda')
+                    out = root/'out'
+                    for path in ('data/gone.txt', 'DATA/Gone.txt', 'data/unrelated.txt'):
+                        target = out/path; target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(b'old extraction')
+                    self.call('extract', root, '-o', out)
+                    self.assertEqual((out/'data/live.txt').read_bytes(), b'database winner')
+                    self.assertFalse((out/'data/gone.txt').exists())
+                    self.assertFalse((out/'DATA/Gone.txt').exists())
+                    self.assertTrue((out/'data/unrelated.txt').exists())
+                    # Explicit archive selections ignore the neighboring database.
+                    self.assertEqual(self.call('read', folder/'a.rda', 'data/gone.txt').stdout, b'old')
+
+    def test_filedb_deletion_only_filters_and_output_safety(self):
+        archive(self.root/'a.rda', {'data/gone.txt': b'old', 'data/keep.bin': b'keep'})
+        file_database(self.root/'file_h.db', ['a.rda'], {'data/gone.txt': (0, 8)}, True)
+        out = self.root/'out'; target = out/'data/gone.txt'
+        target.parent.mkdir(parents=True); target.write_bytes(b'old')
+        self.call('extract', self.root, '--filter', '**/*.bin', '-o', out)
+        self.assertTrue(target.exists())
+        self.call('extract', self.root, '--filter', '**/*.txt', '-o', out)
+        self.assertFalse(target.exists())
+        target.mkdir()
+        self.call('extract', self.root, '--filter', '**/*.txt', '-o', out, ok=False)
+        self.assertTrue(target.is_dir())
+        target.rmdir()
+        outside = self.root/'outside.txt'; outside.write_bytes(b'outside')
+        target.symlink_to(outside)
+        self.call('extract', self.root, '--filter', '**/*.txt', '-o', out, ok=False)
+        self.assertEqual(outside.read_bytes(), b'outside')
+        target.unlink(); (out/'data/keep.bin').unlink(); target.parent.rmdir()
+        target.parent.symlink_to(self.root, target_is_directory=True)
+        self.call('extract', self.root, '--filter', '**/*.txt', '-o', out, ok=False)
+
+    def test_filedb_overrides_117_config_precedence_and_invalidates_index_cache(self):
+        relative = BASE+'/assets.xml'
+        archive(self.root/'config.rda', definitions())
+        updated = definitions()[relative].replace(b'A &amp; B', b'From database')
+        archive(self.root/'zz_patchfiles_300.rda', {relative: updated})
+        database = self.root/'file_h.db'
+        file_database(database, ['zz_patchfiles_300.rda', 'config.rda'], {}, True)
+        def index():
+            return json.loads(self.call('index', self.root, '-o', '-', '--cache', self.root/'cache').stdout)
+        self.assertEqual(index()['assets'][0]['name'], 'A & B')
+        file_database(database, ['config.rda', 'zz_patchfiles_300.rda'], {}, True)
+        self.assertEqual(index()['assets'][0]['name'], 'From database')
+        file_database(database, ['config.rda', 'zz_patchfiles_300.rda'], {relative: (1, 8)}, True)
+        self.call('index', self.root, '-o', '-', '--cache', self.root/'cache', ok=False)
+        self.assertFalse(any(entry['path'] == relative for entry in json.loads(self.call('list', self.root, '--json').stdout)))
+
+    def test_filedb_deleted_optional_texts_do_not_fall_back(self):
+        texts = 'data/base/config/gui/texts_english.xml' if GAME == '117' else 'data/config/gui/texts_english.xml'
+        files = definitions()
+        files[texts] = b'<TextExport><Texts><Text><GUID>42</GUID><Text>Old</Text></Text></Texts></TextExport>'
+        archive(self.root/'config.rda', files)
+        file_database(self.root/'file.db', ['config.rda'], {texts: (0, 8)})
+        database = json.loads(self.call('index', self.root, '-o', '-').stdout)
+        self.assertNotIn('42', database['texts'])
+
+    def test_filedb_and_archives_are_protected_from_deletion(self):
+        archive(self.root/'a.rda', {'data/live.txt': b'live'})
+        path = self.root/'file.db'
+        for target in ('file.db', 'FILE.DB', 'a.rda'):
+            file_database(path, ['a.rda'], {target: (0, 8)})
+            before = path.read_bytes()
+            self.call('extract', self.root, '--filter', target, '-o', self.root, ok=False)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(self.call('read', self.root/'a.rda', 'data/live.txt').stdout, b'live')
+
+    def test_invalid_filedb_fails_without_fallback_or_destination_changes(self):
+        archive(self.root/'a.rda', {'data/live.txt': b'live'})
+        database = self.root/'file.db'
+        for entries, files in [(['../escape.rda'], {}), (['a.rda'], {'../escape.txt': (0, 8)}),
+                               (['a.rda'], {'data/gone.txt': (2, 8)})]:
+            file_database(database, entries, files)
+            self.call('extract', self.root, '-o', self.root/'out', ok=False)
+            self.assertFalse((self.root/'out').exists())
+        database.write_bytes(b'broken')
+        self.call('list', self.root, ok=False)
+        file_database(database, ['a.rda'], {})
+        valid = database.read_bytes()
+        for damaged in (valid[:-1], struct.pack('<I', 0xffffffff) + valid[4:],
+                        valid[:-16] + struct.pack('<II', 0xffffffff, 0xffffffff) + valid[-8:]):
+            database.write_bytes(damaged)
+            self.call('extract', self.root, '-o', self.root/'out', ok=False)
+            self.assertFalse((self.root/'out').exists())
+
+    def test_patch_output_cannot_overwrite_filedb(self):
+        archive(self.root/'config.rda', definitions())
+        database = self.root/'file.db'
+        file_database(database, ['config.rda'], {})
+        before = database.read_bytes()
+        patch = self.root/'patch.xml'; patch.write_text('<ModOps/>')
+        result = subprocess.run([BINARY, 'patch', GAME, BASE+'/assets.xml', str(patch),
+                                 '--rda', str(self.root), '-o', str(database)], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(database.read_bytes(), before)
+
+    def test_filedb_missing_and_unlisted_archives(self):
+        archive(self.root/'a.rda', {'data/a.txt': b'base'})
+        archive(self.root/'custom.rda', {'data/a.txt': b'custom'})
+        file_database(self.root/'file.db', ['missing.rda', 'a.rda'], {})
+        self.assertEqual(self.call('read', self.root, 'data/a.txt').stdout, b'custom')
     def test_generic_config_paths_do_not_disappear_when_an_archive_is_added(self):
         relative = 'data/base/config/export/assets.xml'
         archive(self.root/'custom.rda', {relative: b'original'})

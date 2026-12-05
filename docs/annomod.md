@@ -6,7 +6,7 @@ Download the [tools bundle](./build-tools.md) and use `annomod <command> --help`
 ## Check Mods
 
 ```powershell
-annomod check C:\Mods\my-mod --rda "C:\Games\Anno 117" --mods C:\Mods
+annomod check "C:\anno\my-mod" --rda "C:\Games\Anno 117" --mods "C:\anno\mods"
 ```
 
 Pass a mod folder or `modinfo.json`/`modinfo.jsonc` file.
@@ -65,14 +65,13 @@ Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 Use `diff` to inspect a patch without starting the game:
 
 ```powershell
-annomod diff 117 data/base/config/export/assets.xml `
-  C:\Mods\my-mod\data\base\config\export\assets.xml `
-  --rda "C:\Games\Anno 117" --mod C:\Mods\my-mod
+annomod diff 117 "data/base/config/export/assets.xml" `
+  "C:\anno\my-mod\data\base\config\export\assets.xml" `
+  --rda "C:\Games\Anno 117" --mod "C:\anno\my-mod"
 ```
 
 The game argument selects the patch engine: `1800`, `117` or `2070`.
 Targets may be local files or game-relative paths with `--rda`.
-`--source` remains available as an alias for `--rda`.
 
 | Command | Result |
 | --- | --- |
@@ -108,37 +107,18 @@ annomod extract "C:\Games\Anno 117" -o "C:\anno\rda-117"
 
 For Anno 1800 or 2070, use that game's installation path instead.
 The source can also be a single RDA archive, a folder of archives, or extracted game data.
-No `--filter` is needed to extract everything.
 
-Archives are merged by filename in natural numeric order. For Anno 117, this places
-regular archives before `zz_patchfiles_*.rda`, with patch numbers in ascending order.
-All discovered patches contribute files; each path is extracted once using its latest version.
-For `data/base/config/`, Anno 117 uses only `config.rda` and numbered `zz_patchfiles_*.rda` archives.
-
-Matching destination files are overwritten, but unrelated existing files are not removed.
+Extraction overwrites matching output files and removes files marked deleted in the game's
+file database, when available. `--filter` limits both extraction and deletion to matching paths.
+Other existing files are preserved.
 Use a new, empty output folder for a clean extraction.
-
-## List, Read and Index Game Data
-
-These commands also take a positional source path. `index` takes the game version first:
-
-```powershell
-annomod list "C:\Games\Anno 117" --filter "**/*.xml"
-annomod read "C:\Games\Anno 117" data/base/config/export/assets.xml
-annomod index 117 "C:\Games\Anno 117" -o "C:\anno\index-117"
-```
-
-`list --json` includes file sizes and source archives. `read` writes the original file bytes
-to standard output. `index` writes `database.json`; use `-o -` to write JSON to standard output.
-`index` supports Anno 1800 and 117.
-For these commands and `extract`, `--source path` and `--rda path` remain available
-as alternatives to the positional source.
+See [archive selection rules](./annomod-development.md#archive-sources) for details.
 
 ## Build and Deploy Mods
 
 ```powershell
-annomod build C:\Workspace\my-mod --output C:\Mods
-annomod build C:\Workspace\my-mod --output C:\Mods --package "{name}-{version}.zip"
+annomod build "C:\anno\my-mod" --output "C:\anno\mods"
+annomod build "C:\anno\my-mod" --output "C:\anno\mods" --package "{name}-{version}.zip"
 ```
 
 Builds check modinfo, CreatorName, personal-use GUIDs and GuidRanges declarations

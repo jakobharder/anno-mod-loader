@@ -46,12 +46,15 @@ public:
     explicit Source(const fs::path& path);
     std::vector<char> read(const std::string& path, bool optional = false);
     std::vector<File> list();
+    std::vector<std::string> deletions();
     std::vector<fs::path> inputs();
     std::string signature(const std::vector<std::string>& paths);
 private:
     fs::path root;
     bool extracted = false;
     bool configNamespace = false;
+    fs::path databasePath;
+    std::map<std::string, std::string> deletedFiles;
     bool eligible(const Archive& archive, const std::string& normalizedPath) const;
     std::vector<std::unique_ptr<Archive>> archives;
     std::map<std::string, fs::path> diskFiles;
