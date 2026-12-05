@@ -27,7 +27,7 @@ class BuildGlobs(unittest.TestCase):
     def build(self, pattern, files, jsonc=False):
         for name in files:
             self.write(name, name)
-        config = {'ModID': 'glob-test', 'Category': {'English': 'Test'},
+        config = {'ModID': 'glob-test', 'Version': '1.0.0', 'Category': {'English': 'Test'},
                   'ModName': {'English': 'Glob'}, 'converter': [
                       {'action': 'static', 'pattern': pattern}, {'action': 'modinfo'}]}
         text = json.dumps(config)
@@ -106,7 +106,7 @@ class BuildGlobs(unittest.TestCase):
             location = self.root / 'mods' / folder
             location.mkdir(parents=True)
             (location / ('modinfo.' + extension)).write_text(json.dumps({
-                'ModID': folder, 'Category': {'English': 'Test'}, 'ModName': {'English': folder},
+                'ModID': folder, 'Version': '1.0.0', 'Category': {'English': 'Test'}, 'ModName': {'English': folder},
                 'converter': [{'action': 'modinfo'}]}))
         result = subprocess.run([BINARY, 'build', 'mods/**/modinfo.{json,jsonc}', '--output', str(self.output)],
                                 cwd=self.root, capture_output=True, text=True, timeout=30)
@@ -118,7 +118,7 @@ class BuildGlobs(unittest.TestCase):
         for pattern in ('data/[abc', 'data/{a,b', 'data/!(abc', 'data/[z-a].txt'):
             with self.subTest(pattern=pattern):
                 metadata = self.write('modinfo.json', json.dumps({
-                    'ModID': 'glob-test', 'Category': {'English': 'Test'}, 'ModName': {'English': 'Glob'},
+                    'ModID': 'glob-test', 'Version': '1.0.0', 'Category': {'English': 'Test'}, 'ModName': {'English': 'Glob'},
                     'converter': [{'action': 'static', 'pattern': pattern}]}))
                 result = subprocess.run([BINARY, 'build', str(metadata), '--output', str(self.output)],
                                         cwd=self.root, capture_output=True, text=True, timeout=30)

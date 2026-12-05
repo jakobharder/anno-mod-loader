@@ -197,7 +197,7 @@ Optional metadata fields:
 
 Field | Format
 --- | ---
-`CreatorName` | Creator name as a string.
+`CreatorName` | Creator name as a string. Required for `Asset` declarations with a `GUID` and either `Template` or `BaseAssetGUID`.
 `CreatorContact` | Contact link as a string, e.g. a repository URL.
 `KnownIssues` | Array of localized text objects, e.g. `[ { "English": "Known issue." } ]`. {{a1800}}
 `DLCDependencies` | Array of objects with `DLC` and `Dependant` fields. Use auto-completion for DLC names; `Dependant` accepts `required`, `partly`, or `atLeastOneRequired`. {{a1800}}

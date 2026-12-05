@@ -65,7 +65,8 @@ class BuildZips(unittest.TestCase):
         first = self.mod()
         second = self.mod(source=self.root / 'mods/second', ModID='second-mod', Version='2.0.0-beta.1',
                           ModName={'English': 'Second (Jakob)'})
-        self.build('--package', '{id}-{name}-{version}.zip', inputs=[first, second])
+        # Packaging can use prerelease labels when quality checks are opted out.
+        self.build('--no-checks', '--package', '{id}-{name}-{version}.zip', inputs=[first, second])
         expected = {'main-mod-Example-1.2.3.zip': 'main-mod',
                     'second-mod-Second-2.0.0-beta.1.zip': 'second-mod'}
         self.assertEqual({path.name for path in self.output.glob('*.zip')}, set(expected))

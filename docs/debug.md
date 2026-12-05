@@ -12,7 +12,7 @@ It lists loading order, patch and dependency issues.
     <user documents>/Anno 1800/log/mod-loader.log
     ```
 
-To test a patch without starting the game, use [annomod](./annomod.md).
+To test a patch without starting the game, use [annomod](./annomod.md#test-patches).
 
 ??? tip "Use [Anno Modding Tools](https://anno-mods.github.io/vscode-anno/) for testing."
 

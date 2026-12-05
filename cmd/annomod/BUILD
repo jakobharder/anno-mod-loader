@@ -184,3 +184,12 @@ cc_binary(
     name = "check-curl-fixture",
     srcs = ["tests/curl_fixture.cc"],
 )
+
+py_test(
+    name = "build-checks-tests",
+    srcs = ["tests/build_checks_test.py"],
+    main = "tests/build_checks_test.py",
+    args = ["$(location :annomod)", "$(location :check-curl-fixture)"],
+    data = [":annomod", ":check-curl-fixture", "check_data/1800.json", "check_data/117.json"],
+    python_version = "PY3",
+)

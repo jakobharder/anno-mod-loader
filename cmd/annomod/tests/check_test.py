@@ -132,6 +132,126 @@ class CheckTests(unittest.TestCase):
         for value in ('ModID', 'Version', 'Unknown', 'Campaign', 'default', 'Modules'):
             self.assertIn(value, messages)
 
+    def test_unknown_metadata_properties_warn_without_disabling_checks(self):
+        self.info.update({'Extra': True, 'Dependencies': {'Incompatible': ['other-mod']}})
+        self.metadata()
+        status, report = self.check()
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['checked'], 1)
+        self.assertNotIn('metadata-invalid', self.codes(report))
+        warnings = [d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property']
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]['severity'], 'warning')
+        self.assertIn('Extra', warnings[0]['details'])
+        self.assertIn('Incompatible', warnings[0]['details'])
+        self.write(self.patch, '<ModOps><Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID></Standard></Values></Asset></ModOps>')
+        status, report = self.check(source=False)
+        self.assertEqual(status, 1, report)
+        self.assertIn('creator-missing', self.codes(report))
+
+    def test_invalid_known_values_remain_errors_with_additional_properties(self):
+        for field, value in [('Anno', 9), ('Anno', '8'), ('Version', 'invalid'), ('ModID', 'Invalid ID')]:
+            with self.subTest(field=field):
+                self.configure(**{field: value, 'Extra': True})
+                status, report = self.check(source=False)
+                self.assertEqual(status, 1, report)
+                self.assertIn('metadata-invalid', self.codes(report))
+
+    def test_shared_pools_creator_exception_matches_only_exact_mod_id(self):
+        self.configure('1800', ModID='shared-pools-and-definitions')
+        self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets"><Asset><Template>Text</Template><Values><Standard><GUID>2001000000</GUID></Standard></Values></Asset></ModOp></ModOps>')
+        status, report = self.check(source=False)
+        self.assertNotIn('creator-missing', self.codes(report))
+        self.assertIn('guid-personal', self.codes(report))
+        self.info['ModID'] = 'shared-pools-and-definitions-copy'
+        self.metadata()
+        self.assertIn('creator-missing', self.codes(self.check(source=False)[1]))
+
+    def test_dlc_declaration_problems_warn_without_disabling_other_checks(self):
+        self.configure('1800', DLCDependencies=[{'DLC': 'HighLife', 'Dependant': 'Required'}, 'Docklands'])
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        warning = next(d for d in report['diagnostics'] if d['code'] == 'metadata-dlc')
+        self.assertEqual(warning['severity'], 'warning')
+        self.assertIn('DLCDependencies', warning['details'])
+        self.assertNotIn('metadata-invalid', self.codes(report))
+        self.info['Version'] = 'invalid'
+        self.metadata()
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        self.assertIn('metadata-dlc', self.codes(report))
+        self.assertIn('metadata-invalid', self.codes(report))
+
+    def test_non_utf8_metadata_warns_and_json_output_remains_readable(self):
+        original = json.dumps({**self.info, 'ModName': {'English': 'Test', 'Chinese': '猫咪需求拓展'}}, ensure_ascii=False).encode('gbk')
+        metadata = self.mod / 'modinfo.json'
+        metadata.write_bytes(original)
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['errors'], 0)
+        self.assertFalse(report['summary']['operationalError'])
+        self.assertFalse(report['summary']['complete'])
+        self.assertNotIn('metadata-invalid', self.codes(report))
+        warning = next(d for d in report['diagnostics'] if d['code'] == 'metadata-encoding')
+        self.assertEqual(warning['severity'], 'warning')
+        self.assertEqual(warning['message'], 'Non-UTF-8 modinfo.json(c)')
+        self.assertIn('skipped', warning['details'])
+        self.assertEqual(metadata.read_bytes(), original)
+        self.assertEqual(self.check('--no-guidranges', '--warnings-as-errors', source=False)[0], 1)
+
+    def test_malformed_json_with_valid_utf8_remains_a_metadata_error(self):
+        self.write(self.mod / 'modinfo.json', '{"ModName": }')
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        self.assertIn('metadata-invalid', self.codes(report))
+        self.assertNotIn('metadata-encoding', self.codes(report))
+
+    def test_json_output_replaces_non_utf8_bytes_in_engine_diagnostics(self):
+        self.patch.write_bytes(b'<ModOps><ModOp Type="broken-\xff" Path="/Assets" /></ModOps>')
+        status, report = self.check('--no-guidranges')
+        self.assertEqual(status, 0, report)
+        finding = next(d for d in report['diagnostics'] if d['code'] == 'patch-diagnostic')
+        self.assertIn('broken-\ufffd', finding['details'])
+        self.assertEqual(report['summary']['checked'], 1)
+
+    def test_line_numbers_remain_correct_across_xml_and_guid_checks(self):
+        self.patch.write_bytes(('<?xml version="1.0" encoding="utf-8"?>\r\n'
+                                '<ModOps>\r\n'
+                                '<!-- ä -- invalid comment -->\r\n'
+                                '<ModOp/>\r\n'
+                                '<Include File="missing.xml"/>\r\n'
+                                '<ModOp Type="add" Path="/Assets">\r\n'
+                                '<Asset>\r\n'
+                                '<Template>Text</Template>\r\n'
+                                '<Values><Standard>\r\n'
+                                '<GUID>2001000000</GUID>\r\n'
+                                '</Standard></Values></Asset></ModOp>\r\n'
+                                '</ModOps>\r\n').encode('utf-8'))
+        helper = self.patch.parent / 'helper.include.xml'
+        self.write(helper, '<ModOps>\n<Asset><Values><Standard>\n<GUID>2001000001</GUID>\n</Standard></Values></Asset></ModOps>')
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        findings = report['diagnostics']
+        for code, line in [('xml-comment', 3), ('modop-type', 4), ('include-file', 5)]:
+            finding = next(d for d in findings if d['code'] == code)
+            self.assertEqual(finding['line'], line, finding)
+        personal = {Path(d['file']).name: d['line'] for d in findings if d['code'] == 'guid-personal'}
+        self.assertEqual(personal, {'assets.xml': 10, 'helper.include.xml': 3})
+        creator = next(d for d in findings if d['code'] == 'creator-missing')
+        self.assertIn(str(self.patch.resolve()) + ':7', creator['details'])
+
+    def test_large_single_line_patch_finishes_with_static_coverage(self):
+        self.info['CreatorName'] = 'dennish2602'
+        self.metadata()
+        asset = '<Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID><Name>' + 'x' * 64 + '</Name></Standard></Values></Asset>'
+        self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets">' + asset * 50000 + '</ModOp></ModOps>')
+        # The regular 30-second test timeout catches repeated whole-file line scans.
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['patches'], 1)
+        self.assertEqual(report['summary']['errors'], 0)
+        self.assertFalse(report['summary']['complete'])
+
     def test_jsonc_trailing_commas_and_duplicate_properties(self):
         text = json.dumps(self.info)
         self.write(self.mod / 'modinfo.json', '// comment\n' + text[:-1] + ',}')
@@ -224,8 +344,8 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(status, 0, report)
         self.assertNotIn('include-cycle', self.codes(report))
 
-    def add_asset(self, guid):
-        self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets"><Asset><Values><Standard><GUID>' + str(guid) + '</GUID></Standard></Values></Asset></ModOp></ModOps>')
+    def add_asset(self, guid, declaration=""):
+        self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets"><Asset>' + declaration + '<Values><Standard><GUID>' + str(guid) + '</GUID></Standard></Values></Asset></ModOp></ModOps>')
 
     def test_guid_creator_and_named_additional_reservation(self):
         self.info['CreatorName'] = 'Dennish2602 (annotation [nested])'
@@ -261,13 +381,54 @@ class CheckTests(unittest.TestCase):
                 self.add_asset(guid)
                 self.assertIn(code, self.codes(self.check()[1]))
 
-    def test_creator_required_only_for_new_definitions_and_vanilla_is_exempt(self):
-        self.add_asset(1337473000)
-        self.assertIn('creator-missing', self.codes(self.check()[1]))
-        self.write(self.source / PATHS['117'], VANILLA.replace('42', '1337473000'))
-        self.assertNotIn('creator-missing', self.codes(self.check()[1]))
-        self.assertNotIn('guid-ownership', self.codes(self.check()[1]))
-        self.assertNotIn('guid-ownership', self.codes(self.check(source=False)[1]))
+    def test_creator_required_for_asset_declarations_without_game_data(self):
+        for declaration in ('<Template>Text</Template>', '<BaseAssetGUID>42</BaseAssetGUID>'):
+            with self.subTest(declaration=declaration):
+                self.add_asset(1337473000, declaration)
+                status, report = self.check('--no-guidranges', source=False)
+                self.assertEqual(status, 1, report)
+                findings = [d for d in report['diagnostics'] if d['code'] == 'creator-missing']
+                self.assertEqual(len(findings), 1)
+                self.assertEqual(findings[0]['message'], 'Missing CreatorName when adding assets')
+                self.assertIn(str(self.patch.resolve()), findings[0]['details'])
+        self.assertFalse((self.registry / 'requests').exists())
+
+    def test_creator_declaration_rule_does_not_exempt_vanilla_guids(self):
+        self.add_asset(42, '<Template>Text</Template>')
+        status, report = self.check()
+        self.assertEqual(status, 1, report)
+        self.assertIn('creator-missing', self.codes(report))
+        self.assertNotIn('guid-ownership', self.codes(report))
+
+    def test_creator_is_optional_for_partial_assets_and_references(self):
+        for asset in ('<Asset><Values><Standard><GUID>42</GUID></Standard></Values></Asset>',
+                      '<Asset><Template>Text</Template></Asset>',
+                      '<Asset><BaseAssetGUID>42</BaseAssetGUID></Asset>'):
+            with self.subTest(asset=asset):
+                self.write(self.patch, '<ModOps><ModOp Type="add" Path="/Assets">' + asset + '</ModOp></ModOps>')
+                status, report = self.check('--no-guidranges', source=False)
+                self.assertEqual(status, 0, report)
+                self.assertNotIn('creator-missing', self.codes(report))
+
+    def test_creator_declarations_in_includes_use_the_owning_mod_metadata(self):
+        self.write(self.patch, '<ModOps><Include File="/helper.txt"/></ModOps>')
+        self.write(self.mod / 'helper.txt', '<ModOps><Asset><Template>Text</Template><Values><Standard><GUID>[computed]</GUID></Standard></Values></Asset></ModOps>')
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        finding = next(d for d in report['diagnostics'] if d['code'] == 'creator-missing')
+        self.assertIn('helper.txt', finding['details'])
+        self.info['CreatorName'] = 'Actual Creator'
+        self.metadata()
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        self.assertNotIn('creator-missing', self.codes(report))
+
+    def test_creator_declaration_rule_runs_even_when_registry_download_fails(self):
+        self.add_asset(1337473000, '<Template>Text</Template>')
+        (self.registry / '117.md').unlink()
+        status, report = self.check(source=False)
+        self.assertEqual(status, 2, report)
+        self.assertIn('creator-missing', self.codes(report))
 
     def test_archive_source_and_multiple_patches(self):
         rda = self.root / 'config.rda'
@@ -323,18 +484,74 @@ class CheckTests(unittest.TestCase):
         self.assertIn('some checks skipped', result.stderr)
         self.assertEqual(before, self.snapshot())
 
-    def test_no_guidranges_never_downloads_or_checks_reservations(self):
+    def test_no_guidranges_uses_embedded_snapshot_without_downloads(self):
         self.info.update(CreatorName='Someone Else', GuidRanges=['Not Registered'])
         self.metadata()
         self.add_asset(2001000000)
         (self.registry / '117.md').unlink()
         status, report = self.check('--no-guidranges')
-        self.assertEqual(status, 0, report)
-        self.assertEqual(report['summary']['errors'], 0)
+        self.assertEqual(status, 1, report)
+        self.assertIn('guid-personal', self.codes(report))
+        self.assertNotIn('guid-declaration', self.codes(report))
         self.assertFalse(report['summary']['complete'])
-        self.assertIn('guid-skipped', self.codes(report))
         self.assertFalse((self.registry / 'requests').exists())
-        self.assertEqual(report['rules']['guidRanges'], {})
+        policy = report['rules']['guidRanges']['117']
+        self.assertEqual(policy['mode'], 'bundled')
+        self.assertIn('commit', policy)
+        self.assertTrue(policy['snapshot']['ranges'])
+
+    def test_offline_snapshot_respects_known_ownership_and_explicit_authorization(self):
+        self.info.update(CreatorName='Someone Else')
+        self.metadata()
+        self.add_asset(1337473000)
+        status, report = self.check('--no-guidranges')
+        self.assertEqual(status, 1, report)
+        self.assertIn('guid-ownership', self.codes(report))
+        self.info['GuidRanges'] = ['dennish2602']
+        self.metadata()
+        self.assertEqual(self.check('--no-guidranges')[0], 0)
+        self.info['GuidRanges'] = [{'1337473000': 'Someone Else'}]
+        self.metadata()
+        self.assertIn('guid-declaration', self.codes(self.check('--no-guidranges')[1]))
+        self.assertFalse((self.registry / 'requests').exists())
+
+    def test_offline_snapshot_does_not_reject_absent_ranges_or_legacy_registrations(self):
+        self.info.update(CreatorName='New Creator', GuidRanges=['New Creator', {'3000000000-3000000099': 'New Creator'}])
+        self.metadata()
+        for guid in (1337476000, 3000000000):
+            with self.subTest(guid=guid):
+                self.add_asset(guid)
+                status, report = self.check('--no-guidranges')
+                self.assertEqual(status, 0, report)
+                self.assertFalse(self.codes(report) & {'guid-unregistered', 'guid-invalid', 'guid-declaration'})
+        self.assertFalse((self.registry / 'requests').exists())
+
+    def test_offline_snapshot_allows_unknown_extensions_but_rejects_known_conflicts(self):
+        self.info['GuidRanges'] = [{'1337475999-1337476000': 'Sabunata'}]
+        self.metadata()
+        self.assertEqual(self.check('--no-guidranges')[0], 0)
+        self.info['GuidRanges'] = [{'1337475999-1337476000': 'New Creator'}]
+        self.metadata()
+        self.assertIn('guid-declaration', self.codes(self.check('--no-guidranges')[1]))
+        self.info['GuidRanges'] = [{'20-10': 'New Creator'}]
+        self.metadata()
+        self.assertIn('guid-declaration', self.codes(self.check('--no-guidranges')[1]))
+
+    def test_standalone_executable_embeds_schemas_and_guid_ranges(self):
+        standalone = self.root / 'standalone' / Path(BINARY).name
+        standalone.parent.mkdir()
+        shutil.copy2(BINARY, standalone)
+        self.info.update(CreatorName='Someone Else', Extra=True)
+        self.metadata()
+        self.add_asset(1337473000)
+        result = subprocess.run([str(standalone), 'check', str(self.mod), '--rda', str(self.source), '--no-guidranges', '--json'],
+                                cwd=standalone.parent, env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.stderr, '')
+        report = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 1, report)
+        self.assertIn('metadata-unknown-property', self.codes(report))
+        self.assertIn('guid-ownership', self.codes(report))
+        self.assertFalse((self.registry / 'requests').exists())
 
     def test_download_failure_is_operational_and_has_no_snapshot_fallback(self):
         self.info['CreatorName'] = 'dennish2602'

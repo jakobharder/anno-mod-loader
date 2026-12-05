@@ -2,6 +2,24 @@
 #include <algorithm>
 
 namespace annocheck {
+void checkCreatorName(const Module& mod, const std::map<fs::path, std::string>& xml, Report& report) {
+    if (!mod.valid) return;
+    // Legacy shared content intentionally has no single CreatorName.
+    if (mod.id == "shared-pools-and-definitions") return;
+    if (mod.info.contains("CreatorName") && mod.info["CreatorName"].is_string() &&
+        !creatorKey(mod.info["CreatorName"]).empty()) return;
+    std::string details;
+    for (const auto& [file, text] : xml) {
+        pugi::xml_document doc;
+        if (!doc.load_buffer(text.data(), text.size(), pugi::parse_default | pugi::parse_fragment)) continue;
+        for (auto asset : doc.select_nodes("//Asset[Values/Standard/GUID][Template or BaseAssetGUID]")) {
+            if (!details.empty()) details += "\n";
+            details += file.generic_u8string() + ":" + std::to_string(report.lineAt(file, text, asset.node().offset_debug()));
+        }
+    }
+    if (!details.empty()) report.add("creator-missing", "error", mod.metadata, 1,
+        "Asset declarations with GUID and Template or BaseAssetGUID require CreatorName:\n" + details);
+}
 void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
               const std::string& text, Report& report) {
     const auto& definitions = rules()[mod.game == "1800" ? "modops7" : "modops8"];
@@ -9,9 +27,8 @@ void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
     const auto isPatch = std::string_view(root.name()) == "ModOps";
     const auto visit = [&](const auto& self, pugi::xml_node node, bool operation) -> void {
         const auto name = std::string{node.name()};
-        const auto line = lineAt(text, node.offset_debug());
         auto add = [&](const std::string& code, const std::string& level, const std::string& message) {
-            report.add(code, level, file, line, message);
+            report.add(code, level, file, report.lineAt(file, text, node.offset_debug()), message);
         };
         if (node.type() == pugi::node_comment) {
             if (std::string{node.value()}.find("--") != std::string::npos)

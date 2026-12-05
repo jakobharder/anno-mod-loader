@@ -38,6 +38,8 @@ class BuildTests(unittest.TestCase):
                     'Category': {'English': 'Test'}, 'ModName': {'English': 'Example'},
                     'converter': [{'action': 'static', 'pattern': 'data/**/*'}, {'action': 'modinfo'}]}
         metadata.update(options)
+        if metadata['Anno'] == 8:
+            metadata.setdefault('Difficulty', 'unchanged')
         self.write('README.md', '# Mod\n\n## ' + metadata['Version'] + '\n\nRelease notes.\n', source)
         return self.write('modinfo.json', json.dumps(metadata), source)
 
@@ -191,7 +193,8 @@ class BuildTests(unittest.TestCase):
         values = json.loads((self.source / 'modinfo.json').read_text())
         del values['Version']
         self.write('modinfo.json', json.dumps(values))
-        self.build()
+        self.build(succeeds=False)
+        self.build('--no-checks')
         self.assertFalse(list(self.output.glob('*.zip')))
 
     def test_release_metadata_strips_build_settings_fills_languages_and_embeds_image(self):
@@ -423,7 +426,7 @@ class BuildTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('curl'), 'HTTP bundles require curl')
     def test_http_bundle_extraction_deduplication_and_dependency_normalization_both_games(self):
         directory, origin, requests = self.serve()
-        archive = self.zip_bytes({'Downloaded Name/modinfo.json': json.dumps({'ModID': 'shared'}),
+        archive = self.zip_bytes({'Downloaded Name/modinfo.json': json.dumps({'ModID': 'shared', 'Version': '1.0.0', 'Category': {'English': 'Shared'}, 'ModName': {'English': 'Shared'}}),
                                   'Downloaded Name/data/value.txt': 'bundle payload'})
         (directory / 'shared.zip').write_bytes(archive)
         url = origin + '/shared.zip'

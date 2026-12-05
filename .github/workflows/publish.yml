@@ -86,6 +86,7 @@ jobs:
           python3 cmd/annomod/tests/cli_test.py "$RUNNER_TEMP/annomod"
           c++ -std=c++17 cmd/annomod/tests/curl_fixture.cc -o "$RUNNER_TEMP/check-curl-fixture"
           python3 cmd/annomod/tests/check_test.py "$RUNNER_TEMP/annomod" "$RUNNER_TEMP/check-curl-fixture"
+          python3 cmd/annomod/tests/build_checks_test.py "$RUNNER_TEMP/annomod" "$RUNNER_TEMP/check-curl-fixture"
           python3 cmd/annomod/tests/anno2070_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/archive_target_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/build_test.py "$RUNNER_TEMP/annomod"

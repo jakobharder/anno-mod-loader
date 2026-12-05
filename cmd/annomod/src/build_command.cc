@@ -1,10 +1,12 @@
 #include "build_command.h"
+#include "check.h"
 #include "libs/annobuild/build.h"
 #include <set>
 #include <stdexcept>
 
 int buildCommand(int argc, const char** argv) {
     annobuild::Request request;
+    bool noChecks = false, noGuidRanges = false;
     bool literal = false; std::set<std::string> supplied;
     for (int i = 0; i < argc; ++i) {
         std::string arg = argv[i];
@@ -21,6 +23,8 @@ int buildCommand(int argc, const char** argv) {
         else if (arg == "--annotex") request.annotex = value("annotex");
         else if (arg == "--cancel-file") request.cancelFile = value("cancel-file");
         else if (arg == "--package") request.packageTemplate = value("package").u8string();
+        else if (arg == "--no-checks") noChecks = true;
+        else if (arg == "--no-guidranges") noGuidRanges = true;
         else if (arg == "--force") request.force = true;
         else if (arg == "--allow-empty") request.allowEmpty = true;
         else if (arg == "--list-inputs") request.listInputs = true;
@@ -28,5 +32,6 @@ int buildCommand(int argc, const char** argv) {
         else if (!arg.empty() && arg[0] == '-') throw std::runtime_error("Unknown build option: " + arg);
         else request.inputs.push_back(arg);
     }
+    if (!noChecks) request.validate = annocheck::buildValidator(!noGuidRanges);
     annobuild::build(request); return 0;
 }

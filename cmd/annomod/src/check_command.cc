@@ -10,12 +10,20 @@
 #include <stdexcept>
 
 namespace annocheck {
+size_t Report::lineAt(const fs::path& file, const std::string& text, ptrdiff_t offset) {
+    // Source bytes remain unchanged during a check. Build an index only when a diagnostic needs it.
+    auto [entry, added] = lineBreaks.try_emplace(file);
+    if (added) for (size_t i = 0; i < text.size(); ++i)
+        if (text[i] == '\n') entry->second.push_back(i);
+    const auto position = std::min(text.size(), static_cast<size_t>(std::max<ptrdiff_t>(offset, 0)));
+    return 1 + (std::lower_bound(entry->second.begin(), entry->second.end(), position) - entry->second.begin());
+}
 void Report::add(const std::string& code, const std::string& severity, const fs::path& file,
                  size_t line, const std::string& message) {
     static const std::map<std::string, std::string> messages{
         {"guid-invalid", "Literal asset GUID outside the safe range without a registered reservation"},
         {"guid-personal", "Personal-use asset GUID definition (2001000000–2001009999)"},
-        {"creator-missing", "Missing CreatorName when adding non-vanilla assets"},
+        {"creator-missing", "Missing CreatorName when adding assets"},
         {"guid-declaration", "Invalid GuidRanges declaration"},
         {"guid-unregistered", "Unregistered new asset GUID"},
         {"guid-ownership", "New asset GUID outside CreatorName and declared GuidRanges reservations"},
@@ -25,7 +33,10 @@ void Report::add(const std::string& code, const std::string& severity, const fs:
         {"include-file", "Broken include"}, {"include-path", "Broken include"}, {"include-cycle", "Broken include"},
     };
     auto title = message;
-    if (code.rfind("metadata-", 0) == 0) title = "Missing or invalid modinfo.json(c)";
+    if (code == "metadata-encoding") title = "Non-UTF-8 modinfo.json(c)";
+    else if (code == "metadata-dlc") title = "Invalid DLC declaration";
+    else if (code == "metadata-unknown-property") title = "Unknown properties in modinfo.json(c)";
+    else if (code.rfind("metadata-", 0) == 0) title = "Missing or invalid modinfo.json(c)";
     else if (auto found = messages.find(code); found != messages.end()) title = found->second;
     else if (code == "patch-diagnostic") {
         // Both engines retain these diagnostic phrases; 1800's engine is frozen.
@@ -62,48 +73,6 @@ bool resource(const fs::path& relative) {
 }
 std::string assetsPath(const std::string& game) {
     return game == "117" ? "data/base/config/export/assets.xml" : game == "2070" ? "data/config/game/assets.xml" : "data/config/export/main/asset/assets.xml";
-}
-void metadata(Module& mod, Report& report, const std::string& forcedGame, bool guidRanges) {
-    const auto before = report.diagnostics.size();
-    std::vector<std::set<std::string>> keys;
-    try { mod.info = annobuild::readJson(mod.metadata, [&](int, Json::parse_event_t event, Json& value) {
-        if (event == Json::parse_event_t::object_start) keys.emplace_back();
-        else if (event == Json::parse_event_t::object_end) keys.pop_back();
-        else if (event == Json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second)
-            report.add("metadata-duplicate-key", "error", mod.metadata, 1, "Duplicate JSON property: " + value.get<std::string>());
-        return true;
-    }); }
-    catch (const std::exception& error) { report.add("metadata-json", "error", mod.metadata, 1, error.what()); return; }
-    if (!mod.info.is_object()) { report.add("metadata-schema", "error", mod.metadata, 1, "Expected a metadata object."); return; }
-    auto anno = mod.info.value("Anno", Json(7));
-    if (anno == 7) mod.game = "1800";
-    else if (anno == 8) mod.game = "117";
-    else if (anno == 5) mod.game = "2070";
-    else { report.add("metadata-game", "error", mod.metadata, 1, "Anno must be integer 5, 7 or 8."); return; }
-    if (!anno.is_number_integer()) { report.add("metadata-game", "error", mod.metadata, 1, "Anno must be an integer."); return; }
-    if (!forcedGame.empty() && mod.game != forcedGame) {
-        report.add("metadata-game", "error", mod.metadata, 1, "Metadata game does not match --game " + forcedGame + "."); return;
-    }
-    if (mod.info.contains("ModID") && mod.info["ModID"].is_string()) mod.id = mod.info["ModID"];
-    const auto& schema = rules()["modinfo-schema"];
-    std::vector<std::string> errors;
-    // Choose the game branch explicitly for useful errors rather than oneOf noise.
-    auto checkedInfo = mod.info;
-    if (!guidRanges) checkedInfo.erase("GuidRanges");
-    checkSchema(checkedInfo, schema["oneOf"][mod.game == "117" ? 1 : 0], schema["definitions"], "$", errors);
-    for (const auto& error : errors) report.add("metadata-schema", "error", mod.metadata, 1, error);
-    if (mod.id.find_first_not_of(" \t\r\n") == std::string::npos)
-        report.add("metadata-id", "error", mod.metadata, 1, "ModID must not be empty.");
-    if (mod.game == "2070") {
-        if (!mod.info.contains("Anno")) report.add("metadata-game", "error", mod.metadata, 1, "Anno: 5 is mandatory for 2070.");
-        if (!mod.info.contains("Version") || !mod.info["Version"].is_string() ||
-            !std::regex_match(mod.info["Version"].get<std::string>(), std::regex(R"([0-9]+\.[0-9]+\.[0-9]+)")))
-            report.add("metadata-version", "error", mod.metadata, 1, "2070 requires Version in MAJOR.Minor.patch format.");
-        for (const auto* key : {"ModDependencies", "Dependencies", "LoadAfterIds"})
-            if (mod.info.contains(key) && !mod.info[key].is_null() && !mod.info[key].empty())
-                report.add("metadata-unsupported", "error", mod.metadata, 1, "2070 does not support " + std::string{key} + ".");
-    }
-    mod.valid = errors.empty() && !mod.id.empty() && report.diagnostics.size() == before;
 }
 std::vector<std::string> dependencies(const Module& mod) {
     std::vector<std::string> result;
@@ -226,12 +195,8 @@ int checkCommand(int argc, const char** argv) {
     std::map<std::string, std::vector<fs::path>> identities;
     for (auto& [root, mod] : modules) {
         Report details;
-        metadata(mod, details, mod.checked ? game : "", guidRanges);
-        if (mod.checked && !details.diagnostics.empty()) {
-            std::string message = "Invalid modinfo:";
-            for (const auto& diagnostic : details.diagnostics) message += "\n" + diagnostic.value("details", diagnostic["message"].get<std::string>());
-            report.add("metadata-invalid", "error", mod.metadata, 1, message);
-        }
+        checkMetadata(mod, details, mod.checked ? game : "");
+        if (mod.checked) reportMetadata(mod, details, report);
         if (mod.valid) identities[mod.id].push_back(root);
     }
     std::unique_ptr<gamedata::Source> source;
@@ -286,7 +251,7 @@ int checkCommand(int argc, const char** argv) {
             pugi::xml_document doc;
             auto parsed = doc.load_buffer(text.data(), text.size(), pugi::parse_default | pugi::parse_comments);
             if (!parsed) {
-                report.add("xml-syntax", "warning", file, lineAt(text, parsed.offset), parsed.description());
+                report.add("xml-syntax", "warning", file, report.lineAt(file, text, parsed.offset), parsed.description());
                 invalidFiles.insert(file); report.complete = false; return;
             }
             xml[file] = text;
@@ -401,25 +366,27 @@ int checkCommand(int argc, const char** argv) {
                 report.add("patch-skipped", "info", file, 1, error.what());
             }
         }
-        if (!guidRanges) {
-            report.complete = false;
-            report.add("guid-skipped", "info", mod.metadata, 1, "GUID registry checks disabled by --no-guidranges.");
-            continue;
-        }
+        checkCreatorName(mod, xml, report);
         if (!registries.contains(mod.game)) {
             // Null remembers failures so each registry is requested at most once per run.
             registries[mod.game] = nullptr;
-            if (mod.game == "1800" || mod.game == "117") try {
+            if (!guidRanges) registries[mod.game] = bundledGuidRegistry(mod.game);
+            else if (mod.game == "1800" || mod.game == "117") try {
                 registries[mod.game] = downloadGuidRegistry(mod.game);
-                provenance["guidRanges"][mod.game] = registries[mod.game]["provenance"];
             } catch (const std::exception& error) {
                 operationalError = true;
                 provenance["guidRanges"][mod.game] = {{"error", error.what()}};
             }
+            if (!registries[mod.game].is_null()) provenance["guidRanges"][mod.game] = registries[mod.game]["provenance"];
+        }
+        if (!guidRanges && !registries[mod.game].is_null()) {
+            report.complete = false;
+            report.add("guid-skipped", "info", mod.metadata, 1,
+                "Using bundled GUID ranges; reservations absent from the snapshot cannot be checked.");
         }
         if (registries[mod.game].is_null()) {
             report.complete = false;
-            report.add("guid-skipped", "info", mod.metadata, 1, "Current GUID registry unavailable; registry checks skipped.");
+            report.add("guid-skipped", "info", mod.metadata, 1, "GUID registry unavailable; registry checks skipped.");
             continue;
         }
         if (source && !baselines.contains(mod.game)) {
@@ -449,7 +416,7 @@ int checkCommand(int argc, const char** argv) {
         }
     }
     Json summary{{"errors", errors}, {"warnings", warnings}, {"patches", report.patches}, {"checked", report.checked}, {"complete", report.complete}, {"operationalError", operationalError}};
-    if (json) std::cout << Json{{"formatVersion", 1}, {"diagnostics", report.diagnostics}, {"summary", summary}, {"rules", provenance}}.dump() << '\n';
+    if (json) std::cout << Json{{"formatVersion", 1}, {"diagnostics", report.diagnostics}, {"summary", summary}, {"rules", provenance}}.dump(-1, ' ', false, Json::error_handler_t::replace) << '\n';
     else std::cerr << "Checked " << modCount << " mod(s), " << report.checked << '/' << report.patches << " patches; " << errors << " error(s), " << warnings << " warning(s)" << (report.complete ? ".\n" : "; some checks skipped.\n");
     return operationalError ? 2 : errors || (warningsAsErrors && warnings) ? 1 : 0;
 }

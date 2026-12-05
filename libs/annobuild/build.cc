@@ -132,6 +132,12 @@ std::string zipFilename(const Mod& mod, const std::string& pattern) {
         throw std::runtime_error("Reserved ZIP filename: " + result);
     return result;
 }
+void validateOutput(const Request& request, const fs::path& root, const Json& generated) {
+    if (!request.validate) return;
+    std::vector<fs::path> files;
+    for (auto item = generated.begin(); item != generated.end(); ++item) files.push_back(fs::u8path(item.key()));
+    request.validate(root, files);
+}
 Mod readMod(const fs::path& input) {
     Mod mod; mod.metadata = metadataPath(input); mod.root = normalizedPath(mod.metadata.parent_path());
     mod.json = readJson(mod.metadata);
@@ -568,17 +574,19 @@ void build(const Request& request) {
         try { if (fs::exists(cache / "state.json")) previous = readJson(cache / "state.json"); } catch (const std::exception&) {}
         if (!previous.is_object()) previous = Json::object();
         if (previous.contains("outputs") && !previous["outputs"].is_object()) previous = Json::object();
-        try {
-            if (!request.force && reusable(previous, options, target, excluded)) {
-                checkCancelled();
-                if (request.refreshAssets) {
-                    refreshCachedAssets(previous, target, cache);
-                    std::cout << mod.name << ": conversion cache reused; refreshed deployment assets\n";
-                } else std::cout << mod.name << ": no update required\n";
-                completedOutputs.push_back(previous["outputs"]);
-                continue;
-            }
-        } catch (const std::exception&) { /* A missing or unreadable cached input triggers a fresh build. */ }
+        bool reuse = false;
+        try { reuse = !request.force && reusable(previous, options, target, excluded); }
+        catch (const std::exception&) { /* A missing or unreadable cached input triggers a fresh build. */ }
+        if (reuse) {
+            validateOutput(request, target, previous["outputs"]);
+            checkCancelled();
+            if (request.refreshAssets) {
+                refreshCachedAssets(previous, target, cache);
+                std::cout << mod.name << ": conversion cache reused; refreshed deployment assets\n";
+            } else std::cout << mod.name << ": no update required\n";
+            completedOutputs.push_back(previous["outputs"]);
+            continue;
+        }
         checkCancelled();
         static std::atomic<unsigned long> serial{0};
         auto temporary = cache / ("stage-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "-" + std::to_string(serial++));
@@ -593,6 +601,7 @@ void build(const Request& request) {
                 (contained(target, input) || contained(input, target)))
                 throw std::runtime_error("Build destination overlaps a bundled source mod: " + target.u8string());
             auto generated = outputs(temporary / "output");
+            validateOutput(request, temporary / "output", generated);
             Json captures = previous.value("vanilla", Json::object());
             if (!captures.is_object()) captures = Json::object();
             Json freshCaptures = Json::object();

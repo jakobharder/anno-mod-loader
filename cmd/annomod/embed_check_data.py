@@ -1,4 +1,4 @@
-"""Embed validation schemas, fixtures and rule provenance."""
+"""Embed validation schemas, GUID registry snapshots and rule provenance."""
 import json
 from pathlib import Path
 import sys

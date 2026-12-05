@@ -57,7 +57,7 @@ void help(const std::string& command = "") {
             "  --game 1800|117|2070     Require metadata to match this game\n"
             "  --mods directory        Search for required mods (repeatable)\n"
             "  --nested none|author|all Include nested mods (default: all)\n"
-            "  --no-guidranges         Skip downloading and checking GUID registries\n"
+            "  --no-guidranges         Use built-in GUID ranges without downloading updates\n"
             "  --json                  Versioned diagnostics and coverage report on stdout\n"
             "  --warnings-as-errors    Fail for warnings as well as errors\n"
             "Writes diagnostics only; no patched files, conversions, caches or packages.\n";
@@ -71,6 +71,8 @@ void help(const std::string& command = "") {
             "  --anno-rda directory     Extracted game data; default: each mod's .vanilla\n"
             "  --rdm4 executable        Model converter (default: sibling rdm4-bin)\n"
             "  --annotex executable     Texture encoder (default: sibling annotex)\n"
+            "  --no-guidranges          Use built-in GUID ranges without downloading updates\n"
+            "  --no-checks              Skip build quality checks\n"
             "  --force                  Rebuild even when cached inputs/outputs match\n"
             "  --refresh-assets         Append deployment cache-refresh comment\n"
             "  --cancel-file path       Stop before publication when this file exists\n"

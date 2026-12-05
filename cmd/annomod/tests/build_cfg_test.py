@@ -23,9 +23,9 @@ class BuildConverters(unittest.TestCase):
 
     def metadata(self, converters):
         (self.mod / 'modinfo.json').write_text(json.dumps({
-            'Anno': 7, 'ModID': 'converter_fixture',
+            'Anno': 7, 'ModID': 'converter_fixture', 'Version': '1.0.0',
             'Category': {'English': 'Test'}, 'ModName': {'English': 'Converter'},
-            'converter': converters,
+            'converter': [*converters, {'action': 'modinfo'}],
         }))
 
     def write(self, relative, text):

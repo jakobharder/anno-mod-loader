@@ -33,10 +33,14 @@ void convertTexture(Context& context, const std::vector<fs::path>& files, const 
 bool matchesGlob(const std::string& path, const std::string& pattern);
 std::vector<fs::path> selectFiles(const fs::path& root, const std::string& pattern);
 
+using OutputValidator = std::function<void(const fs::path&, const std::vector<fs::path>&)>;
+
 struct Request {
     std::vector<std::string> inputs;
     fs::path output = "out", annoRda, rdm4, annotex, cancelFile;
     std::string packageTemplate;
+    // Tooling validation runs on staged output and on reused cached output before publication.
+    OutputValidator validate;
     bool force = false, refreshAssets = false, allowEmpty = false, listInputs = false;
 };
 void build(const Request& request);

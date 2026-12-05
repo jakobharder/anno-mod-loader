@@ -12,8 +12,11 @@ struct Report {
     Json diagnostics = Json::array();
     size_t patches = 0, checked = 0;
     bool complete = true;
+    size_t lineAt(const fs::path& file, const std::string& text, ptrdiff_t offset);
     void add(const std::string& code, const std::string& severity, const fs::path& file,
              size_t line, const std::string& message);
+private:
+    std::map<fs::path, std::vector<size_t>> lineBreaks;
 };
 struct Module {
     fs::path root, metadata;
@@ -25,12 +28,18 @@ struct Module {
 const Json& rules();
 std::string lower(std::string value);
 std::string creatorKey(std::string value);
-size_t lineAt(const std::string& text, ptrdiff_t offset);
+void checkMetadata(Module& mod, Report& report, const std::string& game = "");
+void reportMetadata(const Module& mod, const Report& metadata, Report& report);
+annobuild::OutputValidator buildValidator(bool guidRanges);
+void checkGuidRangeDeclarations(const Module& mod, const Json& registry, Report& report);
+void checkPersonalGuids(const std::map<fs::path, std::string>& xml, Report& report);
 void checkSchema(const Json& value, const Json& schema, const Json& definitions,
-                 const std::string& pointer, std::vector<std::string>& errors);
+                 const std::string& pointer, std::vector<std::string>& errors, std::vector<std::string>& warnings);
 void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
               const std::string& text, Report& report);
+void checkCreatorName(const Module& mod, const std::map<fs::path, std::string>& xml, Report& report);
 void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
                 const std::set<long long>& vanilla, bool hasBaseline, const Json& registry, Report& report);
+Json bundledGuidRegistry(const std::string& game);
 Json downloadGuidRegistry(const std::string& game);
 }
