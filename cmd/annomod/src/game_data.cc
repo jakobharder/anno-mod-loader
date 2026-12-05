@@ -201,25 +201,36 @@ void writeJson(const fs::path& path, const json& data) { auto text = data.dump()
 int gameDataCommand(const std::string& command, const std::string& game, int argc, const char** argv) {
     try {
         fs::path sourcePath, output, cache; std::string relative;
-        std::vector<std::regex> filters; bool asJson = false;
+        std::vector<std::regex> filters; bool asJson = false, literal = false;
+        std::vector<std::string> positional;
         std::set<std::string> supplied;
         for (int i = 0; i < argc; ++i) {
             std::string arg = argv[i];
             auto next = [&]() { if (i + 1 >= argc) throw std::runtime_error("Missing value for " + arg); return std::string(argv[++i]); };
-            if (arg == "--filter") filters.push_back(glob(next()));
+            if (literal) positional.push_back(arg);
+            else if (arg == "--") literal = true;
+            else if (arg == "--filter") filters.push_back(glob(next()));
             else if (arg == "--json") asJson = true;
-            else if (arg == "--source" || arg == "-o" || arg == "--cache") {
-                if (!supplied.insert(arg).second) throw std::runtime_error("Duplicate " + arg);
+            else if (arg == "--rda" || arg == "--source" || arg == "-o" || arg == "--cache") {
+                const auto option = arg == "--source" ? "--rda" : arg;
+                if (!supplied.insert(option).second) throw std::runtime_error("Duplicate " + option);
                 auto text = next();
-                if (arg == "--source") sourcePath = fs::u8path(text);
+                if (arg == "--rda" || arg == "--source") sourcePath = fs::u8path(text);
                 else if (arg == "-o") output = fs::u8path(text);
                 else if (arg == "--cache") cache = fs::u8path(text);
-            } else if (!arg.empty() && arg[0] != '-' && relative.empty()) relative = safePath(arg);
+            } else if (!arg.empty() && arg[0] != '-') positional.push_back(arg);
             else throw std::runtime_error("Unexpected argument: " + arg);
         }
-        if (sourcePath.empty()) throw std::runtime_error("Specify --source <archive.rda|game-folder|extracted-folder>");
+        size_t first = 0;
+        if (!supplied.count("--rda")) {
+            if (positional.empty()) throw std::runtime_error("Specify source: archive.rda, game folder or extracted folder");
+            sourcePath = fs::u8path(positional[first++]);
+        }
+        if (sourcePath.empty()) throw std::runtime_error("Source path must not be empty");
+        if (positional.size() - first != (command == "read" ? 1u : 0u))
+            throw std::runtime_error(command == "read" ? "Specify source and one game-relative filename" : "Specify exactly one source");
+        if (command == "read") relative = safePath(positional[first]);
         if ((command == "extract" || command == "index") && output.empty()) throw std::runtime_error("Specify -o <directory> (index also accepts -o -)");
-        if ((command == "read") != !relative.empty()) throw std::runtime_error("Only read requires one game-relative filename");
         if (command != "list" && asJson) throw std::runtime_error("--json is only valid for list");
         if (command != "list" && command != "extract" && !filters.empty()) throw std::runtime_error("--filter is only valid for list/extract");
         if (command != "index" && !cache.empty()) throw std::runtime_error("--cache is only valid for index");

@@ -42,11 +42,11 @@ void help(const std::string& command = "") {
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod fc --decode|--encode <input> [-o file] [--overwrite]\n"
             "  annomod patch|diff <1800|117|2070> <target> <patch> [options]\n"
-            "  annomod show <1800|117|2070> <target> <GUID> [-o file] [--source path]\n"
-            "  annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
-            "  annomod list --source <source> [--filter glob] [--json]\n"
-            "  annomod read --source <source> <game-relative-path>\n"
-            "  annomod extract --source <source> -o directory [--filter glob]\n"
+            "  annomod show <1800|117|2070> <target> <GUID> [-o file] [--rda path]\n"
+            "  annomod index <1800|117> <source> -o <directory|-> [--cache directory]\n"
+            "  annomod list <source> [--filter glob] [--json]\n"
+            "  annomod read <source> <game-relative-path>\n"
+            "  annomod extract <source> -o directory [--filter glob]\n"
             "Sources: one RDA, a game directory, or extracted game data.\n"
             "Use annomod <command> --help for options.\n"
             "  --version       Tool version and embedded loader/parser versions\n"
@@ -68,7 +68,7 @@ void help(const std::string& command = "") {
             "                             Requires README.md notes for the mod's Version\n"
             "  --allow-empty           Succeed without outputs when input globs match no mods\n"
             "  --list-inputs           Print resolved metadata paths as JSON without building\n"
-            "  --anno-rda directory     Extracted game data; default: each mod's .vanilla\n"
+            "  --rda directory          Extracted game data; default: each mod's .vanilla\n"
             "  --rdm4 executable        Model converter (default: sibling rdm4-bin)\n"
             "  --annotex executable     Texture encoder (default: sibling annotex)\n"
             "  --no-guidranges          Use built-in GUID ranges without downloading updates\n"
@@ -80,7 +80,7 @@ void help(const std::string& command = "") {
             "Development.DeployPath (or legacy out) uses ${annoMods} for --output.\n";
     } else if (command == "patch" || command == "diff") {
         std::cout << "annomod " << command << " <1800|117|2070> <target> <patch> [options]\n"
-            "  --source path            Read target from RDA/game/extracted source\n"
+            "  --rda path               Read target from RDA/game/extracted source (--source alias)\n"
             "  -m, --mod directory       Mod root (repeatable; default: working directory)\n"
             "  -p, --prepatch directory  Apply prerequisite mod first (repeatable, ordered)\n"
             "  -o, --output file         Output (patch default: patched.<target extension>; diff: stdout)\n"
@@ -97,16 +97,16 @@ void help(const std::string& command = "") {
         std::cout << "annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"
             "  Typed RDP particle arrays to/from raw .rdp.xml (simplification is handled by the editor).\n";
     } else if (command == "show") {
-        std::cout << "annomod show <1800|117|2070> <target> <GUID> [-o file] [--source path]\n";
+        std::cout << "annomod show <1800|117|2070> <target> <GUID> [-o file] [--rda path]\n";
     } else if (command == "index") {
-        std::cout << "annomod index <1800|117> --source <source> -o <directory|-> [--cache directory]\n"
+        std::cout << "annomod index <1800|117> <source> -o <directory|-> [--cache directory]\n"
             "Combined assets, resolved vanilla templates, metadata and English texts.\n";
     } else if (command == "list") {
-        std::cout << "annomod list --source <source> [--filter glob ...] [--json]\n";
+        std::cout << "annomod list <source> [--filter glob ...] [--json]\n";
     } else if (command == "read") {
-        std::cout << "annomod read --source <source> <game-relative-path>\nBinary content is written to stdout.\n";
+        std::cout << "annomod read <source> <game-relative-path>\nBinary content is written to stdout.\n";
     } else if (command == "extract") {
-        std::cout << "annomod extract --source <source> -o directory [--filter glob ...]\n";
+        std::cout << "annomod extract <source> -o directory [--filter glob ...]\n";
     } else throw std::runtime_error("Unknown command '" + command + "'");
 }
 
@@ -173,7 +173,7 @@ int execute(int argc, const char** argv) {
         if (literal) positional.push_back(arg);
         else if (arg == "--") literal = true;
         else if (arg == "-o" || arg == "--output") { once("output"); request.outputFile = std::filesystem::u8path(value()); }
-        else if (arg == "--source") { once("source"); source = std::filesystem::u8path(value()); }
+        else if (arg == "--rda" || arg == "--source") { once("rda"); source = std::filesystem::u8path(value()); }
         else if (arg == "-m" || arg == "--mod") {
             if (command == "show") throw std::runtime_error("--mod is only valid for patch/diff");
             request.modPaths.push_back(std::filesystem::u8path(value()));
@@ -200,7 +200,7 @@ int execute(int argc, const char** argv) {
     std::transform(folded.begin(), folded.end(), folded.begin(), [](unsigned char c) { return char(std::tolower(c)); });
     const auto delimiter = folded.find(".rda:");
     if (delimiter != std::string::npos) {
-        if (!source.empty()) throw std::runtime_error("Use either --source or an archive-qualified target");
+        if (!source.empty()) throw std::runtime_error("Use either --rda or an archive-qualified target");
         source = std::filesystem::u8path(target.substr(0, delimiter + 4));
         target = target.substr(delimiter + 5);
         if (!std::filesystem::is_regular_file(source)) throw std::runtime_error("Cannot read archive " + source.u8string());

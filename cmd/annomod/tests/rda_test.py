@@ -36,7 +36,7 @@ class RdaCommands(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
     def call(self, command, source, *args, ok=True):
-        result = subprocess.run([BINARY, command, *([GAME] if command == 'index' else []), '--source', str(source), *map(str, args)], capture_output=True)
+        result = subprocess.run([BINARY, command, *([GAME] if command == 'index' else []), str(source), *map(str, args)], capture_output=True)
         if ok:
             self.assertEqual(result.returncode, 0, result.stderr.decode())
         else:
@@ -56,6 +56,57 @@ class RdaCommands(unittest.TestCase):
                     out = self.root/'extracted'
                     self.call('extract', file, '--filter', '**/*.txt', '-o', out)
                     self.assertEqual((out/'nested/日本.txt').read_bytes(), content)
+    def test_source_option_aliases_for_all_data_commands(self):
+        file = self.root/'config.rda'
+        archive(file, definitions())
+        relative = BASE+'/assets.xml'
+        for option in ('--source', '--rda'):
+            for command, args in [('list', ['--json']), ('read', [relative]),
+                                  ('index', ['-o', '-'])]:
+                with self.subTest(option=option, command=command):
+                    prefix = [BINARY, command, *([GAME] if command == 'index' else [])]
+                    result = subprocess.run([*prefix, option, str(file), *args], capture_output=True)
+                    self.assertEqual(result.returncode, 0, result.stderr.decode())
+                    self.assertEqual(result.stdout, self.call(command, file, *args).stdout)
+            out = self.root/option
+            result = subprocess.run([BINARY, 'extract', option, str(file), '-o', str(out)], capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            self.assertEqual((out/relative).read_bytes(), definitions()[relative])
+        for options in [('--rda', '--source'), ('--source', '--rda'), ('--rda', '--rda')]:
+            result = subprocess.run([BINARY, 'extract', options[0], str(file),
+                                     options[1], str(file), '-o', str(out)], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'Duplicate', result.stderr)
+
+    def test_source_and_member_argument_counts(self):
+        file = self.root/'test.rda'
+        archive(file, {'data/file.txt': b'content'})
+        for command in ('extract', 'list', 'read', 'index'):
+            prefix = [BINARY, command, *([GAME] if command == 'index' else [])]
+            options = ['-o', str(self.root/'out')] if command in ('extract', 'index') else []
+            invalid = [[], [''], [str(file), 'extra', 'extra']]
+            if command == 'read':
+                invalid.append([str(file)])
+            else:
+                invalid += [[str(file), str(file)], ['--source', str(file), str(file)]]
+            for args in invalid:
+                with self.subTest(command=command, args=args):
+                    result = subprocess.run([*prefix, *args, *options], capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root/'out').exists())
+
+    def test_options_before_source_and_literal_source(self):
+        file = self.root/'--archive.rda'
+        archive(file, {'data/file.txt': b'content'})
+        result = subprocess.run([BINARY, 'list', '--json', '--', file.name],
+                                cwd=self.root, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(json.loads(result.stdout)[0]['path'], 'data/file.txt')
+        result = subprocess.run([BINARY, 'read', '--', file.name, 'data/file.txt'],
+                                cwd=self.root, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.assertEqual(result.stdout, b'content')
+
     def test_directory_only_does_not_inflate_payload(self):
         file = self.root/'broken-payload.rda'
         archive(file, {'x.txt': b'hello'}, 1)

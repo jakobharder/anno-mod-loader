@@ -58,6 +58,19 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('annomod ' + command, result.stdout)
 
+    def test_help_uses_positional_sources_and_rda_for_patch_commands(self):
+        for command in ('extract', 'list', 'read', 'index'):
+            result = self.run_cli(command, '--help')
+            usage = result.stdout.splitlines()[0]
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('<source>', usage)
+            self.assertNotIn('--rda', usage)
+            self.assertNotIn('--source', usage)
+        for command in ('patch', 'diff', 'show', 'check', 'build'):
+            result = self.run_cli(command, '--help')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('--rda', result.stdout)
+
     def test_both_engines_patch_show_and_diff(self):
         for game in ('1800', '117'):
             with self.subTest(game=game):

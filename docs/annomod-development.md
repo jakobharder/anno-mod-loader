@@ -94,7 +94,7 @@ Test the integrated DLL in-game with the warehouse example at
 ## Mod Builds
 
 `annomod build` defaults to `out` and caches conversions in `.modcache`; use `--force` to rebuild.
-`--anno-rda` supplies extracted game data, defaulting to each mod's `.vanilla` folder.
+`--rda` supplies extracted game data, defaulting to each mod's `.vanilla` folder.
 Local or URL dependencies in `Development.Bundle` (legacy `bundle`) are bundled.
 `--refresh-assets` adds a game-cache refresh timestamp when deploying.
 `--allow-empty` skips unmatched globs; `--list-inputs` lists metadata paths as JSON without building.
@@ -102,12 +102,14 @@ Local or URL dependencies in `Development.Bundle` (legacy `bundle`) are bundled.
 ## Archive Sources
 
 Patch, diff and show targets may use `archive.rda:game-relative/path` references.
-Do not combine an archive-qualified target with `--source`.
+Do not combine an archive-qualified target with `--rda`.
 
 The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
-encrypted and memory-resident blocks. `--source` accepts a single `.rda`, a folder
-of archives, a game installation containing `maindata/`, or extracted data with
-`data/` at its root. No extraction is needed before indexing.
+encrypted and memory-resident blocks. `extract`, `list`, `read` and `index` take
+a positional source: a single `.rda`, a folder of archives, a game installation
+containing `maindata/`, or extracted data with `data/` at its root. `index` takes
+the game version before the source. `--source` and `--rda` remain source aliases.
+No extraction is needed before indexing.
 
 `list` reads archive directories without decompressing file contents. Paths use
 forward slashes; `--json` adds uncompressed sizes and source archive paths.

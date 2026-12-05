@@ -18,7 +18,7 @@ One executable for Anno 1800, Anno 117 and Anno 2070:
 # Patch a local XML file
 annomod patch 1800 original.xml patch.xml -o patched.xml
 # Show a mod's changes against installed game data
-annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/export/assets.xml --source "/games/Anno 117" -m my-mod
+annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/export/assets.xml --rda "/games/Anno 117" -m my-mod
 # Build mods and create ZIP packages in out/
 annomod build "mods/**/modinfo.json" --package "{name}-{version}.zip"
 ```

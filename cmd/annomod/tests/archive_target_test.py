@@ -36,7 +36,8 @@ class ArchiveTargets(unittest.TestCase):
                     patch.write_bytes(b'<ModOps/>')
                     extracted = self.root / 'extracted'
                     member = extracted / relative; member.parent.mkdir(parents=True, exist_ok=True); member.write_bytes(original)
-                    for args in [[target], [str(rda) + ':' + relative], [relative, '--source', source], [relative, '--source', extracted]]:
+                    for args in [[target], [str(rda) + ':' + relative], [relative, '--source', source], [relative, '--source', extracted],
+                                 [relative, '--rda', source], [relative, '--rda', extracted]]:
                         output = self.root / 'patched.xml'
                         self.cli('patch', game, *args, patch, '-m', self.root, '-i', 'patch.xml', '-o', output, input=content)
                         self.assertIn(b'<Name>After</Name>', output.read_bytes())
@@ -46,6 +47,12 @@ class ArchiveTargets(unittest.TestCase):
                         self.assertEqual(result.stdout.split(b'##annodiff##')[1:], file_result.stdout.split(b'##annodiff##')[1:])
                         self.assertIn(b'<Name>Before</Name>', self.cli('show', game, *args, '42').stdout)
                     self.assertEqual(target.read_bytes(), original)
+
+    def test_source_aliases_cannot_be_combined(self):
+        for command in ('patch', 'diff', 'show'):
+            result = self.cli(command, '117', 'data/test.xml', '42',
+                              '--rda', self.root, '--source', self.root, ok=False)
+            self.assertIn(b'Duplicate', result.stderr)
 
     def test_game_source_uses_patch_precedence_and_generic_diff_prerequisites(self):
         for game in ['1800', '117']:
