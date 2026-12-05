@@ -31,7 +31,7 @@ void writeFile(const fs::path& path, const std::string& data) {
     if (!stream || !stream.write(data.data(), static_cast<std::streamsize>(data.size())))
         throw std::runtime_error("Cannot write " + path.u8string());
 }
-Json readJson(const fs::path& path) {
+Json readJson(const fs::path& path, const Json::parser_callback_t& callback) {
     // Replace comments with whitespace to preserve line numbers; respect quoted strings.
     auto text = readFile(path);
     if (text.compare(0, 3, "\xef\xbb\xbf") == 0) text.replace(0, 3, "   ");
@@ -67,7 +67,7 @@ Json readJson(const fs::path& path) {
             }
         }
     }
-    try { return Json::parse(text); }
+    try { return Json::parse(text, callback); }
     catch (const Json::exception& error) { throw std::runtime_error(path.u8string() + ": " + error.what()); }
 }
 std::string base64(const std::string& data) {

@@ -8,6 +8,10 @@
 namespace modloader {
 enum class Action { Patch, Diff, Show };
 struct Request {
+    // Tooling consumers may collect diagnostics without producing console output.
+    std::function<void(bool error, const std::string& message)> diagnostic;
+    bool contentDiagnosticsOnly = false; // Exclude advisory quality and cross-mod policy diagnostics.
+    std::function<std::string(const std::filesystem::path& root)> readModInfo; // Optional normalized source metadata.
     Action command = Action::Patch;
     bool verbose = false;
     bool skipOutput = false;

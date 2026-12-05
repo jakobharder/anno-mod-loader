@@ -64,7 +64,7 @@ def build(root, output, build_dir, fast_float=None, jobs=4):
         [root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src',
          root / 'third_party/json/single_include'], ['pugi=pugi8'])
     adapters.append(library('modloader2070', sorted((root / 'cmd/annomod/modloader2070').glob('*.cc')),
-        [interface, root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src'], ['pugi=pugi8']))
+        [interface, root / 'libs/loader2070/include', root / 'libs/xmlops8/include', root / 'third_party/pugixml/src', root / 'third_party/json/single_include'], ['pugi=pugi8']))
     codec = library('annocodec', sorted((root / 'libs/annocodec').glob('*.cc')),
         [root / 'third_party/pugixml/src'], ['pugi=pugi8'])
     yaml_root = root / 'third_party/libyaml'

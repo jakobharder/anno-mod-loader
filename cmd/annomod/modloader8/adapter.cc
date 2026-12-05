@@ -192,7 +192,7 @@ int command_diff(const Parameters& params, const std::string& patch_content, std
         spdlog::debug("Mod path: {}", path.u8string());
     }
 
-    const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
+    const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths, params.readModInfo);
     CheckModFolderNames(params.modPaths.front(), environment.ModID(params.modPaths.front()));
     XmlOperationIndex index;
     auto doc = _get_prepatched(params, environment, &index);
@@ -244,7 +244,7 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
         spdlog::debug("Mod path: {}", path.u8string());
     }
 
-    const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths);
+    const auto environment = ReadModDefaults(params.modPaths.front(), params.prepatchPaths, params.readModInfo);
     CheckModFolderNames(params.modPaths.front(), environment.ModID(params.modPaths.front()));
     XmlOperationIndex index;
     auto doc = _get_prepatched(params, environment, &index);
@@ -258,6 +258,24 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
+    modloader_tools::DiagnosticScope diagnostics(params);
+    struct XmlDiagnostics {
+        bool active;
+        explicit XmlDiagnostics(const Parameters& request) : active(!!request.diagnostic) {
+            if (active) {
+                logging::SetSink([](std::string_view) {});
+                SetLogCallback([&request](LogLevel level, const LogContext& context, std::string_view message) {
+                    if (request.contentDiagnosticsOnly && context.type != LogType::General &&
+                        context.type != LogType::FileOpen && context.type != LogType::XmlParse &&
+                        context.type != LogType::ModOpSyntax && context.type != LogType::XPathError &&
+                        context.type != LogType::NodeNotFound && context.type != LogType::ExcessiveTargets) return;
+                    if (level == LogLevel::Warning || level == LogLevel::Error)
+                        request.diagnostic(level == LogLevel::Error, std::string{message});
+                });
+            }
+        }
+        ~XmlDiagnostics() { if (active) logging::Reset(); }
+    } xmlDiagnostics(params);
     set_log_level(params.verbose);
     try {
         int result;

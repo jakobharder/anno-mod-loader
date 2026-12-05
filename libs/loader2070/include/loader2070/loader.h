@@ -26,7 +26,8 @@ std::string readModId(const std::filesystem::path& root);
 // The CLI keeps mod diagnostics in the log; the runtime rejects failed patches.
 Bytes applyXml(Bytes original, const std::filesystem::path& root,
     const std::filesystem::path& relative, const Variables& variables = {},
-    const std::optional<Bytes>& patchContent = {}, const LogSink& log = {}, const Overrides& overrides = {}, bool verbose = false, bool failOnDiagnostics = true);
+    const std::optional<Bytes>& patchContent = {}, const LogSink& log = {}, const Overrides& overrides = {},
+    bool verbose = false, bool failOnDiagnostics = true, const std::optional<std::string>& modId = {});
 
 class Session {
 public:

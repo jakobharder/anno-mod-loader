@@ -3,6 +3,7 @@
 #include "xmlops_version.h"
 #include "libs/xmlops8/src/xml_logging.h"
 #include "pugixml.hpp"
+#include <nlohmann/json.hpp>
 
 #include <iostream>
 #include <chrono>
@@ -50,13 +51,16 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
             return 0;
         }
         const auto root = fs::canonical(request.modPaths.front());
+        const auto modId = [&](const fs::path& path) {
+            return request.readModInfo ? nlohmann::json::parse(request.readModInfo(path)).value("ModID", std::string{}) : loader2070::readModId(path);
+        };
         const auto relative = fs::weakly_canonical(request.patchPath).lexically_relative(root);
         loader2070::Variables variables;
         std::map<std::string, fs::path> identities;
         const auto activate = [&](const fs::path& mod) {
             if (!fs::is_directory(mod)) return;
             const auto canonical = fs::canonical(mod);
-            const auto id = loader2070::readModId(canonical);
+            const auto id = modId(canonical);
             if (id.empty()) return;
             const auto [existing, inserted] = identities.emplace(id, canonical);
             if (!inserted && existing->second != canonical)
@@ -65,25 +69,30 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
         };
         for (const auto& mod : request.prepatchPaths) activate(mod);
         for (const auto& mod : request.modPaths) activate(mod);
-        const auto log = [](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
-            std::cerr << xmlops8::logging::FormatLine(static_cast<xmlops8::logging::Level>(level), context, message);
+        const auto log = [&request](xmlops8::LogLevel level, const xmlops8::LogContext& context, std::string_view message) {
+            if (request.diagnostic) {
+                if (level == xmlops8::LogLevel::Warning || level == xmlops8::LogLevel::Error)
+                    request.diagnostic(level == xmlops8::LogLevel::Error, std::string{message});
+            } else std::cerr << xmlops8::logging::FormatLine(static_cast<xmlops8::logging::Level>(level), context, message);
         };
         auto prepatched = std::move(original);
         for (const auto& mod : request.prepatchPaths) {
             auto dependencyPath = relative;
             if (request.patchPath.stem().extension() == ".include") dependencyPath = "data/config/game/assets.xml";
             if (!fs::exists(mod / dependencyPath)) continue;
-            std::cerr << "Prepatch " << loader2070::readModId(mod) << ": " << dependencyPath.u8string() << '\n';
-            prepatched = loader2070::applyXml(std::move(prepatched), mod, dependencyPath, variables, {}, log, {}, false, false);
+            std::cerr << "Prepatch " << modId(mod) << ": " << dependencyPath.u8string() << '\n';
+            prepatched = loader2070::applyXml(std::move(prepatched), mod, dependencyPath, variables, {}, log, {}, false, false,
+                request.readModInfo ? std::optional<std::string>{modId(mod)} : std::nullopt);
         }
         loader2070::Overrides overrides;
         if (request.useStdin) overrides[loader2070::normalizeGamePath(request.stdinPath.lexically_normal())] = Bytes(stdinContent.begin(), stdinContent.end());
         const auto started = std::chrono::steady_clock::now();
-        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides, request.verbose, false);
+        auto patched = loader2070::applyXml(prepatched, root, relative, variables, {}, log, overrides, request.verbose, false,
+            request.readModInfo ? std::optional<std::string>{modId(root)} : std::nullopt);
         if (request.verbose) {
             const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
             const auto message = "Time: " + std::to_string(elapsed) + "ms Group (" + relative.generic_u8string() + ":0)";
-            log(xmlops8::LogLevel::Debug, {xmlops8::LogType::General, loader2070::readModId(root)}, message);
+            log(xmlops8::LogLevel::Debug, {xmlops8::LogType::General, modId(root)}, message);
         }
         if (request.command == modloader::Action::Patch) {
             if (!request.skipOutput) out.write(patched.data(), static_cast<std::streamsize>(patched.size()));
@@ -115,7 +124,8 @@ int execute(const modloader::Request& request, const std::string& stdinContent, 
         }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "annomod 2070: " << error.what() << '\n';
+        if (request.diagnostic) request.diagnostic(true, error.what());
+        else std::cerr << "annomod 2070: " << error.what() << '\n';
         return 1;
     }
 }

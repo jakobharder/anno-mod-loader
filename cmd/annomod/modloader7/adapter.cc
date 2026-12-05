@@ -35,7 +35,7 @@ bool path_equal(const std::filesystem::path& a, const std::filesystem::path& b) 
 std::set<std::string> ReadActiveModIds(const Parameters& params)
 {
     std::set<std::string> result;
-    const auto add = [&result](const fs::path& root) {
+    const auto add = [&result, &params](const fs::path& root) {
         auto filename = root / "modinfo.jsonc";
         if (!fs::exists(filename)) {
             filename = root / "modinfo.json";
@@ -48,7 +48,8 @@ std::set<std::string> ReadActiveModIds(const Parameters& params)
             if (!input) {
                 throw std::runtime_error("cannot read modinfo");
             }
-            const auto info = nlohmann::json::parse(input, nullptr, true, true);
+            const auto info = params.readModInfo ? nlohmann::json::parse(params.readModInfo(root))
+                                                : nlohmann::json::parse(input, nullptr, true, true);
             if (!info.is_object() || !info.contains("ModID")) {
                 return;
             }
@@ -260,6 +261,7 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
 }
 
 int execute(const Parameters& params, const std::string& patch_content, std::ostream& out) {
+    modloader_tools::DiagnosticScope diagnostics(params);
     spdlog::set_level(params.verbose ? spdlog::level::debug : spdlog::level::info);
     try {
         int result;

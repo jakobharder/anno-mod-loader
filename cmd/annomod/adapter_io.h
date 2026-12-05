@@ -10,8 +10,32 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "spdlog/spdlog.h"
+#include "spdlog/sinks/base_sink.h"
+#include <mutex>
 
 namespace modloader_tools {
+class DiagnosticSink : public spdlog::sinks::base_sink<std::mutex> {
+    const modloader::Request& request;
+    void sink_it_(const spdlog::details::log_msg& message) override {
+        if (message.level >= spdlog::level::warn)
+            request.diagnostic(message.level >= spdlog::level::err, std::string(message.payload.data(), message.payload.size()));
+    }
+    void flush_() override {}
+public:
+    explicit DiagnosticSink(const modloader::Request& value) : request(value) {}
+};
+class DiagnosticScope {
+    std::shared_ptr<spdlog::logger> previous;
+public:
+    explicit DiagnosticScope(const modloader::Request& request) {
+        if (request.diagnostic) {
+            previous = spdlog::default_logger();
+            spdlog::set_default_logger(std::make_shared<spdlog::logger>("annomod-check", std::make_shared<DiagnosticSink>(request)));
+        }
+    }
+    ~DiagnosticScope() { if (previous) spdlog::set_default_logger(previous); }
+};
 template<class Serializer>
 std::shared_ptr<pugi::xml_document> readTarget(const modloader::Request& request) {
     const auto& path = request.targetPath;

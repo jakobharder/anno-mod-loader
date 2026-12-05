@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@ struct ModEnvironment {
 };
 
 ModEnvironment ReadModDefaults(const std::filesystem::path& root,
-                              const std::vector<std::filesystem::path>& dependencies);
+                              const std::vector<std::filesystem::path>& dependencies,
+                              const std::function<std::string(const std::filesystem::path&)>& read = {});
 
 }

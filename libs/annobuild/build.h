@@ -13,7 +13,7 @@ using Json = nlohmann::ordered_json;
 
 std::string readFile(const fs::path& path);
 void writeFile(const fs::path& path, const std::string& data);
-Json readJson(const fs::path& path); // JSONC, including trailing commas.
+Json readJson(const fs::path& path, const Json::parser_callback_t& callback = {}); // JSONC, including trailing commas.
 std::string base64(const std::string& data);
 std::string runProcess(const fs::path& executable, const std::vector<std::string>& arguments,
                        const fs::path& workingDirectory = {});

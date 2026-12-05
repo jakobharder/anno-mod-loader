@@ -89,7 +89,8 @@ std::string DefaultExpression(const json& option) {
                                     : "default must be a string or boolean");
 }
 
-void AddMod(ModEnvironment& environment, const fs::path& path) {
+void AddMod(ModEnvironment& environment, const fs::path& path,
+            const std::function<std::string(const fs::path&)>& read) {
     const auto root = ModRoot(path);
     if (environment.mod_ids.count(root)) {
         return;
@@ -106,7 +107,7 @@ void AddMod(ModEnvironment& environment, const fs::path& path) {
         if (!input) {
             throw std::runtime_error("cannot read modinfo");
         }
-        const auto info = json::parse(input, nullptr, true, true);
+        const auto info = read ? json::parse(read(root)) : json::parse(input, nullptr, true, true);
         if (!info.is_object()) {
             throw std::runtime_error("modinfo must be an object");
         }
@@ -153,11 +154,12 @@ std::string ModEnvironment::ModID(const std::filesystem::path& root) const {
 }
 
 ModEnvironment ReadModDefaults(const std::filesystem::path& root,
-                              const std::vector<std::filesystem::path>& dependencies) {
+                              const std::vector<std::filesystem::path>& dependencies,
+                              const std::function<std::string(const std::filesystem::path&)>& read) {
     ModEnvironment environment;
-    AddMod(environment, root);
+    AddMod(environment, root, read);
     for (const auto& dependency : dependencies) {
-        AddMod(environment, dependency);
+        AddMod(environment, dependency, read);
     }
     return environment;
 }

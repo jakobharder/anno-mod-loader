@@ -136,7 +136,7 @@ std::string readModId(const fs::path& root) {
 }
 
 Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative,
-    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides, bool verbose, bool failOnDiagnostics) {
+    const Variables& variables, const std::optional<Bytes>& content, const LogSink& log, const Overrides& overrides, bool verbose, bool failOnDiagnostics, const std::optional<std::string>& modId) {
     std::lock_guard<std::mutex> guard(xmlMutex);
     const auto root = fs::canonical(modRoot);
     const auto read = [&](const fs::path& file) {
@@ -150,7 +150,7 @@ Bytes applyXml(Bytes original, const fs::path& modRoot, const fs::path& relative
         pugi::parse_default | pugi::parse_declaration | pugi::parse_comments | pugi::parse_pi);
     if (!parsed) throw std::runtime_error(relative.u8string() + ": " + parsed.description());
     LogScope diagnostics(log, verbose);
-    const auto id = readModId(root);
+    const auto id = modId ? *modId : readModId(root);
     std::set<fs::path> active;
     try {
         checkIncludes(patch, relative, root, active, read);
