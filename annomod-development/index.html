@@ -959,6 +959,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../annomod/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Annomod CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1061,34 +1089,6 @@
     
   
     Debug Mods
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../annomod/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Test Patches with annomod
   
 
     
@@ -1261,6 +1261,50 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#mod-builds" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mod Builds
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#archive-sources" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Archive Sources
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#guid-and-template-database" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GUID and Template Database
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#conversion-formats" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conversion Formats
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1344,6 +1388,97 @@ python<span class="w"> </span>cmd/loader2070/scripts/package_runtime.py<span cla
 </code></pre></div>
 <p>Test the integrated DLL in-game with the warehouse example at
 <code>examples/2070/01-warehouse-storage</code>.</p>
+<h2 id="mod-builds">Mod Builds<a class="headerlink" href="#mod-builds" title="Permanent link">&para;</a></h2>
+<p><code>annomod build</code> defaults to <code>out</code> and caches conversions in <code>.modcache</code>; use <code>--force</code> to rebuild.
+<code>--rda</code> supplies extracted game data, defaulting to each mod's <code>.vanilla</code> folder.
+Local or URL dependencies in <code>Development.Bundle</code> (legacy <code>bundle</code>) are bundled.
+<code>--refresh-assets</code> adds a game-cache refresh timestamp when deploying.
+<code>--allow-empty</code> skips unmatched globs; <code>--list-inputs</code> lists metadata paths as JSON without building.</p>
+<h2 id="archive-sources">Archive Sources<a class="headerlink" href="#archive-sources" title="Permanent link">&para;</a></h2>
+<p>Patch, diff and show targets may use <code>archive.rda:game-relative/path</code> references.
+Do not combine an archive-qualified target with <code>--rda</code>.
+<code>--source</code> remains an alias for <code>--rda</code> in these commands.</p>
+<p>The native game-data commands read RDA 2.0 and 2.2 archives, including compressed,
+encrypted and memory-resident blocks. <code>extract</code>, <code>list</code>, <code>read</code> and <code>index</code> take
+a positional source: a single <code>.rda</code>, a folder of archives, a game installation
+containing <code>maindata/</code>, or extracted data with <code>data/</code> at its root. <code>index</code> takes
+the game version before the source. <code>--source</code> and <code>--rda</code> remain source aliases.
+No extraction is needed before indexing.</p>
+<p><code>list</code> reads archive directories without decompressing file contents. Paths use
+forward slashes; <code>--json</code> adds uncompressed sizes and source archive paths.
+A folder represents the effective tree. If <code>file_h.db</code> or <code>file.db</code> is present beside
+the archives, its archive order and per-file deletion flags take precedence. Missing
+archives are skipped; unlisted archives follow the database entries in natural order.
+An invalid database fails the command rather than silently ignoring deletion flags.
+Without a database, higher numbered archives override lower ones per file.
+When <code>config.rda</code> or numbered <code>zz_patchfiles_*.rda</code> archives are
+present, only these archives supply Anno 117's <code>data/base/config/</code> namespace.
+Other folders merge all archives generically. <code>list</code>, <code>read</code>, <code>extract</code> and <code>index</code>
+use the same selection policy. Single archives always expose their own files.</p>
+<p><code>--filter</code> is repeatable for <code>list</code> and <code>extract</code>; filters are combined with OR.
+Globs match the complete path without case sensitivity: <code>*</code> matches within a
+segment, <code>?</code> matches one character, and <code>**</code> spans directories. Without filters,
+all files are included. Extraction preserves game-relative paths and overwrites
+matching destination files and removes matching files marked deleted in the database.
+Other destination files are preserved. Empty matches return an error. Unsafe archive paths
+and symlinks below the extraction destination are rejected.</p>
+<p>The database participates in source signatures and input-overwrite protection.
+Nested-container database entries (<code>container|member</code>) are not extracted separately.</p>
+<p><code>read</code> accepts exactly one game-relative filename and writes its original bytes
+to stdout. Diagnostics go to stderr and errors return a nonzero exit status.</p>
+<h2 id="guid-and-template-database">GUID and Template Database<a class="headerlink" href="#guid-and-template-database" title="Permanent link">&para;</a></h2>
+<p><code>index</code> reads the winning <code>assets.xml</code>, <code>templates.xml</code>, property definitions,
+property defaults and datasets directly into memory in one process. It writes
+<code>database.json</code> below <code>-o</code>; <code>-o -</code> writes JSON to stdout instead. It works with
+extracted sources too, which makes archive/extracted results comparable.</p>
+<p>The version 2 JSON object contains:</p>
+<ul>
+<li><code>formatVersion</code>, <code>game</code>, <code>language: "english"</code> and <code>templatesResolved: true</code>.</li>
+<li><code>assets</code>: GUID, optional name, effective template, base-asset GUID, and serialized
+  property names. annomod resolves vanilla template inheritance once, including
+  forward references. Cycles and missing bases remain without a template.
+  <code>baseAsset</code> remains available for inherited property capabilities.</li>
+<li><code>metadata</code>: <code>templates</code>, <code>properties</code> and <code>datasets</code> as <code>[key, value]</code> arrays,
+  compatible with the extension's serialized metadata Maps. Fields include types,
+  reference restrictions, bounds and defaults; inferred fields remain marked as
+  incomplete rather than becoming authoritative declarations.</li>
+<li><code>texts</code>: English localization GUID-to-text mappings from <code>texts_english.xml</code>,
+  when present. These IDs remain separate from asset GUIDs.</li>
+</ul>
+<p>There is one index format, always using English localization. VS Code uses the
+resolved vanilla templates as a fixed baseline and resolves mod-defined asset
+inheritance within the active mod context. Changing a vanilla base through a mod
+does not cause the editor to recalculate templates of vanilla descendants.</p>
+<p><code>--cache &lt;directory&gt;</code> persists the database and validates source file paths,
+sizes and modification times before reuse. Missing, changed or unreadable caches
+rebuild; cache write failures do not prevent indexing. Required definition files
+must exist; English localization is optional. Individual files and resident
+blocks are limited to 4 GiB.</p>
+<h2 id="conversion-formats">Conversion Formats<a class="headerlink" href="#conversion-formats" title="Permanent link">&para;</a></h2>
+<h3 id="fc-and-cf7">FC and CF7<a class="headerlink" href="#fc-and-cf7" title="Permanent link">&para;</a></h3>
+<p>CF7 retains AnnoFCConverter's <code>CDATA[&lt;byte count&gt; &lt;signed int32&gt; ...]</code>
+representation. Counts must match the payload and be divisible by four.
+The codec preserves surrounding XML text, whitespace and IDs; it does not run
+<code>$auto</code> ID repair. FC data is explicitly little-endian. Only FC/CF7 conversion
+is provided, not AnnoFCConverter's other game formats.</p>
+<p>Conversion uses the tooling-only <code>libs/annocodec</code> library. The in-game
+<code>xmlops7</code> and <code>xmlops8</code> readers/writers remain unchanged, and patch/diff continue
+to use those frozen implementations and their existing text representation.
+<code>--capabilities</code> advertises <code>fcVersion: 1</code> and the <code>fc</code> command.</p>
+<h3 id="rdp">RDP<a class="headerlink" href="#rdp" title="Permanent link">&para;</a></h3>
+<p>RDP conversion uses the tooling-only <code>libs/annocodec</code> library. Binary RDP is an
+XML fragment with little-endian, length-prefixed typed arrays and may contain
+abbreviated <code>&lt;/&gt;</code> closing tags. Decoded XML wraps the fragment in <code>&lt;Content&gt;</code> and
+uses FileDBReader-compatible <code>CDATA[decimal values]</code> arrays: unsigned 16-bit
+particle start/end frames, signed 16-bit positions, and byte material, rotation,
+scale and color values. Other XML metadata is preserved. Array lengths and
+integer ranges are validated before creating output.</p>
+<p>This command handles raw XML; vscode-anno continues to offer its existing
+simplified particle/tick representation. No FileDBReader application or .NET
+runtime is needed. <code>--capabilities</code> advertises <code>rdpVersion: 1</code> and <code>rdp</code>.
+Without <code>-o</code>, decoding appends <code>.xml</code>; encoding removes <code>.xml</code> from <code>.rdp.xml</code>
+or replaces the extension with <code>.rdp</code>. The FC command's aliases and overwrite
+protections apply here as well.</p>
 
 
 
