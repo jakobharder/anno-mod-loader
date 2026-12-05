@@ -162,6 +162,15 @@ py_binary(
     python_version = "PY3",
 )
 
+py_test(
+    name = "embed-check-data-tests",
+    srcs = ["tests/embed_check_data_test.py"],
+    main = "tests/embed_check_data_test.py",
+    args = ["$(location :embed-check-data)"],
+    data = [":embed-check-data"],
+    python_version = "PY3",
+)
+
 genrule(
     name = "check-data",
     srcs = glob(["check_data/*.json"]),
