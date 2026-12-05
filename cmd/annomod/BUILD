@@ -168,6 +168,7 @@ genrule(
     outs = ["check_data.h"],
     tools = [":embed-check-data"],
     cmd = "$(location :embed-check-data) $@ $(SRCS)",
+    cmd_bat = "$(location :embed-check-data) $@ $(SRCS)",
 )
 
 py_test(
