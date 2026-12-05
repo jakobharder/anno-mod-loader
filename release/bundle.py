@@ -47,9 +47,11 @@ def verify_executables(directory, version):
         mod = root / 'mod'
         mod.mkdir()
         (mod / 'README.md').write_text('## 1.0.0\n\nBuild-tools bundle smoke test.\n', encoding='utf-8')
-        (mod / 'modinfo.json').write_text(json.dumps({'ModID': 'bundle_smoke', 'Version': '1.0.0', 'converter': [
+        (mod / 'modinfo.json').write_text(json.dumps({'Anno': 7, 'ModID': 'bundle_smoke', 'Version': '1.0.0',
+            'Category': {'English': 'Test'}, 'ModName': {'English': 'Bundle Smoke'}, 'converter': [
             {'action': 'gltf', 'pattern': '*.gltf', 'lods': 0},
             {'action': 'texture', 'pattern': '*.png', 'lods': 0},
+            {'action': 'modinfo'},
         ]}), encoding='utf-8')
         import base64
         import struct
@@ -82,7 +84,7 @@ def verify_executables(directory, version):
             raise ValueError('Extracted bundle failed native model/texture build smoke test')
         with zipfile.ZipFile(root / 'out/bundle_smoke.zip') as archive:
             expected = {path.relative_to(root / 'out').as_posix(): path.read_bytes()
-                        for path in (root / 'out/mod').rglob('*') if path.is_file()}
+                        for path in (root / 'out/[Test] Bundle Smoke').rglob('*') if path.is_file()}
             if set(archive.namelist()) != set(expected) or any(archive.read(name) != content for name, content in expected.items()):
                 raise ValueError('Extracted bundle failed native ZIP packaging smoke test')
     return actual
