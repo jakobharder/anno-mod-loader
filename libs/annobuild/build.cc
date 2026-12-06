@@ -170,7 +170,6 @@ Mod readMod(const fs::path& input) {
     auto englishName = english("ModName"), category = english("Category");
     mod.name = englishName.empty() ? mod.root.filename().u8string() : "[" + (category.empty() ? "undefined" : category) + "] " + englishName;
     if (mod.game == "2070") mod.name = mod.id;
-    safeName(mod.name);
     auto addBundle = [&](const Json& value) {
         if (!value.is_string() || value.get<std::string>().empty()) throw std::runtime_error("Bundle entries must be nonempty strings");
         auto entry = value.get<std::string>();
@@ -538,6 +537,7 @@ void build(const Request& request) {
         configured = replace(replace(configured, "${annoMods}", outputRoot.u8string()), "${modName}", mod.name);
         if (configured.find("${") != std::string::npos) throw std::runtime_error("Unknown deployment variable: " + configured);
         auto path = fs::u8path(configured); auto target = normalizedPath(path.is_absolute() ? path : mod.root / path);
+        for (const auto& component : target.relative_path()) safeName(component.u8string());
         if (contained(mod.root, target)) throw std::runtime_error("Build destination must not contain the source mod");
         for (const auto& existing : targets) if (contained(target, existing) || contained(existing, target)) throw std::runtime_error("Overlapping build destinations: " + target.u8string());
         targets.insert(target); mods.emplace_back(std::move(mod), target);
