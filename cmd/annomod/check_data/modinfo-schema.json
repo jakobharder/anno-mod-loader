@@ -336,7 +336,7 @@
     "DlcID": {
       "description": "Select DLC or type Mod ID",
       "type": "string",
-      "enum": [ "DLC 1", "DLC 2", "DLC 3" ]
+      "enum": [ "PropheciesOfAsh", "TheHippodrome", "DawnOfTheDelta" ]
     },
     "ModIDOrUrl": {
       "description": "Mod ID or URL to Zip file.\nZip file: `bundle` the content as sub-mod, and use Zip file name as Mod ID.",

@@ -150,14 +150,14 @@ Use [ModID conditions](./modops/control.md#modid-condition) to apply optional co
 {{a117}}
 
 Use a `oneOf` group when any one of the listed mods or DLCs satisfies a requirement.
-DLC identifiers such as `DLC 1` can also be used directly in `Require` and `Optional`.
+DLC identifiers such as `PropheciesOfAsh` can also be used directly in `Require` and `Optional`.
 
 ```json title="modinfo.json (excerpt)"
 {
     "Dependencies": {
         "Require": [
             { "oneOf": [ "mod-a", "mod-b" ] },
-            "DLC 1"
+            "PropheciesOfAsh"
         ]
     }
 }
@@ -174,7 +174,7 @@ See [CLI build limitations](./annomod.md#limitations).
     ```json title="modinfo.json (excerpt)"
     {
         "Dependencies": {
-            "Require": [ "DLC 1" ]
+            "Require": [ "PropheciesOfAsh" ]
         }
     }
     ```
@@ -183,9 +183,9 @@ See [CLI build limitations](./annomod.md#limitations).
 
         | Identifier | DLC |
         | --- | --- |
-        | `DLC 1` | Prophecies of Ash |
-        | `DLC 2` | The Hippodrome |
-        | `DLC 3` | Dawn of the Delta |
+        | `PropheciesOfAsh` | Prophecies of Ash |
+        | `TheHippodrome` | The Hippodrome |
+        | `DawnOfTheDelta` | Dawn of the Delta |
 
 === ":material-factory: 1800"
 
