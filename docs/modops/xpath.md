@@ -1,6 +1,6 @@
 # XPath Cheat Sheet
 
-ModOps use **XPath 1.0**, with the loader extensions listed below.
+ModOps use XPath 1.0, with the loader extensions listed below.
 Standard syntax applies to Anno 1800, 117 and 2070.
 
 ## Paths
@@ -52,8 +52,8 @@ helper's context instead; see [loader extensions](#loader-extensions).
 | `Item[Amount > 1][1]` | First item remaining after the value filter. |
 | `Item[1][Amount > 1]` | First item, only if it passes the value filter. |
 
-Positions start at **1**. Predicates run in order.
-`Product='123'` matches if **any** selected `Product` has that value.
+Positions start at 1. Predicates run in order.
+`Product='123'` matches if any selected `Product` has that value.
 Use `not(Product='123')` when none may match; `Product!='123'` means any value differs.
 
 | Operators | Meaning |
@@ -94,7 +94,7 @@ Anno 117 and 2070 additionally support boolean conditions and scalar
 
 ## Loader Extensions
 
-**These are mod loader features, not standard XPath.**
+These are mod loader features, not standard XPath.
 
 | Extension | Games | Meaning |
 | --- | --- | --- |
@@ -110,8 +110,8 @@ Anno 117 and 2070 additionally support boolean conditions and scalar
 
 ### Helper Context
 
-Legacy `Type` + `Path` starts at the **Asset** when using `GUID`.
-Short operations in 117/2070 start at **Values**. `@123` starts at **Values** in all games.
+Legacy `Type` + `Path` starts at the Asset when using `GUID`.
+Short operations in 117/2070 start at Values. `@123` starts at Values in all games.
 These operations select the same node:
 
 ```xml

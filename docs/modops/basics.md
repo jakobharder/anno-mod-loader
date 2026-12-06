@@ -50,11 +50,11 @@ Replaces the selection.
         </ModOp>
         ```
 
-        **Note on Brackets `<>`**
+        Note on Brackets `<>`
 
         Using brackets `<>` in attributes is not valid XML. Use `&lt;` for `<` and `&gt;` for `>` instead.
 
-        **Note on Negative Condition**
+        Note on Negative Condition
 
         The condition is negative with `!`. You could do a positive condition with the same path as `Path`:
 
@@ -74,11 +74,11 @@ Replaces the selection.
         </ModOp>
         ```
 
-        **Note on Brackets `<>`**
+        Note on Brackets `<>`
 
         Using brackets `<>` in attributes is not valid XML. Use `&lt;` for `<` and `&gt;` for `>` instead.
 
-        **Note on Negative Condition**
+        Note on Negative Condition
 
         The condition is negative with `!`. You could do a positive condition with the same path as `Path`:
 
