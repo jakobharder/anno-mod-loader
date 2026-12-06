@@ -26,6 +26,14 @@ Type type(std::string_view name) {
     return Type::Integer;
 }
 [[noreturn]] void invalid() { throw std::runtime_error("Invalid Anno 1800 infotip FileDB."); }
+void validateUtf16(std::u16string_view text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        const auto unit = text[i];
+        if (unit >= 0xd800 && unit <= 0xdbff) {
+            if (++i == text.size() || text[i] < 0xdc00 || text[i] > 0xdfff) invalid();
+        } else if (unit >= 0xdc00 && unit <= 0xdfff) invalid();
+    }
+}
 uint32_t number(std::string_view bytes, size_t offset, size_t width = 4) {
     if (offset > bytes.size() || width > bytes.size() - offset) invalid();
     uint32_t value = 0;
@@ -43,6 +51,7 @@ std::string decode(std::string_view bytes, std::string_view name) {
         if (bytes.size() % 2) invalid();
         std::u16string text;
         for (size_t i = 0; i < bytes.size(); i += 2) text += static_cast<char16_t>(number(bytes, i, 2));
+        validateUtf16(text);
         std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> converter;
         auto value = converter.to_bytes(text);
         if (converter.converted() != text.size()) invalid();
@@ -67,6 +76,7 @@ std::string encode(std::string_view text, std::string_view name) {
         std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> converter;
         const auto value = converter.from_bytes(text.data(), text.data() + text.size());
         if (converter.converted() != text.size()) invalid();
+        validateUtf16(value);
         for (auto unit : value) append(bytes, unit, 2);
         break;
     }

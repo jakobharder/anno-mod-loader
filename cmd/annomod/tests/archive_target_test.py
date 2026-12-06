@@ -164,7 +164,8 @@ class ArchiveTargets(unittest.TestCase):
         patch = self.root / 'export.bin.xml'
         patch.write_text('<ModOps/>')
         output = self.root / 'keep.xml'
-        for data in (b'a', b'\x00\xd8', b'\x00\xdc'):
+        for data in (b'a', b'\x00\xd8', b'\x00\xdc', b'\x00\xd8A\x00',
+                     b'\x00\xd8\x01\xd8', b'A\x00\x00\xdc', b'\x00\xdc\x00\xd8'):
             with self.subTest(data=data):
                 binary.write_bytes(self.infotip1800(data))
                 output.write_text('keep')
