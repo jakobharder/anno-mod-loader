@@ -232,7 +232,7 @@ void setValues(pugi::xml_node node, const Json& values) {
         }
     }
 }
-void modify(Context& context, pugi::xml_document& doc, const Json& modifications) {
+void modify(Context& context, pugi::xml_document& doc, const Json& modifications, const fs::path& source) {
     if (modifications.is_null()) return;
     if (!modifications.is_array()) throw std::runtime_error("CFG modifications must be a sequence");
     for (auto entry : modifications) {
@@ -256,7 +256,14 @@ void modify(Context& context, pugi::xml_document& doc, const Json& modifications
         entry.erase(action);
         if (action=="xpath") for (auto node:nodes) setValues(node,entry);
         else if (action=="xpath-add") {
-            for (auto item=entry.begin(); item!=entry.end(); ++item) setValues(nodes.front().append_child(item.key().c_str()), item.value());
+            for (auto item=entry.begin(); item!=entry.end(); ++item) {
+                auto child = nodes.front().append_child(item.key().c_str());
+                if (item.value().is_string() || item.value().is_number()) {
+                    context.log("warning: " + source.u8string() + ": xpath-add " + path + "/" + item.key() +
+                        " uses scalar content; adding it as element text.");
+                    child.text().set(textValue(item.value()).c_str());
+                } else setValues(child, item.value());
+            }
         } else nodes.front().parent().remove_child(nodes.front());
     }
 }
@@ -299,7 +306,7 @@ void convertCfgYaml(Context& context, const std::vector<fs::path>& files, const 
         context.depend(baseSource);
         pugi::xml_document cfg;
         loadXml(cfg,baseSource);
-        modify(context,cfg,variant.value("modifications",Json()));
+        modify(context,cfg,variant.value("modifications",Json()),source);
         const auto outputStem=stem(context.output/relative,".cfg.yaml");
         writeFile(fs::u8path(outputStem.u8string()+".cfg"),xmlText(cfg));
         const auto sourceStem=stem(baseSource,".cfg");
@@ -311,7 +318,7 @@ void convertCfgYaml(Context& context, const std::vector<fs::path>& files, const 
             context.depend(with(sourceStem,".cf7"));
             if (fs::exists(with(sourceStem,".cf7"))) {
                 pugi::xml_document cf7; loadXml(cf7,with(sourceStem,".cf7"));
-                modify(context,cf7,variant.value("cf7",Json()));
+                modify(context,cf7,variant.value("cf7",Json()),source);
                 writeFile(with(outputStem,".fc"),annocodec::encodeFc(xmlText(cf7)));
             } else {
                 context.depend(with(sourceStem,".fc"));
@@ -322,7 +329,7 @@ void convertCfgYaml(Context& context, const std::vector<fs::path>& files, const 
             context.depend(with(sourceStem,".ifo"));
             if (fs::exists(with(sourceStem,".ifo"))) {
                 pugi::xml_document ifo; loadXml(ifo,with(sourceStem,".ifo"));
-                modify(context,ifo,variant.value("ifo",Json()));
+                modify(context,ifo,variant.value("ifo",Json()),source);
                 writeFile(with(outputStem,".ifo"),xmlText(ifo));
             }
         }
