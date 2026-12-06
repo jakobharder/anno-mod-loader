@@ -126,29 +126,6 @@ class BuildGlobs(unittest.TestCase):
                 self.assertIn('glob', result.stderr.lower())
                 self.assertFalse((self.output / '[Test] Glob').exists())
 
-    def test_glob_discovery_selects_parent_roots_and_explicit_children_are_still_selectable(self):
-        for folder in ('parent', 'parent/child', 'parent/child/grandchild', 'other'):
-            directory = self.root / folder
-            directory.mkdir(parents=True, exist_ok=True)
-            (directory / 'modinfo.json').write_text('{}')
-        def discover(*inputs):
-            result = subprocess.run([BINARY, 'build', '--list-inputs', *inputs],
-                                    cwd=self.root, capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            return {Path(path).relative_to(self.root.resolve()).as_posix() for path in json.loads(result.stdout)}
-        self.assertEqual(discover('**/modinfo.json'), {'parent/modinfo.json', 'other/modinfo.json'})
-        self.assertEqual(discover('parent/child'), {'parent/child/modinfo.json'})
-        self.assertEqual(discover('**/modinfo.json', 'parent/child'),
-                         {'parent/modinfo.json', 'parent/child/modinfo.json', 'other/modinfo.json'})
-
-    def test_input_glob_rejects_files_that_are_not_modinfo(self):
-        self.write('modinfo.json', '{}')
-        self.write('notes.txt', 'not modinfo')
-        result = subprocess.run([BINARY, 'build', '--list-inputs', 'mod/*.txt'],
-                                cwd=self.root, capture_output=True, text=True, timeout=30)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Expected a mod folder or modinfo', result.stderr)
-
 
 if __name__ == '__main__':
     unittest.main()

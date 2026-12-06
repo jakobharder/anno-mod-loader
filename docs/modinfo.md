@@ -283,8 +283,6 @@ Relative deployment paths are resolved from the source mod folder.
 A required dependency expressed as a ZIP URL or relative folder is bundled during
 builds and rewritten to its filename-based ModID. `Development.Bundle` bundles
 content without adding a required dependency.
-Bundle paths already inside the mod are copied unchanged; external local bundles
-are built before inclusion.
 
 See [Build and Deploy Mods](./annomod.md#build-and-deploy-mods).
 
