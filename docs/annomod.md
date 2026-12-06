@@ -141,12 +141,10 @@ Cached builds are checked again.
 | `--no-checks` | Skip these quality checks. Validation required to perform the build still applies. |
 
 Inputs may be mod folders, metadata files or quoted globs.
-Globs select outermost mods; nested mods stay inside their parent's package.
-Name a nested mod explicitly to build it separately.
 See [conversions](#conversions) for file selection and conversion rules.
 
-Packaging includes nested mods and bundled dependencies. Only each selected package
-root requires a nonempty `README.md` chapter matching its `Version`, e.g. `## 1.2.3`.
+Packaging includes bundled dependencies and requires a nonempty `README.md` chapter
+matching the mod's `Version`, e.g. `## 1.2.3`.
 Package names support `{id}`, `{name}` and `{version}`.
 A failed build preserves the previous deployed output.
 
@@ -156,19 +154,20 @@ A failed build preserves the previous deployed output.
 
 ### Conversions
 
-By default, builds preserve the mod tree and apply conversions where needed.
-Converted files replace existing outputs at the same path; conversion sources are
-omitted. Hidden files and folders, `out/` and root build fixtures in `tests/` are excluded.
-Nested mods are copied unchanged at their existing paths. Their converters are
-not run; include finished files. Their metadata is checked along with the parent
-before publication.
+Rules select files relative to the mod root. Unmatched files are omitted.
+
+Subfolders containing `modinfo.json` are copied in full, without conversion or
+metadata changes. Existing bundle settings keep their usual build behavior.
 
 === ":material-animation-outline: 117 & 1800"
 
-    Without a `converter` setting, builds apply these conversions and copy other files unchanged:
+    Without a `converter` setting, builds use these rules:
 
     | Files | Action |
     | --- | --- |
+    | `data/config/**`, `data/base/config/**`, `**/*.include.xml`, `data/infotips/*`, `data/**/*.cfg.xml`, `data/**/*.fc.xml` | Copy. |
+    | `**/*.lua`, `data/**/*.fx`, `banner.*`, `content*.txt`, `README.md` | Copy. |
+    | `.cfg`, `.ifo`, `.prp`, `.fc`, `.rdm`, `.dds`, `.rdp`, `.bnk` | Copy. |
     | `.cf7` | Convert to `.fc`. |
     | `.rdp.xml` | Convert to `.rdp`. |
     | `.gltf`, excluding `propsonly*` | Convert models to `rdm/` and animations to `anim/`, with up to 5 model LODs. |
@@ -176,19 +175,17 @@ before publication.
     | `*_{diff,norm,height,metal,mask,rga,r_a,r_a+b}.png` | Convert to DDS in `maps/`, with 3 LODs. |
     | `icon*.png` | Copy PNG and generate DDS LODs beside it. |
 
-    Model, texture, `.cf7`, `.rdp.xml` and `.cfg.yaml` conversion rules apply under
+    Model, texture, `.cf7`, `.rdp.xml`, `.cfg.yaml` and binary resource rules apply under
     `data/`, `products/` and `shared/`. Metadata is written to `modinfo.json`.
 
 === ":material-submarine: 2070"
 
-    Without a `converter` setting, builds copy the mod tree without format conversions.
-    Nested mods remain unsupported for Anno 2070.
+    Without a `converter` setting, builds copy `README*`, `data/**`, `addondata/**`
+    and `**/*.include.xml`. No format conversions run.
 
 #### Custom Rules
 
-The top-level `converter` array in `modinfo.json` replaces default copying and
-conversion rules. Rules select files relative to the mod root; unmatched files
-are omitted. Nested mod folders are still copied unchanged.
+The top-level `converter` array in `modinfo.json` replaces these rules.
 Entries run in order; patterns support `*`, `**`, `{a,b}` and `!(pattern)`.
 
 ```json title="modinfo.json (excerpt)"

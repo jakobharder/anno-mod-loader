@@ -209,12 +209,15 @@ Mod readMod(const fs::path& input) {
 }
 Json defaultConverters() {
     return Json::array({
+        {{"action", "static"}, {"pattern", "{banner.*,content*.txt,!(imya)*.md,data/config/**/*,**/*.include.xml,data/infotips/*,data/**/*.fc.xml,data/**/*.cfg.xml,**/icon*.png,**/*.lua}"}},
+        {{"action", "static"}, {"pattern", "data/{base/config/**/*,**/*.fx}"}},
         {{"action", "cf7"}, {"pattern", "{data,products,shared}/**/*.cf7"}},
         {{"action", "rdpxml"}, {"pattern", "{data,products,shared}/**/*.rdp.xml"}},
         {{"action", "gltf"}, {"pattern", "{data,products,shared}/**/!(propsonly)*.gltf"}, {"lods", 5}, {"changePath", "rdm"}, {"animPath", "anim"}, {"plantPattern", ".*(_field|_tree|_field).gltf"}},
         {{"action", "cfgyaml"}, {"pattern", "{data,products,shared}/**/*.cfg.yaml"}},
         {{"action", "texture"}, {"pattern", "{data,products,shared}/**/*_{diff,norm,height,metal,mask,rga,r_a,r_a+b}.png"}, {"lods", 3}, {"changePath", "maps"}},
         {{"action", "texture"}, {"pattern", "{data,products,shared}/**/icon*.png"}, {"lods", 3}, {"icon", true}},
+        {{"action", "static"}, {"pattern", "{data,products,shared}/**/*.{cfg,ifo,prp,fc,rdm,dds,rdp,bnk}"}},
         {{"action", "assets"}}, {{"action", "modinfo"}}
     });
 }
@@ -288,54 +291,27 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
         },
         [](const std::string& message) { std::cout << message << '\n'; }};
     fs::create_directories(output); fs::create_directories(context.cache);
-    const bool custom = mod.json.contains("converter");
     Json converters;
-    if (custom) {
+    if (mod.json.contains("converter")) {
         converters = mod.json["converter"];
         if (!converters.is_array()) throw std::runtime_error("converter must be an array");
         converters.push_back({{"action", "assets"}});
-    } else if (mod.game == "2070") converters = Json::array({{{"action", "assets"}}});
+    } else if (mod.game == "2070") converters = Json::array({
+        {{"action", "static"}, {"pattern", "{README*,data/**/*,addondata/**/*,**/*.include.xml}"}},
+        {{"action", "assets"}}
+    });
     else converters = defaultConverters();
-    std::set<fs::path> children;
-    const auto excluded = [&](const fs::path& path) {
-        for (const auto& root : session.excluded) if (contained(path, root)) return true;
-        return false;
-    };
-    {
-        // Nested mods are finished trees, copied without running build rules.
-        for (const auto& file : selectFiles(mod.root, "**/modinfo.{json,jsonc}")) {
-            checkCancelled();
-            const auto root = (mod.root / file).parent_path();
-            if (root == mod.root || excluded(root) || *file.begin() == "tests") continue;
-            children.insert(root);
-        }
-        const auto allChildren = children;
-        for (const auto& child : allChildren)
-            for (const auto& other : allChildren)
-                if (child != other && contained(child, other)) { children.erase(child); break; }
-        if (mod.game == "2070" && !children.empty())
-            throw std::runtime_error("Anno 2070 runtime packages do not support nested mods");
-    }
-    const auto owned = [&](const fs::path& file) {
-        const auto path = mod.root / file;
-        if (excluded(path)) return false;
-        for (const auto& root : children) if (contained(path, root)) return false;
-        return true;
-    };
-    if (!custom) {
-        // Copy ready-to-use files first so converted outputs take precedence.
-        std::set<fs::path> sources;
-        for (const auto& entry : converters) {
-            const auto action = text(entry, "action"), pattern = text(entry, "pattern");
-            if (pattern.empty() || (action == "texture" && entry.value("icon", false))) continue;
-            for (const auto& file : selectFiles(mod.root, pattern)) sources.insert(file);
-        }
-        for (const auto& file : selectFiles(mod.root, "**/*")) {
-            checkCancelled();
-            if (!owned(file) || file == "modinfo.jsonc" || *file.begin() == "tests") continue;
-            if (sources.contains(file) && !matchesGlob(file.generic_u8string(), "**/icon*.png")) continue;
-            writeFile(output / file, readFile(mod.root / file));
-        }
+    std::set<fs::path> nested;
+    for (const auto& file : selectFiles(mod.root, "**/modinfo.json")) {
+        const auto root = (mod.root / file).parent_path();
+        if (root == mod.root) continue;
+        bool handled = false;
+        for (const auto& excluded : session.excluded) if (contained(root, excluded)) handled = true;
+        for (const auto& bundle : mod.bundles)
+            if (bundle[0] == '.' && contained(root, normalizedPath(mod.root / fs::u8path(bundle)))) handled = true;
+        for (auto parent = root.parent_path(); parent != mod.root; parent = parent.parent_path())
+            if (fs::is_regular_file(parent / "modinfo.json")) handled = true;
+        if (!handled) nested.insert(root);
     }
     for (const auto& entry : converters) {
         checkCancelled();
@@ -343,7 +319,11 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
         auto action = text(entry, "action"), pattern = text(entry, "pattern");
         context.log(action + (pattern.empty() ? "" : ": " + pattern));
         auto files = pattern.empty() ? std::vector<fs::path>() : selectFiles(mod.root, pattern);
-        files.erase(std::remove_if(files.begin(), files.end(), [&](const auto& path) { return !owned(path); }), files.end());
+        files.erase(std::remove_if(files.begin(), files.end(), [&](const auto& path) {
+            for (const auto& excluded : session.excluded) if (contained(mod.root / path, excluded)) return true;
+            for (const auto& root : nested) if (contained(mod.root / path, root)) return true;
+            return false;
+        }), files.end());
         if (action == "static") for (const auto& file : files) { checkCancelled(); writeFile(output / file, readFile(mod.root / file)); }
         else if (action == "cf7") for (const auto& file : files) { checkCancelled(); auto target = file; target.replace_extension(".fc"); writeFile(output / target, annocodec::encodeFc(xmlCrlf(readFile(mod.root / file)))); }
         else if (action == "cfgyaml") convertCfgYaml(context, files, entry);
@@ -355,7 +335,8 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
             const std::vector<fs::path> paths = mod.game == "2070"
                 ? std::vector<fs::path>{"data/config/game/assets_.xml", "addondata/config/game/assets_.xml"}
                 : std::vector<fs::path>{"data/config/export/main/asset/assets_.xml"};
-            for (const auto& path : paths) if (owned(path) && fs::exists(mod.root / path)) {
+            for (const auto& path : paths) if (fs::exists(mod.root / path) &&
+                    std::none_of(nested.begin(), nested.end(), [&](const auto& root) { return contained(mod.root / path, root); })) {
                 auto target = output / path.parent_path() / "assets.xml";
                 auto content = readFile(mod.root / path);
                 if (session.request.refreshAssets) {
@@ -370,10 +351,7 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
     for (const auto& bundle : mod.bundles) {
         checkCancelled();
         if (bundle[0] == '.') {
-            const auto source = normalizedPath(mod.root / fs::u8path(bundle));
-            // A bundle already inside the mod is part of its finished tree.
-            if (source != mod.root && contained(source, mod.root) && fs::is_regular_file(metadataPath(source))) continue;
-            auto child = readMod(source);
+            auto child = readMod(normalizedPath(mod.root / fs::u8path(bundle)));
             auto folder = fs::u8path(basename(bundle)); safeName(folder.u8string());
             if (fs::exists(output / folder)) throw std::runtime_error("Bundle destination collision: " + folder.u8string());
             buildMod(session, child, output / folder, child.root / ".vanilla");
@@ -406,13 +384,12 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
             for (auto& path : session.refreshableAssets) if (contained(path, entry.first)) path = entry.second / path.lexically_relative(entry.first);
         }
     }
-    for (const auto& root : children) {
-        const auto destination = output / root.lexically_relative(mod.root);
+    for (const auto& root : nested) {
+        checkCancelled();
+        auto destination = output / root.lexically_relative(mod.root);
         if (fs::exists(destination)) throw std::runtime_error("Nested mod destination collision: " + destination.u8string());
-        for (const auto& file : selectFiles(root, "**/*")) {
-            checkCancelled();
-            if (!excluded(root / file)) writeFile(destination / file, readFile(root / file));
-        }
+        fs::create_directories(destination.parent_path());
+        fs::copy(root, destination, fs::copy_options::recursive | fs::copy_options::copy_symlinks);
     }
     if (mod.game == "2070") {
         auto json = mod.json;
@@ -548,33 +525,18 @@ void build(const Request& request) {
     // Build output is consumed live by editor and pipeline process streams.
     std::cout << std::unitbuf;
     if (request.inputs.empty()) throw std::runtime_error("Specify a mod folder, modinfo.json/jsonc or a quoted glob");
-    std::set<fs::path> inputs, explicitInputs, targets;
+    std::set<fs::path> inputs, targets;
     for (const auto& input : request.inputs) {
         checkCancelled();
         fs::path path = fs::u8path(input);
-        if (fs::exists(path)) {
-            auto metadata = normalizedPath(metadataPath(path));
-            inputs.insert(metadata); explicitInputs.insert(metadata); continue;
-        }
+        if (fs::exists(path)) { inputs.insert(normalizedPath(metadataPath(path))); continue; }
         auto wildcard = input.find_first_of("*?{[!(");
         if (wildcard == std::string::npos) throw std::runtime_error("Build input does not exist: " + input);
         auto slash = input.find_last_of("/\\", wildcard);
         fs::path root = slash == std::string::npos ? fs::current_path() : fs::absolute(fs::u8path(input.substr(0, slash + 1)));
         auto pattern = slash == std::string::npos ? input : input.substr(slash + 1);
         matchesGlob("", pattern); // Validate syntax even when the root folder is absent.
-        if (fs::is_directory(root)) for (const auto& match : selectFiles(root, pattern)) {
-            const auto metadata = metadataPath(root / match);
-            inputs.insert(normalizedPath(metadataPath(metadata.parent_path())));
-        }
-    }
-    // Globs select package roots. An explicitly named child can still be built alone.
-    const auto discovered = inputs;
-    for (const auto& input : discovered) {
-        if (explicitInputs.contains(input)) continue;
-        for (const auto& parent : discovered)
-            if (input.parent_path() != parent.parent_path() && contained(input.parent_path(), parent.parent_path())) {
-                inputs.erase(input); break;
-            }
+        if (fs::is_directory(root)) for (const auto& match : selectFiles(root, pattern)) inputs.insert(normalizedPath(root / match));
     }
     if (inputs.empty() && !request.allowEmpty) throw std::runtime_error("No mods matched the build inputs");
     if (request.listInputs) {
