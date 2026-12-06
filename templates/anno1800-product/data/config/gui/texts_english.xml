@@ -1,0 +1,8 @@
+<ModOps>
+  <ModOp Type="add" Path="/TextExport/Texts">
+    <Text>
+      <GUID>2001000000</GUID>
+      <Text>Example Goods</Text>
+    </Text>
+  </ModOp>
+</ModOps>

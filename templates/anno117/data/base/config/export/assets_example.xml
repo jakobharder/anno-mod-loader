@@ -1,0 +1,30 @@
+<ModOps>
+  <!--
+    Happy Anno 117 modding!
+
+    Modloader Reference
+    https://jakobharder.github.io/anno-mod-loader/
+  -->
+
+  <!-- # Outline Section 1 -->
+  <!-- Named Group 1 -->
+  <Group>
+    <!--
+      Hit Ctrl+Alt+B > Outline to show the outline.
+      Or alternatively, Ctrl+Shift+O to just jump to a section.
+    -->
+
+    <!-- Nested Named Group -->
+    <Group>
+    </Group>
+  </Group>
+
+  <!-- Named Group 2 -->
+  <Group>
+  </Group>
+
+  <!-- # Outline Section 2 -->
+  <Group>
+
+  </Group>
+</ModOps>

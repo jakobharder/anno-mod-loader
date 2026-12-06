@@ -1,0 +1,4 @@
+<ModOps>
+  <Include File="buildings.include.xml" />
+  <Include File="menu.include.xml" />
+</ModOps>
