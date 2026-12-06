@@ -91,6 +91,17 @@ class BuildCheckTests(unittest.TestCase):
         self.assertIn('metadata-invalid:', result.stderr)
         self.assertFalse(self.target.exists())
 
+    def test_default_nested_mods_are_checked_before_parent_publication(self):
+        info = self.mod()
+        info.pop('converter')
+        self.write('modinfo.json', json.dumps(info))
+        child = self.source / 'nested'
+        self.mod(source=child, ModID='child', Version='invalid')
+        result = self.build(succeeds=False)
+        self.assertIn('metadata-invalid:', result.stderr)
+        self.assertIn('nested', result.stderr)
+        self.assertFalse(self.target.exists())
+
     def test_unknown_metadata_properties_warn_and_build_still_checks_assets(self):
         self.mod(UnknownProperty=True)
         result = self.build()

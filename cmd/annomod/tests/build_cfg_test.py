@@ -84,6 +84,50 @@ class BuildConverters(unittest.TestCase):
         for name in ('copied.xml', 'copied.fc'):
             self.assertEqual(self.output(name).read_bytes(), (self.mod / 'data' / name).read_bytes())
 
+    def test_default_tree_copy_keeps_finished_files_and_conversions_override_existing_outputs(self):
+        info = json.loads((self.mod / 'modinfo.json').read_text())
+        info.pop('converter')
+        (self.mod / 'modinfo.json').write_text(json.dumps(info))
+        for prefix in ('', 'nested-folder/'):
+            if prefix:
+                nested = dict(info, ModID='nested', ModName={'English': 'Nested'},
+                              converter=[{'action': 'texture', 'pattern': '**/*.png'}])
+                self.write(prefix + 'modinfo.json', json.dumps(nested))
+            self.write(prefix + 'data/base.cfg', '<Config><Value>original</Value></Config>')
+            self.write(prefix + 'data/variant.cfg.yaml',
+                       'variant: {source: base.cfg, modifications: [{xpath: //Config, Value: converted}]}')
+            self.write(prefix + 'data/variant.cfg', '<Config><Value>stale</Value></Config>')
+            self.write(prefix + 'data/base.cf7', '<DummyRoot><Value>converted</Value></DummyRoot>')
+            self.write(prefix + 'data/base.fc', 'stale binary')
+            self.write(prefix + 'data/finished.dds', 'finished texture')
+            self.write(prefix + 'extra/resource.dat', 'keep me')
+        self.build()
+        target = self.out / '[Test] Converter'
+        self.assertEqual(ET.parse(target / 'data/variant.cfg').findtext('Value'), 'converted')
+        self.assertIn('<Value>converted</Value>', self.decode('fc', target / 'data/base.fc'))
+        for name in ('data/finished.dds', 'extra/resource.dat'):
+            self.assertEqual((target / name).read_bytes(), (self.mod / name).read_bytes())
+        for name in ('data/variant.cfg.yaml', 'data/base.cf7'):
+            self.assertFalse((target / name).exists())
+        for source in (self.mod / 'nested-folder').rglob('*'):
+            if source.is_file():
+                self.assertEqual((target / source.relative_to(self.mod)).read_bytes(), source.read_bytes())
+
+    def test_custom_parent_converters_cannot_process_nested_mod_files(self):
+        self.metadata([{'action': 'cf7', 'pattern': '**/*.cf7'}])
+        self.write('data/parent.cf7', '<DummyRoot><Value>converted</Value></DummyRoot>')
+        nested = {'Anno': 7, 'ModID': 'nested', 'Version': '1.0.0',
+                  'Category': {'English': 'Test'}, 'ModName': {'English': 'Nested'},
+                  'converter': [{'action': 'cf7', 'pattern': '**/*.cf7'}]}
+        self.write('data/nested/modinfo.json', json.dumps(nested))
+        self.write('data/nested/broken.cf7', 'not XML; must not be converted')
+        self.build()
+        target = self.out / '[Test] Converter'
+        self.assertIn('<Value>converted</Value>', self.decode('fc', target / 'data/parent.fc'))
+        self.assertEqual((target / 'data/nested/broken.cf7').read_bytes(), (self.mod / 'data/nested/broken.cf7').read_bytes())
+        self.assertEqual((target / 'data/nested/modinfo.json').read_bytes(), (self.mod / 'data/nested/modinfo.json').read_bytes())
+        self.assertFalse((target / 'data/nested/broken.fc').exists())
+
     def test_flow_yaml_anchors_set_all_add_first_remove_first_and_fragments(self):
         self.write('data/base.cfg', '<Config><Groups><Config><Name>roof</Name><Value>old</Value><Drop>x</Drop></Config><Config><Name>roof</Name><Value>old</Value><Drop>y</Drop></Config></Groups></Config><Other>keep</Other>')
         self.write('data/variant.cfg.yaml', '''defaults: &values {Value: 0.60, Literal: !!str 01}
