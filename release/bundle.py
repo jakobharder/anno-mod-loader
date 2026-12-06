@@ -1,4 +1,4 @@
-"""Package annomod, pinned rdm4, and annotex as one verified build-tools bundle."""
+"""Package the Annomod CLI with pinned rdm4 and annotex as one verified bundle."""
 import argparse
 import hashlib
 import json

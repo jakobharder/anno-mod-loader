@@ -1,4 +1,4 @@
-"""Package the native Anno 2070 runtime separately from annomod tools."""
+"""Package the native Anno 2070 runtime separately from the Annomod CLI."""
 
 import argparse
 import hashlib

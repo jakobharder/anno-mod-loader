@@ -1,4 +1,4 @@
-"""Package one annomod executable with embedded engines and dependency licenses."""
+"""Package one Annomod CLI executable with embedded engines and dependency licenses."""
 import argparse
 import hashlib
 import json

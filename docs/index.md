@@ -1,4 +1,4 @@
-# Modloader Reference
+# Anno Mod Loader
 
 Mod loader documentation and tools for Anno 117, 1800 and 2070.
 

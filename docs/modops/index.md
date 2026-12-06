@@ -151,4 +151,4 @@ Lookup | Files | XPath Equivalent
     The use of `.[Condition]` is supported at the beginning of a `Path`, e.g. `Property="ModuleOwner" Merge=".[FarmType='PlantFarm']"`.
 
     The usage of `.` before brackets is not allowed in XPath 1.0 but in XPath 2.0.
-    The modloader supports it by replacing it with `self::node()[Condition]`.
+    The mod loader supports it by replacing it with `self::node()[Condition]`.

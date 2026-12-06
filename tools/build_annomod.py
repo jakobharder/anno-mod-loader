@@ -1,4 +1,4 @@
-"""Build annomod and its isolated static libraries without Bazel (macOS/Linux)."""
+"""Build the Annomod CLI and its isolated static libraries without Bazel (macOS/Linux)."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os

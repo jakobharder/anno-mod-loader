@@ -56,7 +56,7 @@ For 1800 and 117, include these mandatory fields:
     `ModID` and a three-part numeric `Version`. Invalid packages are skipped and logged.
     Conditions and log labels use `ModID`, independent of the folder name.
 
-    [Annomod builds](./annomod.md#build-and-deploy-mods) also accept `Anno: 2070`
+    [Annomod CLI builds](./annomod.md#build-and-deploy-mods) also accept `Anno: 2070`
     in source metadata, name the package folder after `ModID`, and write runtime metadata with `Anno: 5`.
 
 Field | Description
@@ -240,7 +240,7 @@ DLC identifiers such as `DLC 1` can also be used directly in `Require` and `Opti
 {{a1171800}}
 
 Authoring settings for [Anno Modding Tools](https://anno-mods.github.io/vscode-anno/)
-and [annomod builds](./annomod.md#build-and-deploy-mods). These are tool settings,
+and [Annomod CLI builds](./annomod.md#build-and-deploy-mods). These are tool settings,
 not game-loader dependencies.
 
 === ":material-animation-outline: Current"
@@ -277,7 +277,7 @@ not game-loader dependencies.
     |`bundle`|List of mods that should be included as a sub mod.
 
 `${modName}` expands to `[Category] ModName` using the English metadata.
-`${annoMods}` is the configured mods folder in VS Code, or `--output` in annomod.
+`${annoMods}` is the configured mods folder in VS Code, or `--output` in the Annomod CLI.
 Relative deployment paths are resolved from the source mod folder.
 
 A required dependency expressed as a ZIP URL or relative folder is bundled during
@@ -331,7 +331,7 @@ file with `"English": "file::README.md"`.
 
 `CreatorName` identifies the creator's reservations in the
 [GUID range registry](https://github.com/anno-mods/GuidRanges).
-Annomod checks accept that creator's registered ranges automatically.
+Annomod CLI checks accept that creator's registered ranges automatically.
 Use `GuidRanges` for additional authorized reservations: a reservation name,
 a single GUID, or an inclusive range mapped to its reservation name.
 
@@ -355,7 +355,7 @@ Optional metadata fields:
 
 Field | Format
 --- | ---
-`CreatorName` | Creator name as a string. Annomod checks require it when adding assets with `GUID` and `Template` or `BaseAssetGUID`; see [GUID reservations](#guid-reservations).
+`CreatorName` | Creator name as a string. Annomod CLI checks require it when adding assets with `GUID` and `Template` or `BaseAssetGUID`; see [GUID reservations](#guid-reservations).
 `CreatorContact` | Contact link as a string, e.g. a repository URL.
 `KnownIssues` | Array of localized text objects, e.g. `[ { "English": "Known issue." } ]`. {{a1800}}
 `DLCDependencies` | DLC requirements; see [DLC dependencies](#dlc-dependencies). {{a1800}}

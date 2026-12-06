@@ -2,7 +2,7 @@
 
 - Anno 1800 uses its frozen XML engine. Anno 117 and Anno 2070 deliberately share `xmlops8` and its pinned parser; keep their game adapters independent.
 - Do not change `libs/xmlops7`; preserve behavior identical to Anno 1800's game implementation.
-- Keep annomod, archive and indexing dependencies out of the xmlops libraries.
+- Keep Annomod CLI, archive and indexing dependencies out of the xmlops libraries.
 - Keep parser headers, macros and objects within their matching engine/adapter.
 - Preserve frozen source provenance and dependency licenses.
 - Use the repository's pinned Bazel and dependency versions.
@@ -17,6 +17,14 @@
 - Document general user-facing rules. Omit hardcoded exceptions for specific mods, identifiers, or legacy compatibility unless users need them to take action.
 - Extend existing pages and link instead of repeating. Keep READMEs brief.
 - Match nearby formatting. Include only prerequisites, defaults and limitations that affect usage.
+
+## Terms
+
+- Use “Annomod CLI” in prose and headings.
+- Use `annomod` for the executable and commands, such as `annomod check`.
+- Use “mod loader” in prose and headings for the component that loads mods in the game. Add the game name when needed, e.g. “Anno 117 mod loader”.
+- Use “built-in mod loader” for the loader included with a game and “Anno 2070 mod loader DLL” for the separately installed DLL. Avoid “native mod loader”.
+- Preserve identifiers, paths, filenames, URLs and release naming formats.
 
 ## Releases
 

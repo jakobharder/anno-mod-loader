@@ -24,7 +24,7 @@ Packages without `ModioResourceId` are skipped.
 ## Build and Package
 
 Builds check mod metadata and GUID range registrations, including `CreatorName`,
-personal-use GUIDs and declared reservations, as described in [annomod check](./annomod.md#check-mods).
+personal-use GUIDs and declared reservations, as described in [`annomod check`](./annomod.md#check-mods).
 Errors fail the build. These checks need no game data; patch execution checks require
 running `annomod check` separately with `--rda`.
 
@@ -57,7 +57,7 @@ Keep bundled components outside these selections.
 
 Tag builds create ZIPs and require a nonempty `README.md` chapter matching each
 mod's `Version`, e.g. `## 1.2.3`. Other builds validate and build without packaging.
-The action installs a pinned [annomod CLI](https://github.com/jakobharder/anno-mod-loader/releases); `output` defaults to `out`.
+The action installs a pinned [Annomod CLI](https://github.com/jakobharder/anno-mod-loader/releases); `output` defaults to `out`.
 See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for all inputs and version pinning.
 
 ## Upload to mod.io

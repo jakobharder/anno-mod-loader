@@ -94,7 +94,7 @@ Anno 117 and 2070 additionally support boolean conditions and scalar
 
 ## Loader Extensions
 
-**These are Modloader features, not standard XPath.**
+**These are mod loader features, not standard XPath.**
 
 | Extension | Games | Meaning |
 | --- | --- | --- |

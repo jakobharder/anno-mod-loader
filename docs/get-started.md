@@ -11,7 +11,7 @@
    to your registered name. References and patches to existing assets keep their original GUIDs.
    **Mods on mod.io are moderated against registered GUID ranges.**
 3. **Write a patch.** Follow [Get Started with ModOps](./modops/index.md).
-4. **Check and try it.** Download the [annomod CLI](https://github.com/jakobharder/anno-mod-loader/releases), add its directory
+4. **Check and try it.** Download the [Annomod CLI](https://github.com/jakobharder/anno-mod-loader/releases), add its directory
    to `PATH`, and run:
 
     ```powershell
