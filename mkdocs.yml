@@ -1,4 +1,4 @@
-site_name: Anno Modloader Reference
+site_name: Anno Mod Loader
 site_url: https://jakobharder.github.io/anno-mod-loader
 copyright: Anno is a trademark of Ubisoft Entertainment in the US and/or other countries.
 repo_url: https://github.com/jakobharder/anno-mod-loader
@@ -14,38 +14,45 @@ nav:
     - Anno 117 Changes: changes-117.md
     - Anno 2070: anno2070.md
   - Create Mods:
-    - General:
+    - Get Started: get-started.md
+    - Mod Structure:
       - File Structure: file-structure.md
       - Modinfo: modinfo.md
+      - Templates: templates.md
       - Loading Order: loading-order.md
+      - Options: options.md
     - XML Patches:
-      - Get Started: modops/index.md
+      - Overview: modops/index.md
       - Basic Types: modops/basics.md
       - Groups and Conditions: modops/control.md
-      - Dynamic Content: modops/content.md
       - Item Lists: modops/lists.md
+      - Dynamic Content: modops/content.md
+      - XPath Cheat Sheet: modops/xpath.md
     - Other Patches:
       - InfoTips: infotips.md
       - "CFG, FC Files": cfg-fc-patches.md
-    - Options: options.md
     - Lua Scripts: lua-scripts.md
-    - Annomod CLI: annomod.md
+    - Build and Publish:
+      - Annomod CLI: annomod.md
+      - GitHub Actions: github-actions.md
   - Use Mods:
     - Install Mods: install.md
-    - Debug Mods: debug.md
-    - Mod Profiles: profiles.md
-  - External:
-    - XPath Cheat Sheet: https://devhints.io/xpath
+    - Mod Activation: profiles.md
+    - Troubleshooting: debug.md
 
 theme:
   name: material
+  custom_dir: overrides
+  font: false
   logo: images/logo.svg
   favicon: images/logo.png
+  icon:
+    repo: fontawesome/brands/github
   palette:
   # Palette toggle for automatic mode
   - media: "(prefers-color-scheme)"
     toggle:
-      icon: material/link
+      icon: material/white-balance-sunny
       name: Switch to light mode
 
   # Palette toggle for light mode
@@ -53,7 +60,7 @@ theme:
     scheme: default
     primary: blue grey
     toggle:
-      icon: material/toggle-switch
+      icon: material/weather-night
       name: Switch to dark mode
 
   # Palette toggle for dark mode
@@ -61,7 +68,7 @@ theme:
     scheme: slate
     primary: blue grey
     toggle:
-      icon: material/toggle-switch-off-outline
+      icon: material/monitor
       name: Switch to system preference
   features:
     - content.code.annotate
@@ -103,10 +110,17 @@ markdown_extensions:
       toc_depth: 2
 
 extra_css:
+  - stylesheets/fonts.css
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/game-preference.js
+
 extra:
-  all: '<span class="version-tag" title="Available in all supported Annos">:material-animation-outline: 117 & 1800</span>'
+  all: '<span class="version-tag" title="Available in all supported Annos">:material-animation-outline: 117, 1800 & 2070</span>'
+  a1171800: '<span class="version-tag" title="Available in Anno 117 and 1800">:material-animation-outline: 117 & 1800</span>'
+  a1172070: '<span class="version-tag" title="Available in Anno 117 and 2070">:material-pillar: 117 & :material-submarine: 2070</span>'
+  a2070: '<span class="version-tag" title="Only available in Anno 2070">:material-submarine: 2070</span>'
   a1800: '<span class="version-tag" title="Only available in Anno 1800">:material-factory: 1800</span>'
   a117: '<span class="version-tag" title="Only available in Anno 117">:material-pillar: 117</span>'
   annotate:

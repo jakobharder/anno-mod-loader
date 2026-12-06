@@ -347,7 +347,10 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
                     fs::remove(target);
                 }
             }
-            for (const auto& file : source.list()) {
+            const auto listed = source.list([&](const fs::path& archive) {
+                if (command == "extract") std::cout << "Extract " << archive.filename().u8string() << " ..." << std::endl;
+            });
+            for (const auto& file : listed) {
                 if (!selected(file.path)) continue;
                 ++matches;
                 if (command == "extract") { auto data = source.read(file.path); write(output / fs::u8path(safePath(file.path)), data.data(), data.size()); }
@@ -355,7 +358,10 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
                 else std::cout << file.path << '\n';
             }
             if (asJson) std::cout << files.dump() << '\n';
-            if (command == "extract" && !matches) throw std::runtime_error("No files matched the extraction filters");
+            if (command == "extract") {
+                if (!matches) throw std::runtime_error("No files matched the extraction filters");
+                std::cout << "Extraction finished." << std::endl;
+            }
         }
         if (!std::cout) throw std::runtime_error("Failed to write stdout");
         return 0;

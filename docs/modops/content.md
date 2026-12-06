@@ -4,18 +4,18 @@
 
 {{all}}
 
-=== ":material-at: 117 Inline"
+=== ":material-at: 117 & 2070 Inline"
     ```xml
     <ModOp Replace="@1500010225/Building/InfluencedVariationDirection">
-      <ModValue Insert="@1500010200/Building/InfluencedVariationDirection">
+      <ModValue Insert="@1500010200/Building/InfluencedVariationDirection" />
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Replace="@1500010225/Building/InfluencedVariationDirection"
            Content="@1500010200/Building/InfluencedVariationDirection" />
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp Type="replace" GUID="1500010225"
            Path="/Values/Building/InfluencedVariationDirection"
@@ -26,7 +26,7 @@
 
 {{all}}
 
-=== ":material-at: 117 Inline"
+=== ":material-at: 117 & 2070 Inline"
     ```xml hl_lines="5"
     <ModOp Replace="@1010399/AssetPool/AssetList">
       <ModValue Insert="@120055/ProductStorageList/ProductList/Item/Product/text()">
@@ -38,7 +38,7 @@
       </ModValue>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml hl_lines="5"
     <ModOp Replace="@1010399/AssetPool/AssetList"
            Content="@120055/ProductStorageList/ProductList/Item/Product/text()">
@@ -49,7 +49,7 @@
       </Item>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp Type="replace" GUID="1010399"
            Path="/Values/AssetPool/AssetList"
@@ -82,11 +82,11 @@
 
 ## Insert Local Content
 
-{{a117}}
+{{a1172070}}
 
 Use `<ModValue Insert="<local path>" />` to copy data from a local path without specifying `GUID`.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp Merge="@123">
       <Inline><ModValue Insert="../Standard/GUID/text()" /></Inline>
@@ -96,7 +96,7 @@ Use `<ModValue Insert="<local path>" />` to copy data from a local path without 
     </ModOp>
     ```
 
-=== ":material-animation-outline: 117 & 1800 ⚠️"
+=== ":material-animation-outline: 117, 1800 & 2070 ⚠️"
     Previously, copying local content was only possible in combination with a specific `GUID`.
 
     ```xml
@@ -107,12 +107,12 @@ Use `<ModValue Insert="<local path>" />` to copy data from a local path without 
 
 ## Merge Flags
 
-{{a117}}
+{{a1172070}}
 
 Use `<ModValue Merge="Your;Flags" />` to insert one or more flags if not already present, instead of overwriting the existing flags value.
-Similarily use `Remove` to remove flags.
+Similarly, use `Remove` to remove flags.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="114365" Merge="Product">
       <AssociatedRegion><ModValue Merge="Moderate" /></AssociatedRegion>
@@ -123,7 +123,7 @@ Similarily use `Remove` to remove flags.
       <AssociatedRegion><ModValue Remove="Moderate" /></AssociatedRegion>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Merge="@114365/Product">
       <AssociatedRegion><ModValue Merge="Moderate" /></AssociatedRegion>
@@ -134,7 +134,7 @@ Similarily use `Remove` to remove flags.
       <AssociatedRegion><ModValue Remove="Moderate" /></AssociatedRegion>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800 ⚠️"
+=== ":material-animation-outline: 117, 1800 & 2070 ⚠️"
     ```xml
     <ModOp Type="add" GUID="114365"
       Condition="!/Values/Product/AssociatedRegion[contains(text(), 'Moderate')]"
@@ -147,7 +147,7 @@ Similarily use `Remove` to remove flags.
 ??? tip "Merge multiple flags at once"
     `<ModValue />` with `Merge` and `Remove` can be used multiple times in any order.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="6626" Merge="Region/AllowedWeather">
           <AllowedWeather>
@@ -167,13 +167,13 @@ Similarily use `Remove` to remove flags.
 
 ## Insert Calculations
 
-{{a117}}
+{{a1172070}}
 
 `<ModValue Insert/>` and `<ModOp Content/>` support XPath 1.0 functions.
 
 For example use `number()` to add to a number instead of replacing it.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="1010343"
       Replace="Residence7/ResidentMax"
@@ -182,7 +182,7 @@ For example use `number()` to add to a number instead of replacing it.
     </ModOp>
     ```
 
-=== ":material-animation-outline: 117 & 1800 ⚠️"
+=== ":material-animation-outline: 117, 1800 & 2070 ⚠️"
     ```xml
     <!-- number table -->
     <ModOp Type="add" GUID="1010343" Path="/Values">
@@ -202,7 +202,7 @@ For example use `number()` to add to a number instead of replacing it.
 
 More examples with `ModValue`.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <!-- addition -->
     <ModOp Property="Maintenance" Merge="Workforce">
@@ -223,7 +223,7 @@ Available operators: `+`, `-`, `*`, `div`, `mod`.
 
 Available calculation related XPath functions: `number()`, `count()`, `position()`, `round()`.
 
-!!! info "Checkout the [XPath Cheatsheet](https://devhints.io/xpath) to learn more about XPath."
+See the [XPath Cheat Sheet](./xpath.md) for supported functions and operators.
 
 ## Insert Options
 

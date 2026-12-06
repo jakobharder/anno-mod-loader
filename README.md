@@ -6,11 +6,11 @@ Many thanks to him for creating and maintaining that project for so long.
 ## For Mod Users and Creators
 
 > [!IMPORTANT]
-> [Modloader Reference Documentation](https://jakobharder.github.io/anno-mod-loader)
+> [Mod Loader Documentation](https://jakobharder.github.io/anno-mod-loader)
 >
 > You can find beginner friendly tutorials in the community [modding guide](https://github.com/anno-mods/modding-guide#readme).
 
-## annomod CLI
+## Annomod CLI
 
 One executable for Anno 1800, Anno 117 and Anno 2070:
 
@@ -23,9 +23,9 @@ annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/expo
 annomod build "mods/**/modinfo.json" --package "{name}-{version}.zip"
 ```
 
-See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).
+See [commands](docs/annomod.md).
 
 ## Anno 2070
 
-See [installation and mod support](docs/anno2070.md) for the native loader,
+See [installation and mod support](docs/anno2070.md) for the Anno 2070 mod loader DLL,
 derived from [lukts30's loader](https://github.com/lukts30/anno2070-mod-loader).

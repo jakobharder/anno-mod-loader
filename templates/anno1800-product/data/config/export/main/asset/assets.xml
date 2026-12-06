@@ -1,0 +1,4 @@
+<ModOps>
+  <Include File="product.include.xml" />
+  <Include File="integration.include.xml" />
+</ModOps>

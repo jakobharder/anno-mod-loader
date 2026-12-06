@@ -36,7 +36,7 @@ const modloader::Engine& forGame(const std::string& game) {
 using nlohmann::json;
 void help(const std::string& command = "") {
     if (command.empty()) {
-        std::cout << "annomod: Anno Mod Kit\n"
+        std::cout << "Annomod CLI\n"
             "  annomod build <mod-folder|modinfo.json|glob>... [-o directory] [options]\n"
             "  annomod check <mod-folder|modinfo.json>... [--rda path] [--json]\n"
             "  annomod rdp --decode|--encode <input> [-o file] [--overwrite]\n"

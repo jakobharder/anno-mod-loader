@@ -12,8 +12,8 @@ Define scripts and commands in `modinfo.json`:
     ```json
     {
       // ..
-      "scripts": {
-        "modules": [
+      "Scripts": {
+        "Modules": [
           "mymod/some-script.lua"
         ],
         "Init": "SomeScript = require(\"some-script\")",
@@ -24,7 +24,7 @@ Define scripts and commands in `modinfo.json`:
 
 Be sure to use unique names to not clash with other mods!
 
-`modules` defines where scripts are located.
+`Modules` defines where scripts are located.
 
 Event|When
 ---|---

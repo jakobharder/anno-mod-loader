@@ -1,8 +1,8 @@
-# Mod Loading order
+# Mod Loading Order
 
 ## Two Phases
 
-{{all}}
+{{a1171800}}
 
 Mods are loaded depending on their [ModInfo](./modinfo.md#dependencies) in two phases.
 
@@ -14,9 +14,10 @@ graph LR
 
 ## Load After Dependency
 
-{{all}}
+{{a1171800}}
 
-Within a phase mods are ordered by their `LoadAfter` entry.
+Within a phase mods are ordered by `Dependencies.LoadAfter` (117) or `LoadAfterIds` (1800).
+Declaring a required dependency alone does not set its loading order.
 
 Mods specified in `LoadAfter` in `modinfo.json` are loaded before.
 Circular dependencies result in undefined order.
@@ -54,7 +55,7 @@ Circular dependencies result in undefined order.
 
 ## Late Phase
 
-{{all}}
+{{a1171800}}
 
 ??? info "Only late phase mods can depend on other late phase mods."
     A mod without a `*` cannot load after a mod with a `*`.
@@ -64,7 +65,7 @@ Circular dependencies result in undefined order.
     {
       "ModID": "post-b",
       "Dependencies": {
-        "LoadAfterIds": [
+        "LoadAfter": [
           "*",
           "post-a"
         ]
@@ -81,3 +82,14 @@ Circular dependencies result in undefined order.
       ]
     }
     ```
+
+## Anno 2070
+
+{{a2070}}
+
+Packages load alphabetically by folder name, independently of `ModID`.
+For each resource, XML patches apply to the result of earlier packages;
+a complete file replacement overwrites that result.
+
+There are no dependency phases or late phase. Non-empty `Dependencies`,
+`ModDependencies` or `LoadAfterIds` declarations stop the loader with an error.

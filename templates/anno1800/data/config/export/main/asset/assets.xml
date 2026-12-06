@@ -1,0 +1,7 @@
+<ModOps>
+  <!-- Anno Mod Loader documentation: https://jakobharder.github.io/anno-mod-loader/ -->
+
+  <!-- auto include: assets_*.xml -->
+  <Include File="assets_example.xml" />
+  <!-- /auto include -->
+</ModOps>

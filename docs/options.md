@@ -1,217 +1,157 @@
-# Options in Anno 117
-
-!!! note "Options are comparable to [iModYourAnno Tweaks](https://github.com/anno-mods/iModYourAnno/wiki/Setting-up-your-Mod-for-tweaking) in Anno 1800."
-
-Options are values defined in a single file in the user documents.
-These options are accessible as `$mod-id.option-name` in XPath.
-
-Options allow a mod to be configured without changing any data in the mod folder making it more robust against updates.
-
-## Options file
+# Options
 
 {{a117}}
 
-The `active-options.jsonc` file is read from the `mods/` folder with the following format:
+The mod loader reads option defaults and user overrides for use in XPath.
+Mod managers can provide a UI for editing those overrides.
 
-=== ":material-pillar: 117"
-    ```json title="active-options.jsonc"
-    {
-        "mod-id": {
-            "range": "10",
-            "useInfluence": "true"
-        }
-    }
-    ```
+## Mod Loader API
 
-!!! info "Future versions will generate the `active-options.jsonc` from default values, but for now you have to create it yourself."
+### Defaults
 
-The `modinfo.json` file contains defaults:
+Define value options in `modinfo.json`, each with a `default`.
+Numeric defaults are quoted strings such as `"10"`; boolean defaults can be
+`true`/`false` or `"true"`/`"false"`.
 
-=== ":material-pillar: 117"
-    ```json title="modinfo.jsonc"
-    {
-        // ..
-        "Options": {
-            "range": {
-                "default": "10"
-            },
-            "useInfluence": {
-                "default": "true"
-            }
-        }
-    }
-    ```
+```json title="modinfo.json (excerpt)"
+{
+  "ModID": "example-mod",
+  "Options": {
+    "range": { "default": "10" },
+    "useInfluence": { "default": "true" }
+  }
+}
+```
 
-!!! info "VS Code validation"
-    Each option requires `default`, accepting a string, number, or boolean.
+### Use in XPath Expressions
 
-## Use as Condition
+`$example-mod.range` accesses an option by ModID and key. Within the same mod,
+`$range` is equivalent. Options can be used in conditions, inserted values and
+[calculations](./modops/content.md#insert-calculations).
 
-{{a117}}
+#### Use as Condition
 
-Option values can be used in `Condition` XPath.
-Use the same option name in the definition, user values, and XPath;
-the modinfo schema does not check XPath references.
+```xml
+<ModOp Condition="$useInfluence" Merge="@123/Costs">
+  <Influence>3</Influence>
+</ModOp>
+```
 
-=== ":material-at: 117"
-    ```xml hl_lines="2"
-    <ModOps>
-      <ModOp Condition="$mod-id.useInfluence"
-             Merge="@123/Costs">
-        <Influence>3</Influence>
-      </ModOp>
-    </ModOps>
-    ```
-=== ":material-cog-outline: Options"
-    ```json hl_lines="3"
-    {
-        "mod-id": {
-            "useInfluence": "true"
-        }
-    }
-    ```
-=== ":material-xml: Result"
-    ```diff hl_lines="6"
-      <Values>
-        <Standard>
-          <GUID>123</GUID>
-        </Standard>
-        <Costs>
-    +     <Influence>3</Influence>
-        </Costs>
-      </Values>
-    ```
-
-## Use As Value
-
-{{a117}}
-
-Option values can be used in `<ModValue Insert/>` as values to insert.
+#### Use As Value
 
 <!-- --8<-- [start:use-as-value] -->
 
-=== ":material-at: 117"
-    ```xml hl_lines="2"
-    <ModOp Merge="@123">
-      <PublicServiceRange><ModValue Insert="$mod-id.range"/></PublicServiceRange>
-    </ModOp>
-    ```
-=== ":material-cog-outline: Options"
-    ```json hl_lines="3"
-    {
-        "mod-id": {
-            "range": "10"
-        }
-    }
-    ```
-=== ":material-xml: Result"
-    ```diff hl_lines="5 6"
-      <Values>
-        <Standard>
-          <GUID>123</GUID>
-        </Standard>
-    -   <PublicServiceRange>20</PublicServiceRange>
-    +   <PublicServiceRange>10</PublicServiceRange>
-      </Values>
-    ```
+```xml
+<ModOp Merge="@123">
+  <PublicServiceRange><ModValue Insert="$example-mod.range" /></PublicServiceRange>
+</ModOp>
+```
 
 <!-- --8<-- [end:use-as-value] -->
 
-## Use in XPath Expressions
+### User Overrides
 
-{{a117}}
+The loader reads `active-options.jsonc` from the user's Documents
+`Anno 117 - Pax Romana/mods/` folder. User values override the defaults at the next game launch.
+The file can be edited manually or written by a mod manager:
 
-Options act as XPath variables.
-They can be used in comparisons and [calculations](./modops/content.md#insert-calculations).
+```json title="active-options.jsonc"
+{
+  "example-mod": {
+    "range": "20",
+    "useInfluence": "false"
+  }
+}
+```
 
-This example uses the option value to compare in a condition, and only sets it when higher.
+Defaults come from `modinfo.json` when no user override is set.
+[Annomod CLI patch tests](./annomod.md#test-patches) use defaults, not user overrides.
 
-Also note that `mod-id` can be skipped if the variable comes from the same mod shortening the path to `$option-name`.
+## Mod Manager Metadata
 
-=== ":material-at: 117"
-    ```xml
-    <ModOps>
-      <ModOp GUID="123" Merge="RangeOne"
-             Condition="RangeOne &lt; $range">
-        <RangeOne><ModValue Insert="$range"/></RangeOne><!-- (1)! -->
-      </ModOp>
-      <ModOp GUID="123" Merge="RangeTwo"
-             Condition="RangeTwo &lt; $range">
-        <RangeTwo><ModValue Insert="$range"/></RangeTwo>
-      </ModOp>
-      <ModOp GUID="123" Merge="Amount">
-        <Amount><ModValue Insert="self::node() * $factor"/><!-- (2)! --></Amount>
-      </ModOp>
-    </ModOps>
-    ```
+The following fields define how mod managers present `Options` to users.
+They extend the same option definitions with UI metadata, separate from the loader API.
+[Taludas's Mod Manager](https://github.com/Taludas/Anno-117-Mod-Manager#tweaking-tab)
+supports these controls and groups.
 
-    1.  `$range` (10) is smaller than `RangeOne` (30). This ModOp is not applied.
+| Field | Applies to | Meaning |
+| --- | --- | --- |
+| `label` | Options and groups | Display name. |
+| `type` | Options and groups | `enum` (dropdown), `toggle` (checkbox), `slider` or `group` (section). |
+| `default` | Value options | Initial value; see [loader defaults](#defaults). |
+| `values` | Enum / slider | Enum choices / slider `[min, max, step]`. |
+| `labels` | Enum / toggle / slider | Descriptions for each enum choice; true then false for toggles; first entry is a hint for sliders. |
+| `group` | Value options | Key of the containing group. |
+| `collapsed` | Groups | Initially closed when `true`; default is `false`. |
 
-    2.  Read more about [calculations](./modops/content.md#insert-calculations).
-=== ":material-cog-outline: Options"
-    ```json
-    {
-        "mod-id": {
-            "range": "10",
-            "factor": "2"
-        }
+Groups have no default or XPath value and are not written to `active-options.jsonc`.
+
+### Enum
+
+`values` contains the choices; `labels` provides descriptions in the same order.
+
+```json title="Options entry"
+"range": {
+  "label": "Electricity Range",
+  "type": "enum",
+  "default": "10",
+  "values": [ "10", "20", "30" ],
+  "labels": [ "10 Street Range", "20 Street Range", "30 Street Range" ]
+}
+```
+
+### Toggle
+
+Optional `labels` describe the enabled value first, then the disabled value.
+
+```json title="Options entry"
+"useInfluence": {
+  "label": "Use Influence Cost",
+  "type": "toggle",
+  "default": "true",
+  "labels": [ "Influence required", "No influence cost" ]
+}
+```
+
+### Slider
+
+`values` contains the minimum, maximum and step, in that order.
+
+```json title="Options entry"
+"range": {
+  "label": "Electricity Range",
+  "type": "slider",
+  "default": "10",
+  "values": [ "5", "30", "5" ]
+}
+```
+
+### Group
+
+Options belong to a group through `"group": "services"`, regardless of their position.
+
+```json title="modinfo.json (excerpt)"
+{
+  "Options": {
+    "services": {
+      "label": "Services",
+      "type": "group",
+      "collapsed": true
+    },
+    "range": {
+      "group": "services",
+      "label": "Electricity Range",
+      "type": "enum",
+      "default": "10",
+      "values": [ "10", "20", "30" ],
+      "labels": [ "10 Street Range", "20 Street Range", "30 Street Range" ]
+    },
+    "useInfluence": {
+      "group": "services",
+      "label": "Use Influence Cost",
+      "type": "toggle",
+      "default": "true"
     }
-    ```
-=== ":material-file-code-outline: Input"
-    ```xml hl_lines="5-7"
-      <Values>
-        <Standard>
-          <GUID>123</GUID>
-        </Standard>
-        <RangeOne>30</RangeOne>
-        <RangeTwo>5</RangeTwo>
-        <Amount>3</Amount>
-      </Values>
-    ```
-=== ":material-xml: Result"
-    ```diff hl_lines="5-9"
-      <Values>
-        <Standard>
-          <GUID>123</GUID>
-        </Standard>
-        <RangeOne>30</RangeOne>
-    -   <RangeTwo>5</RangeTwo>
-    -   <Amount>3</Amount>
-    +   <RangeTwo>10</RangeTwo>
-    +   <Amount>6</Amount>
-      </Values>
-    ```
-
-!!! info "`<>` are not valid characters in attributes. Use `&lt;` for `<` and `&gt;` for `>` instead."
-
-## Additional Modinfos
-
-{{a117}}
-
-Specify user customizable options of a mod (like iModYourAnno tweaks) in `modinfo.json`:
-
-=== ":material-pillar: 117"
-    ```json title="modinfo.jsonc"
-    {
-        // ..
-        "Options": {
-            "range": {
-                "label": "Electricity Range",
-                "type": "enum",
-                "default": "10",
-                "values": [ "10", "20", "30" ],
-                "labels": [ "10 Street Range", "20 Street Range", "30 Street Range" ]
-            },
-            "useInfluence": {
-                "label": "Use Influence Cost",
-                "default": "true",
-                "type": "toggle"
-            }
-        }
-    }
-    ```
-
-!!! info "Additional metadata"
-    The current VS Code schema allows extra option fields but does not validate
-    `label`, `type`, `values`, or `labels`.
-
+  }
+}
+```

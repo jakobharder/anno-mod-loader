@@ -1,0 +1,9 @@
+{
+  "ModID": "product-name-creator",
+  "Version": "1.0.0",
+  "Anno": 7,
+  "ModName": { "English": "Example Goods" },
+  "Category": { "English": "Product" },
+  "CreatorName": "creator",
+  "CreatorContact": ""
+}

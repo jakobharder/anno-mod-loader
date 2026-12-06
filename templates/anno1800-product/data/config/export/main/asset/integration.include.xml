@@ -1,0 +1,35 @@
+<ModOps>
+  <!-- Island storage. -->
+  <ModOp Type="add" GUID="120055" Path="/Values/ProductStorageList/ProductList"
+    Condition="!~/Values/ProductStorageList/ProductList/Item[Product='2001000000']">
+    <Item>
+      <Product>2001000000</Product>
+    </Item>
+  </ModOp>
+
+  <!-- Old World farmer goods and consumer goods lists. -->
+  <ModOp Type="add" GUID="502017,501995,502004" Path="/Values/ProductList/List"
+    Condition="!~/Values/ProductList/List/Item[Product='2001000000']">
+    <Item>
+      <Product>2001000000</Product>
+    </Item>
+  </ModOp>
+
+  <!-- Expedition rations. -->
+  <ModOp Type="add" GUID="800111" Path="/Values/ExpeditionFeature/FeedOption/FeedOptions"
+    Condition="!~/Values/ExpeditionFeature/FeedOption/FeedOptions/Item[Product='2001000000']">
+    <Item>
+      <MoraleFactor>0.3</MoraleFactor>
+      <Product>2001000000</Product>
+    </Item>
+  </ModOp>
+
+  <!-- Docklands: export only. Import unlock balancing is intentionally omitted. -->
+  <ModOp Type="addNextSibling" GUID="131764"
+    Path="/Values/TradeContractFeature/Traders/Item[TraderName='131809']/TradeLevels/Item/Trades/Item[Good='1010238'][last()]"
+    Condition="!~/Values/TradeContractFeature/Traders/Item/TradeLevels/Item/Trades/Item[Good='2001000000']">
+    <Item>
+      <Good>2001000000</Good>
+    </Item>
+  </ModOp>
+</ModOps>

@@ -105,7 +105,7 @@ Reservations reservations(const Module& mod, const Json& data, Report& report) {
         return false;
     };
     bool declarationsValid = mod.valid;
-    auto authorize = [&](const std::string& name, long long start, long long end, bool explicitRange) {
+    auto authorize = [&](const std::string& name, long long start, long long end, bool explicitRange, const std::string& pointer) {
         auto key = creatorKey(name);
         std::vector<Range> matches;
         for (const auto& range : registry) if (!range.special && !key.empty() && creatorKey(range.name) == key && range.end >= start && range.start <= end)
@@ -114,7 +114,7 @@ Reservations reservations(const Module& mod, const Json& data, Report& report) {
         const bool complete = !matches.empty() && (!explicitRange || covered(start, end, matches));
         if (current && !complete) {
             declarationsValid = false;
-            report.add("guid-declaration", "error", mod.metadata, 1, "GuidRanges reservation is unknown or does not own the complete interval: " + name + ".");
+            report.add("guid-declaration", "error", mod.metadata, report.metadataLine(mod.metadata, pointer), "GuidRanges reservation is unknown or does not own the complete interval: " + name + ".");
             return;
         }
         if (!current) {
@@ -122,13 +122,13 @@ Reservations reservations(const Module& mod, const Json& data, Report& report) {
             if (explicitRange) for (const auto& range : registry) if (range.end >= start && range.start <= end &&
                 !covered(std::max(start, range.start), std::min(end, range.end), matches)) {
                 declarationsValid = false;
-                report.add("guid-declaration", "error", mod.metadata, 1,
+                report.add("guid-declaration", "error", mod.metadata, report.metadataLine(mod.metadata, pointer),
                     "GuidRanges interval conflicts with a known reservation for " + range.name + ": " + name + ".");
                 return;
             }
             if (!complete) {
                 report.complete = false;
-                report.add("guid-skipped", "info", mod.metadata, 1, "Reservation is not fully covered by the bundled GUID snapshot: " + name + ".");
+                report.add("guid-skipped", "info", mod.metadata, report.metadataLine(mod.metadata, pointer), "Reservation is not fully covered by the bundled GUID snapshot: " + name + ".");
             }
         }
         allowed.insert(allowed.end(), matches.begin(), matches.end());
@@ -137,19 +137,23 @@ Reservations reservations(const Module& mod, const Json& data, Report& report) {
     if (mod.info.contains("CreatorName") && mod.info["CreatorName"].is_string()) creator = mod.info["CreatorName"];
     // CreatorName implicitly authorizes all registered ranges bearing that name.
     for (const auto& range : registry) if (!range.special && !creatorKey(creator).empty() && creatorKey(range.name) == creatorKey(creator)) allowed.push_back(range);
-    if (mod.info.contains("GuidRanges") && mod.info["GuidRanges"].is_array()) for (const auto& declaration : mod.info["GuidRanges"]) {
-        if (declaration.is_string()) authorize(declaration, LLONG_MIN, LLONG_MAX - 1, false);
+    if (mod.info.contains("GuidRanges") && mod.info["GuidRanges"].is_array()) for (size_t i = 0; i < mod.info["GuidRanges"].size(); ++i) {
+        const auto& declaration = mod.info["GuidRanges"][i];
+        const auto entry = "$/GuidRanges/" + std::to_string(i);
+        if (declaration.is_string()) authorize(declaration, LLONG_MIN, LLONG_MAX - 1, false, entry);
         else if (declaration.is_object()) for (auto item = declaration.begin(); item != declaration.end(); ++item) {
             if (!item.value().is_string()) continue;
+            // Valid interval keys contain no JSON pointer escape characters.
+            const auto pointer = entry + "/" + item.key();
             const auto dash = item.key().find('-', 1);
             long long start, end;
             if (!number(item.key().substr(0, dash), start) ||
                 !number(dash == std::string::npos ? item.key() : item.key().substr(dash + 1), end) || start > end || end == LLONG_MAX) {
                 declarationsValid = false;
-                report.add("guid-declaration", "error", mod.metadata, 1, "GuidRanges interval must contain ordered integer GUIDs: " + item.key());
+                report.add("guid-declaration", "error", mod.metadata, report.metadataLine(mod.metadata, entry), "GuidRanges interval must contain ordered integer GUIDs: " + item.key());
                 continue;
             }
-            authorize(item.value(), start, end, true);
+            authorize(item.value(), start, end, true, pointer);
         }
     }
     return {std::move(registry), std::move(allowed), declarationsValid, creator};
@@ -211,7 +215,11 @@ void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
                 add("guid-invalid", "error", "Asset GUID " + std::to_string(guid) + " is outside the safe interval and has no registered reservation.");
                 continue;
             }
-            if (matches.empty()) add("guid-unregistered", "error", "Asset GUID " + std::to_string(guid) + " is unregistered; register it at github.com/anno-mods/GuidRanges.");
+            if (matches.empty()) {
+                report.add("guid-unregistered", "error", file, report.lineAt(file, text, node.offset_debug()),
+                    "Asset GUID " + std::to_string(guid) + " is not registered.",
+                    "Asset GUID " + std::to_string(guid) + " is unregistered; register it at github.com/anno-mods/GuidRanges.");
+            }
             else {
                 std::set<std::string> owners;
                 bool special = false, authorized = false;
@@ -220,7 +228,17 @@ void checkGuids(const Module& mod, const std::map<fs::path, std::string>& xml,
                 if (special || owners.size() > 1) report.complete = false;
                 if (special) add("guid-reserved", "info", "GUID " + std::to_string(guid) + " belongs to a special-purpose reservation; ownership needs review.");
                 else if (owners.size() > 1) add("guid-ambiguous", "info", "GUID " + std::to_string(guid) + " has overlapping registry owners.");
-                if (!special && owners.size() == 1 && !authorized && declarationsValid && !creatorKey(creator).empty()) add("guid-ownership", "error", "GUID " + std::to_string(guid) + " is outside CreatorName and declared GuidRanges reservations.");
+                if (!special && owners.size() == 1 && !authorized && declarationsValid && !creatorKey(creator).empty()) {
+                    const auto message = "Asset GUID " + std::to_string(guid) + " belongs to " + Json(matches.front().name).dump() +
+                        "; it is not covered by CreatorName " + Json(creator).dump() + " or GuidRanges.";
+                    report.add("guid-ownership", "error", file, report.lineAt(file, text, node.offset_debug()), message,
+                        "GUID " + std::to_string(guid) + " is outside CreatorName and declared GuidRanges reservations.");
+                    auto& evidence = report.diagnostics.back();
+                    evidence["guid"] = guid;
+                    evidence["creator"] = creator;
+                    evidence["reservations"] = Json::array();
+                    for (const auto& range : matches) evidence["reservations"].push_back({{"owner", range.name}, {"start", range.start}, {"end", range.end}});
+                }
             }
         }
     }

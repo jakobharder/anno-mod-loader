@@ -1,73 +1,60 @@
-# Mod Profiles
+# Mod Activation
 
-You can change the activation of a mod in the following ways:
+Close the game before editing activation files or renaming mod folders.
 
-- Recommended: Prefix entry with `#` in `<user>/Anno 117/mods/active-profile.txt` {{a117}}
-- Prefix mod with `-` {{all}}
-- Add disable entry in `<mods>/activation.json` {{a1800}}
+## Anno 117
 
-## Profile File
+[Taludas's Mod Manager](https://github.com/Taludas/Anno-117-Mod-Manager#presets-1)
+can activate mods and save or switch profiles.
 
-{{a117}}
+Profiles are stored in the user's Documents `Anno 117 - Pax Romana/mods/` folder:
 
-Prefix an entry with `#` to disable it.
+| File | Purpose |
+| --- | --- |
+| `profile.txt` | Selects the profile loaded at startup. |
+| `profiles/<name>.txt` | Lists enabled and disabled mods. |
 
-```shell title="&lt;user&gt;/Anno 117/mods/active-profile.txt" hl_lines="9"
-## Disable a mod:
-## - Add a `#` before it.
-##
-## Disable mods not listed:
-## - Add `#` before `EnableNewMods` to automatically disable new mods.
-## - That's useful if you want to backup your activation list as a mod profile.
+```plaintext title="profile.txt"
+ActiveProfile default
+```
+
+```plaintext title="profiles/default.txt"
 EnableNewMods
-
 # infinite-money-ubi
 infinite-materials-ubi
 ```
 
-The loader adds all detected mods to the active profile.
-Prefix `EnableNewMods` with `#` to disable newly added mods by default.
+Prefix a mod entry with `#` to disable it. `EnableNewMods` enables newly detected
+mods by default; `# EnableNewMods` disables them by default.
 
-```shell title="active-profile.txt" hl_lines="1"
-# EnableNewMods
+Older game versions use `mods/active-profile.txt` with the same activation syntax.
+The manager supports both formats.
+
+## Anno 1800
+
+Use the [in-game mod browser](https://www.anno-union.com/modding-in-anno-1800-faq/)
+to deactivate mod.io mods while keeping them installed.
+
+For manual activation control, `activation.json` in an installation or user Documents
+`mods/` folder lists disabled ModIDs:
+
+```json title="activation.json"
+{
+  "disabledIds": [ "mod-a", "mod-b" ]
+}
 ```
 
-## Prefix With Minus
+The folder name is used when a mod has no `ModID` in `modinfo.json`.
 
-{{all}}
+## Disable a Manual Installation
 
-Add a `-` in front of a mod folder or zip file.
+Prefix a mod folder with `-` (117, 1800 and 2070):
 
-```plaintext title="mods/" hl_lines="2"
+```plaintext title="mods/"
 ├─ mod-a
 ├─ -mod-b
 └─ mod-c
 ```
 
-!!! warning "Limitations"
-    It is not recommended to change while the game is running.
-
-    The mod.io folder does not support this method.
-
-## Activations File
-
-{{a1800}}
-
-Place a `activation.json` file in your install or user documents `mods/` folder and add entries like the following:
-
-```json title="&lt;mods&gt;/activation.json"
-{
-  "disabledIds": [
-    "ModA",
-    "ModB"
-  ]
-}
-```
-
-`ModID` from `modinfo.json` is used, and if not specified the folder name of the mod as a fallback.
-
-## Account Data
-
-{{a1800}}
-
-TBD
+Anno 1800 also supports this for mod ZIP files. Folder renaming does not control
+mod.io-managed installations; use the game's or manager's activation controls.

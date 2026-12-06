@@ -90,8 +90,7 @@ annobuild::OutputValidator buildValidator(bool guidRanges) {
         bool failed = false;
         for (const auto& diagnostic : report.diagnostics) {
             failed |= diagnostic["severity"] == "error";
-            std::cerr << diagnostic["file"].get<std::string>() << ':' << diagnostic["line"] << ": [" << diagnostic["severity"].get<std::string>() << "] " << diagnostic["code"].get<std::string>() << ": " << diagnostic["message"].get<std::string>() << '\n';
-            if (diagnostic.contains("details")) std::cerr << diagnostic["details"].get<std::string>() << '\n';
+            printDiagnostic(std::cerr, diagnostic);
         }
         if (failed) throw std::runtime_error("Build quality checks failed.");
     };

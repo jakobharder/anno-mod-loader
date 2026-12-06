@@ -54,7 +54,8 @@ class RdaCommands(unittest.TestCase):
                     self.assertEqual(self.call('read', file, 'nested/日本.txt').stdout, content)
                     self.assertEqual(self.call('read', file, 'OTHER.TXT').stdout, b'other')
                     out = self.root/'extracted'
-                    self.call('extract', file, '--filter', '**/*.txt', '-o', out)
+                    result = self.call('extract', file, '--filter', '**/*.txt', '-o', out)
+                    self.assertEqual(result.stdout.decode().splitlines(), [f'Extract {file.name} ...', 'Extraction finished.'])
                     self.assertEqual((out/'nested/日本.txt').read_bytes(), content)
     def test_source_option_aliases_for_all_data_commands(self):
         file = self.root/'config.rda'
@@ -132,7 +133,17 @@ class RdaCommands(unittest.TestCase):
         (self.root/'data/unrelated').mkdir(parents=True)
         self.assertEqual(self.call('read', self.root, 'data/a.txt').stdout, b'new')
         self.assertEqual(len(json.loads(self.call('list', self.root, '--filter', '**/a.txt', '--json').stdout)), 1)
-        self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
+        result = self.call('extract', self.root, '--filter', '**/*.txt', '-o', self.root/'out')
+        self.assertEqual(result.stdout.decode().splitlines(), [
+            'Extract data0002.rda ...',
+            'Extract data10.rda ...',
+            'Extraction finished.',
+        ])
+        self.assertEqual((self.root/'out/DATA/a.txt').read_bytes(), b'new')
+        result = self.call('extract', self.root/'out', '-o', self.root/'copy')
+        self.assertEqual(result.stdout.decode().splitlines(), ['Extraction finished.'])
+        result = self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
+        self.assertNotIn(b'Extraction finished.', result.stdout)
 
     def test_filedb_order_deletions_and_existing_extractions(self):
         for hashed in (False, True):
@@ -153,7 +164,12 @@ class RdaCommands(unittest.TestCase):
                     out = root/'out'
                     for path in ('data/gone.txt', 'DATA/Gone.txt', 'data/unrelated.txt'):
                         target = out/path; target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(b'old extraction')
-                    self.call('extract', root, '-o', out)
+                    result = self.call('extract', root, '-o', out)
+                    self.assertEqual(result.stdout.decode().splitlines(), [
+                        'Extract z.rda ...',
+                        'Extract a.rda ...',
+                        'Extraction finished.',
+                    ])
                     self.assertEqual((out/'data/live.txt').read_bytes(), b'database winner')
                     self.assertFalse((out/'data/gone.txt').exists())
                     self.assertFalse((out/'DATA/Gone.txt').exists())

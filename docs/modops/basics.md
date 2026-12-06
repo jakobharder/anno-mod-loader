@@ -6,21 +6,21 @@
 
 Replaces the selection.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Replace="Standard/Name">
       <Name>new name</Name>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Replace="@123/Standard/Name">
       <Name>new name</Name>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
-    <ModOp GUID="123" Type="replace" Path="/Values/Standard">
+    <ModOp GUID="123" Type="replace" Path="/Values/Standard/Name">
       <Name>new name</Name>
     </ModOp>
     ```
@@ -42,7 +42,7 @@ Replaces the selection.
 
     This can be achieved with [Conditions](./control.md#condition).
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml hl_lines="2"
         <ModOp GUID="2001241" Replace="BuildingBaseTiles"
                Condition="!BuildingBaseTiles[HarbourConstructionAreaRadius &gt;= 40]">
@@ -50,11 +50,11 @@ Replaces the selection.
         </ModOp>
         ```
 
-        **Note on Brackets `<>`**
+        Note on Brackets `<>`
 
         Using brackets `<>` in attributes is not valid XML. Use `&lt;` for `<` and `&gt;` for `>` instead.
 
-        **Note on Negative Condition**
+        Note on Negative Condition
 
         The condition is negative with `!`. You could do a positive condition with the same path as `Path`:
 
@@ -66,7 +66,7 @@ Replaces the selection.
 
         On the other hand, the negative check with `!` skips if an conditions exists exactly how you expect it.
         Meaning it will execute if there is something unexpected, leading to warnings in the end.
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml hl_lines="2"
         <ModOp GUID="2001241" Type="replace" Path="/Values/BuildingBaseTiles"
                Condition="!/Values/BuildingBaseTiles[HarbourConstructionAreaRadius &gt;= 40]">
@@ -74,11 +74,11 @@ Replaces the selection.
         </ModOp>
         ```
 
-        **Note on Brackets `<>`**
+        Note on Brackets `<>`
 
         Using brackets `<>` in attributes is not valid XML. Use `&lt;` for `<` and `&gt;` for `>` instead.
 
-        **Note on Negative Condition**
+        Note on Negative Condition
 
         The condition is negative with `!`. You could do a positive condition with the same path as `Path`:
 
@@ -94,7 +94,7 @@ Replaces the selection.
 Replace is not limited to single elements.
 Elements containing elements can be replaced as well.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Replace="Standard">
       <Standard>
@@ -103,7 +103,7 @@ Elements containing elements can be replaced as well.
       </Standard>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Replace="@123/Standard">
       <Standard>
@@ -112,7 +112,7 @@ Elements containing elements can be replaced as well.
       </Standard>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="replace" Path="/Values/Standard">
       <Standard>
@@ -137,19 +137,23 @@ Elements containing elements can be replaced as well.
     ```
 
 ??? info "An empty `Replace` is the same as `Remove`."
-    === ":material-at: Replace"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp Replace="@123/Cost" />
         ```
 
-        Applies to all versions.
-
-    === ":material-at: Remove"
         ```xml
         <ModOp Remove="@123/Cost" />
         ```
 
-        Applies to all versions.
+    === ":material-factory: 1800"
+        ```xml
+        <ModOp Type="replace" Path="@123/Cost" />
+        ```
+
+        ```xml
+        <ModOp Type="remove" Path="@123/Cost" />
+        ```
 
     === ":material-xml: Result"
         ```diff
@@ -174,19 +178,19 @@ Elements containing elements can be replaced as well.
 
 Adds the content at the end inside of the selection.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Add="">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Add="@123">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="add" Path="/Values">
       <Maintenance />
@@ -215,7 +219,7 @@ Adds the content at the end inside of the selection.
 
 Adds the content, or replaces it if it already exists.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Merge="Standard">
       <Standard>
@@ -224,7 +228,7 @@ Adds the content, or replaces it if it already exists.
       </Standard>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Merge="@123/Standard">
       <Standard>
@@ -233,7 +237,7 @@ Adds the content, or replaces it if it already exists.
       </Standard>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="merge" Path="/Values/Standard">
       <Standard>
@@ -258,13 +262,13 @@ Adds the content, or replaces it if it already exists.
 
 ??? info "`Merge` does not remove nodes."
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="123" Merge="">
           <Building />
         </ModOp>
         ```
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml
         <ModOp GUID="123" Type="merge" Path="/Values">
           <Building />
@@ -288,14 +292,14 @@ Adds the content, or replaces it if it already exists.
 
     The order of nodes do not matter for successful merges.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="123" Merge="Building">
           <AllowChangeDirection>1</AllowChangeDirection>
           <AllowChangeVariation>1</AllowChangeVariation>
         </ModOp>
         ```
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml
         <ModOp GUID="123" Type="merge" Path="/Values/Building">
           <AllowChangeDirection>1</AllowChangeDirection>
@@ -317,7 +321,7 @@ Adds the content, or replaces it if it already exists.
           </Values>
         ```
 
-??? tip "Use `ModItem` {{a117}} or `Condition` {{all}} to merge list items."
+??? tip "Use `ModItem` {{a1172070}} or `Condition` {{all}} to merge list items."
     List items are merged by order of occurrence. It is better to replace a list completely or define conditions for each item individually.
 
     Read more about individual item conditions in [ModItem Merge](./lists.md#moditem-merge).
@@ -325,7 +329,7 @@ Adds the content, or replaces it if it already exists.
 ??? tip "Top-level content element can be skipped in most situations."
     The following is shorter by skipping `Standard` and has to the same result.
 
-    === ":material-at: 117"
+    === ":material-at: 117 & 2070"
         ```xml
         <ModOp Merge="@123/Standard">
           <Name>new name</Name>
@@ -333,7 +337,7 @@ Adds the content, or replaces it if it already exists.
         </ModOp>
         ```
 
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml
         <ModOp GUID="123" Type="merge" Path="/Values/Standard">
           <Name>new name</Name>
@@ -358,7 +362,7 @@ Adds the content, or replaces it if it already exists.
     Only when the selected element has a child with the same name, you must use the long way.
     In doubt, always use the long way.
 
-    === ":material-at: 117"
+    === ":material-at: 117 & 2070"
         ```xml
         <ModOp Merge="@123/Text">
           <Text>
@@ -366,7 +370,7 @@ Adds the content, or replaces it if it already exists.
           </Text>
         </ModOp>
         ```
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml
         <ModOp GUID="123" Type="Merge" Path="/Values/Text">
           <Text>
@@ -396,19 +400,19 @@ Adds the content, or replaces it if it already exists.
 
 Adds the content after the selection.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Append="Standard">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Append="@123/Standard">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="addNextSibling" Path="/Values/Standard">
       <Maintenance />
@@ -429,7 +433,7 @@ Adds the content after the selection.
 
 A common situation is when you want to insert an item at a specific position.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123"
            Append="ConstructionCategory/BuildingList/Item[Building='1000178']">
@@ -438,7 +442,7 @@ A common situation is when you want to insert an item at a specific position.
       </Item>
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Append="@123/ConstructionCategory/BuildingList/Item[Building='1000178']">
       <Item>
@@ -446,7 +450,7 @@ A common situation is when you want to insert an item at a specific position.
       </Item>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="addNextSibling"
            Path="/Values/ConstructionCategory/BuildingList/Item[Building='1000178']">
@@ -479,8 +483,8 @@ A common situation is when you want to insert an item at a specific position.
     </Asset>
     ```
 
-??? tip "Use `Merge` to append list items. {{a117}}"
-    === ":material-pillar: 117"
+??? tip "Use `Merge` to append list items. {{a1172070}}"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="123" Merge="ConstructionCategory/BuildingList">
           <ModItem Attribute="Building" Append="Building='1000178'">
@@ -525,7 +529,7 @@ A common situation is when you want to insert an item at a specific position.
           </Asset>
         </ModOps>
         ```
-    === ":material-animation-outline: 117 & 1800 ⚠️"
+    === ":material-animation-outline: 117, 1800 & 2070 ⚠️"
         ```xml
         <ModOps>
           <ModOp Type="addNextSibling" GUID="100780">
@@ -543,19 +547,19 @@ A common situation is when you want to insert an item at a specific position.
 
 Prepend works the same as `Append` except that it adds the content before the selection.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Prepend="Standard">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Prepend="@123/Standard">
       <Maintenance />
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="addPrevSibling" Path="/Values/Standard">
       <Maintenance />
@@ -574,8 +578,8 @@ Prepend works the same as `Append` except that it adds the content before the se
     </Asset>
     ```
 
-??? tip "Use `Merge` to prepend list items. {{a117}}"
-    === ":material-pillar: 117"
+??? tip "Use `Merge` to prepend list items. {{a1172070}}"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="123" Merge="ConstructionCategory/BuildingList">
           <ModItem Attribute="Building" Prepend="Building='1010372'">
@@ -612,6 +616,8 @@ Prepend works the same as `Append` except that it adds the content before the se
 
 {{a117}}
 
+For Anno 2070, use an explicit `ModOp` path or append after an existing asset instead.
+
 The fastest way to add assets is to directly drop them into your file without using a `ModOp` at all.
 The order of `BaseAssetGUID` is automatically handled.
 
@@ -638,7 +644,7 @@ The order of `BaseAssetGUID` is automatically handled.
         <ModOp Add="/AssetList/Groups[last()]"><Group><Assets /></Group></ModOp>
         ```
 
-=== ":material-animation-outline: 117 & 1800 ⚠️"
+=== ":material-animation-outline: 117, 1800 & 2070 ⚠️"
     ```xml
     <ModOps>
       <ModOp Type="addNextSibling" GUID="100780">
@@ -663,15 +669,15 @@ Supports control attributes: [`Condition`](./control.md#condition), [`Skip`](./c
 
 Removes the selected elements.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml
     <ModOp GUID="123" Remove="Cost" />
     ```
-=== ":material-at: 117"
+=== ":material-at: 117 & 2070"
     ```xml
     <ModOp Remove="@123/Cost" />
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp GUID="123" Type="remove" Path="/Values/Cost" />
     ```

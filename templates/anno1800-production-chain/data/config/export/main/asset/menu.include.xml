@@ -1,0 +1,61 @@
+<ModOps>
+  <!-- Old World Materials menu, after the Sails chain. -->
+  <ModOp Type="addNextSibling" GUID="500943"
+    Path="/Values/ConstructionCategory/BuildingList/Item[Building='500009']">
+    <Item>
+      <Building>2001000101</Building>
+    </Item>
+  </ModOp>
+
+  <ModOp Type="addNextSibling" GUID="500943">
+    <Asset>
+      <Template>FeatureUnlock</Template>
+      <Values>
+        <Standard>
+          <GUID>2001000102</GUID>
+          <Name>Example Goods - Unlock at 150 Farmers</Name>
+        </Standard>
+        <Locked />
+        <Trigger>
+          <TriggerCondition>
+            <Template>ConditionPlayerCounter</Template>
+            <Values>
+              <Condition />
+              <ConditionPlayerCounter>
+                <PlayerCounter>PopulationByLevel</PlayerCounter>
+                <Context>15000000</Context>
+                <CounterAmount>150</CounterAmount>
+              </ConditionPlayerCounter>
+            </Values>
+          </TriggerCondition>
+          <TriggerActions>
+            <Item>
+              <TriggerAction>
+                <Template>ActionUnlockAsset</Template>
+                <Values>
+                  <Action />
+                  <ActionUnlockAsset>
+                    <UnlockAssets>
+                      <Item>
+                        <Asset>2001000000</Asset>
+                      </Item>
+                      <Item>
+                        <Asset>2001000100</Asset>
+                      </Item>
+                      <Item>
+                        <Asset>2001000101</Asset>
+                      </Item>
+                    </UnlockAssets>
+                  </ActionUnlockAsset>
+                </Values>
+              </TriggerAction>
+            </Item>
+          </TriggerActions>
+        </Trigger>
+        <TriggerSetup>
+          <UsedBySecondParties>0</UsedBySecondParties>
+        </TriggerSetup>
+      </Values>
+    </Asset>
+  </ModOp>
+</ModOps>

@@ -17,7 +17,8 @@ void checkCreatorName(const Module& mod, const std::map<fs::path, std::string>& 
             details += file.generic_u8string() + ":" + std::to_string(report.lineAt(file, text, asset.node().offset_debug()));
         }
     }
-    if (!details.empty()) report.add("creator-missing", "error", mod.metadata, 1,
+    if (!details.empty()) report.add("creator-missing", "error", mod.metadata, report.metadataLine(mod.metadata, "$/CreatorName"),
+        "Set CreatorName in modinfo when adding assets.",
         "Asset declarations with GUID and Template or BaseAssetGUID require CreatorName:\n" + details);
 }
 void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
@@ -37,12 +38,12 @@ void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
         }
         if (node.type() != pugi::node_element) return;
         if (operation && name != "ModOps") {
-            if (!definitions.contains(name)) add("modop-element", "warning", "Expected ModOp, Group, Include or supported Asset shorthand.");
+            if (!definitions.contains(name)) add("modop-element", "warning", "Unsupported patch element " + Json(name).dump() + "; expected ModOp, Group, Include or supported Asset shorthand.");
             else {
                 if (name == "ModOp") {
                     bool type = !!node.attribute("Type");
                     if (mod.game != "1800") for (const auto* key : {"Merge", "Replace", "Add", "Remove", "Append", "Prepend"}) type |= !!node.attribute(key);
-                    if (!type) add("modop-type", "warning", "Missing Type or supported shorthand attribute.");
+                    if (!type) add("modop-type", "warning", "ModOp requires Type or a supported shorthand attribute.");
                 }
                 if (name == "Include") {
                     auto include = std::string{node.attribute("File").as_string()};

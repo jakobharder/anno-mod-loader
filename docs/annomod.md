@@ -1,7 +1,13 @@
 # Annomod CLI
 
 Check mods, test patches and build packages for Anno 1800, 117 and 2070.
-Download the [tools bundle](./build-tools.md) and use `annomod <command> --help` for all options.
+
+!!! info "Download"
+    Download the latest version at [GitHub Releases](https://github.com/jakobharder/anno-mod-loader/releases).
+
+    Use [GitHub Actions](./github-actions.md) for automated builds and mod.io uploads.
+
+Use `annomod <command> --help` for all options.
 
 ## Check Mods
 
@@ -25,17 +31,19 @@ Nested mods are included by default and checked separately.
 | `--warnings-as-errors` | Fail for warnings as well as errors. |
 
 Rules and a GUID range snapshot are built in. By default, GUID checks download the current registry using `curl`.
+Registry download failures exit with status 2; use `--no-guidranges` for the bundled snapshot.
 With `--no-guidranges`, personal-use GUIDs, declaration syntax and known reservations are still checked; GUID checks apply to every asset definition and need no game data.
+Each issue is printed on one line with its file, line number and reason. Line `0` means the engine supplied no source line.
 Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 
 !!! note "Incomplete Checks"
-    Missing game data or required mods can leave checks incomplete.
+    Metadata, GUID, XML and include checks run without game data.
+    XPath and patch execution checks need `--rda` and all required dependency mods, found via `--mods`.
+    Missing game data or dependencies skip patch execution and mark checks incomplete.
 
 ??? info "JSON Output"
-    `--json` writes results to standard output. `message` contains the rule name;
-    `details` contains the explanation. `summary.complete: false` means checks were skipped.
-
-    Registry download failures exit with status 2; no automatic snapshot fallback is used.
+    `--json` writes results to standard output. `message` contains the specific reason;
+    `details` retains additional evidence. `summary.complete: false` means checks were skipped.
 
 ### Rules
 
@@ -58,8 +66,6 @@ Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 | Unmatched operation target | Warning |
 | Engine mutation target limit exceeded | Warning |
 
-`shared-pools-and-definitions` is exempt from the CreatorName requirement.
-
 ## Test Patches
 
 Use `diff` to inspect a patch without starting the game:
@@ -72,6 +78,11 @@ annomod diff 117 "data/base/config/export/assets.xml" `
 
 The game argument selects the patch engine: `1800`, `117` or `2070`.
 Targets may be local files or game-relative paths with `--rda`.
+
+For unmatched targets, check [helper context](./modops/xpath.md#helper-context),
+[conditions](./modops/control.md#condition) and prerequisite mods supplied with `--prepatch`
+in [loading order](./loading-order.md).
+[VS Code](https://anno-mods.github.io/vscode-anno/editing/analysis/) also provides analysis and diffs.
 
 | Command | Result |
 | --- | --- |
@@ -112,7 +123,6 @@ Extraction overwrites matching output files and removes files marked deleted in 
 file database, when available. `--filter` limits both extraction and deletion to matching paths.
 Other existing files are preserved.
 Use a new, empty output folder for a clean extraction.
-See [archive selection rules](./annomod-development.md#archive-sources) for details.
 
 ## Build and Deploy Mods
 
@@ -131,10 +141,70 @@ Cached builds are checked again.
 | `--no-checks` | Skip these quality checks. Validation required to perform the build still applies. |
 
 Inputs may be mod folders, metadata files or quoted globs.
-Model and texture conversions need the converters from the [tools bundle](./build-tools.md).
-Builds run `tests/**/*-input.xml` against matching `*-expectation.xml` fixtures.
+See [conversions](#conversions) for file selection and conversion rules.
 
 Packaging includes bundled dependencies and requires a nonempty `README.md` chapter
 matching the mod's `Version`, e.g. `## 1.2.3`.
 Package names support `{id}`, `{name}` and `{version}`.
 A failed build preserves the previous deployed output.
+
+### Limitations
+
+{{a117}} `annomod check` accepts `oneOf` dependency groups; `annomod build` currently rejects them.
+
+### Conversions
+
+Rules select files relative to the mod root. Unmatched files are omitted.
+
+=== ":material-animation-outline: 117 & 1800"
+
+    Without a `converter` setting, builds use these rules:
+
+    | Files | Action |
+    | --- | --- |
+    | `data/config/**`, `data/base/config/**`, `**/*.include.xml`, `data/infotips/*`, `data/**/*.cfg.xml`, `data/**/*.fc.xml` | Copy. |
+    | `**/*.lua`, `data/**/*.fx`, `banner.*`, `content*.txt`, `README.md` | Copy. |
+    | `.cfg`, `.ifo`, `.prp`, `.fc`, `.rdm`, `.dds`, `.rdp`, `.bnk` | Copy. |
+    | `.cf7` | Convert to `.fc`. |
+    | `.rdp.xml` | Convert to `.rdp`. |
+    | `.gltf`, excluding `propsonly*` | Convert models to `rdm/` and animations to `anim/`, with up to 5 model LODs. |
+    | `.cfg.yaml` | Generate `.cfg` and accompanying `.ifo` / `.fc` files when available. |
+    | `*_{diff,norm,height,metal,mask,rga,r_a,r_a+b}.png` | Convert to DDS in `maps/`, with 3 LODs. |
+    | `icon*.png` | Copy PNG and generate DDS LODs beside it. |
+
+    Model, texture, `.cf7`, `.rdp.xml`, `.cfg.yaml` and binary resource rules apply under
+    `data/`, `products/` and `shared/`. Metadata is written to `modinfo.json`.
+
+=== ":material-submarine: 2070"
+
+    Without a `converter` setting, builds copy `README*`, `data/**`, `addondata/**`
+    and `**/*.include.xml`. No format conversions run.
+
+#### Custom Rules
+
+The top-level `converter` array in `modinfo.json` replaces these rules.
+Entries run in order; patterns support `*`, `**`, `{a,b}` and `!(pattern)`.
+
+```json title="modinfo.json (excerpt)"
+{
+  "converter": [
+    { "action": "static", "pattern": "data/**/*.xml" },
+    { "action": "texture", "pattern": "data/**/*_diff.png", "lods": 2, "changePath": "maps" },
+    { "action": "modinfo" }
+  ]
+}
+```
+
+| Action | Result |
+| --- | --- |
+| `static` | Copy matching files. |
+| `cf7` | Convert `.cf7` to `.fc`. |
+| `rdpxml` | Convert `.rdp.xml` to `.rdp`. |
+| `gltf` | Convert glTF models and animations to `.rdm`. |
+| `cfgyaml` | Generate CFG variants from `.cfg.yaml`. |
+| `texture` | Convert PNG textures to DDS. |
+| `modinfo` | Write deployment metadata. |
+
+`lods` sets the model or texture LOD count. `changePath` selects an output subfolder
+relative to each source file's folder.
+Include `modinfo` to generate metadata for 117 and 1800; 2070 metadata is generated automatically.

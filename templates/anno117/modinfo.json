@@ -1,0 +1,14 @@
+{
+  "ModID": "mod-name-creator",
+  "Version": "1.0.0",
+  "Anno": 8,
+  "Difficulty": "cheat",
+  "ModName": {
+    "English": "My Mod"
+  },
+  "Category": {
+    "English": "Mod"
+  },
+  "CreatorName": "creator",
+  "CreatorContact": ""
+}

@@ -1,4 +1,4 @@
-"""Fetch and verify an annomod build-tools release using Python's standard library.
+"""Fetch and verify an Annomod CLI release using Python's standard library.
 
 This file is self-contained so consumers may vendor it unchanged. The canonical
 source is jakobharder/anno-mod-loader/tools/fetch_build_tools.py.
@@ -132,7 +132,7 @@ def verify_bundle(archive, version, target):
                     or not isinstance(tool.get('revision'), str) or not REVISION.fullmatch(tool['revision'])):
                 raise ValueError('Invalid tool provenance: ' + name)
             if name == 'annomod' and tool['version'] != expected_version:
-                raise ValueError('annomod tool version differs from bundle version')
+                raise ValueError('Annomod CLI version differs from bundle version')
             if not binary_matches(package.read(filename), target):
                 raise ValueError('Tool binary architecture does not match bundle platform: ' + name)
             if not any(path.startswith('licenses/' + name + '/') for path in files):
@@ -176,7 +176,7 @@ def _managed_destination(output):
             return
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    raise ValueError('Refusing to replace a nonempty directory that is not a dedicated annomod tools installation')
+    raise ValueError('Refusing to replace a nonempty directory that is not a dedicated Annomod CLI installation')
 
 
 def install(version, output, archive=None, sha256=None, target=None, repository=DEFAULT_REPOSITORY):
@@ -255,9 +255,9 @@ def main():
         if args.github_output:
             with args.github_output.open('a', encoding='utf-8') as stream:
                 stream.write('path=' + output + '\nversion=' + manifest['version'] + '\n')
-        print(f'Installed annomod {manifest["version"]} tools for {manifest["platform"]} into {output}')
+        print(f'Installed Annomod CLI {manifest["version"]} for {manifest["platform"]} into {output}')
     except (OSError, ValueError, zipfile.BadZipFile) as error:
-        parser.exit(1, f'annomod tools: {error}\n')
+        parser.exit(1, f'Annomod CLI: {error}\n')
 
 
 if __name__ == '__main__':

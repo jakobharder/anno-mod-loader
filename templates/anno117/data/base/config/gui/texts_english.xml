@@ -1,0 +1,16 @@
+<ModOps>
+  <!--
+    Anno 117 Language Template
+
+    Anno Mod Loader documentation
+    https://jakobharder.github.io/anno-mod-loader/
+
+    Note: Texts are now based on LineId and not GUID.
+  -->
+  <ModOp Add="/TextExport/Texts[1]">
+    <Text>
+      <Text>Happy Modding</Text>
+      <LineId>2001000000</LineId>
+    </Text>
+  </ModOp>
+</ModOps>

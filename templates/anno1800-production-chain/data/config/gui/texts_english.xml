@@ -1,0 +1,8 @@
+<ModOps>
+  <ModOp Type="add" Path="/TextExport/Texts">
+    <Text>
+      <GUID>2001000100</GUID>
+      <Text>Example Workshop</Text>
+    </Text>
+  </ModOp>
+</ModOps>

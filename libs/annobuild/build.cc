@@ -170,7 +170,6 @@ Mod readMod(const fs::path& input) {
     auto englishName = english("ModName"), category = english("Category");
     mod.name = englishName.empty() ? mod.root.filename().u8string() : "[" + (category.empty() ? "undefined" : category) + "] " + englishName;
     if (mod.game == "2070") mod.name = mod.id;
-    safeName(mod.name);
     auto addBundle = [&](const Json& value) {
         if (!value.is_string() || value.get<std::string>().empty()) throw std::runtime_error("Bundle entries must be nonempty strings");
         auto entry = value.get<std::string>();
@@ -193,6 +192,12 @@ Mod readMod(const fs::path& input) {
         if (!mod.bundles.empty()) throw std::runtime_error("Anno 2070 runtime packages do not support nested bundles");
     }
     if (required) {
+        if (required->is_null()) {
+            std::cerr << mod.metadata.u8string() << ": [warning] "
+                << (mod.game == "117" ? "Dependencies.Require" : "ModDependencies")
+                << " is null; using an empty dependency list.\n";
+            *required = Json::array();
+        }
         if (!required->is_array()) throw std::runtime_error("Required dependencies must be an array");
         for (auto& dependency : *required) {
             if (!dependency.is_string()) throw std::runtime_error("Dependencies must be strings");
@@ -532,6 +537,7 @@ void build(const Request& request) {
         configured = replace(replace(configured, "${annoMods}", outputRoot.u8string()), "${modName}", mod.name);
         if (configured.find("${") != std::string::npos) throw std::runtime_error("Unknown deployment variable: " + configured);
         auto path = fs::u8path(configured); auto target = normalizedPath(path.is_absolute() ? path : mod.root / path);
+        for (const auto& component : target.relative_path()) safeName(component.u8string());
         if (contained(mod.root, target)) throw std::runtime_error("Build destination must not contain the source mod");
         for (const auto& existing : targets) if (contained(target, existing) || contained(existing, target)) throw std::runtime_error("Overlapping build destinations: " + target.u8string());
         targets.insert(target); mods.emplace_back(std::move(mod), target);

@@ -1,0 +1,59 @@
+<ModOps>
+  <!-- Personal GUIDs: replace definitions and references before publishing. -->
+  <ModOp Type="addNextSibling" GUID="1010217">
+    <Asset>
+      <Template>Product</Template>
+      <Values>
+        <Standard>
+          <GUID>2001000000</GUID>
+          <Name>Example Goods</Name>
+          <IconFilename>data/ui/2kimages/main/3dicons/icon_working_cloth.png</IconFilename>
+        </Standard>
+        <Locked />
+        <Product>
+          <StorageLevel>Building</StorageLevel>
+          <ProductCategory>11704</ProductCategory>
+          <BasePrice>80</BasePrice>
+          <CivLevel>1</CivLevel>
+          <AssociatedRegion>Moderate</AssociatedRegion>
+          <ProductionRegions>
+            <Item>
+              <RegionType>Moderate</RegionType>
+            </Item>
+          </ProductionRegions>
+        </Product>
+        <ExpeditionAttribute>
+          <BaseMorale>10</BaseMorale>
+          <ExpeditionAttributes>
+            <Item>
+              <Attribute>Crafting</Attribute>
+              <Amount>10</Amount>
+            </Item>
+          </ExpeditionAttributes>
+        </ExpeditionAttribute>
+      </Values>
+    </Asset>
+
+    <!-- A hidden main factory gives Docklands a recipe even without the production mod. -->
+    <Asset>
+      <BaseAssetGUID>1010315</BaseAssetGUID>
+      <Values>
+        <Standard>
+          <GUID>2001000001</GUID>
+          <Name>Example Goods - Hidden Main Factory</Name>
+        </Standard>
+        <FactoryBase>
+          <FactoryOutputs>
+            <Item>
+              <Product>2001000000</Product>
+              <Amount>1</Amount>
+              <StorageAmount>4</StorageAmount>
+            </Item>
+          </FactoryOutputs>
+          <CycleTime>30</CycleTime>
+          <IsMainFactory>1</IsMainFactory>
+        </FactoryBase>
+      </Values>
+    </Asset>
+  </ModOp>
+</ModOps>
