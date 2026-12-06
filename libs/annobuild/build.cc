@@ -302,15 +302,13 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
     });
     else converters = defaultConverters();
     std::set<fs::path> nested;
-    for (const auto& file : selectFiles(mod.root, "**/modinfo.json")) {
+    for (const auto& file : selectFiles(mod.root, "**/modinfo.{json,jsonc}")) {
         const auto root = (mod.root / file).parent_path();
         if (root == mod.root) continue;
         bool handled = false;
         for (const auto& excluded : session.excluded) if (contained(root, excluded)) handled = true;
-        for (const auto& bundle : mod.bundles)
-            if (bundle[0] == '.' && contained(root, normalizedPath(mod.root / fs::u8path(bundle)))) handled = true;
         for (auto parent = root.parent_path(); parent != mod.root; parent = parent.parent_path())
-            if (fs::is_regular_file(parent / "modinfo.json")) handled = true;
+            if (fs::is_regular_file(metadataPath(parent))) handled = true;
         if (!handled) nested.insert(root);
     }
     for (const auto& entry : converters) {
@@ -351,7 +349,9 @@ void buildMod(Session& session, const Mod& mod, const fs::path& output, const fs
     for (const auto& bundle : mod.bundles) {
         checkCancelled();
         if (bundle[0] == '.') {
-            auto child = readMod(normalizedPath(mod.root / fs::u8path(bundle)));
+            const auto source = normalizedPath(mod.root / fs::u8path(bundle));
+            if (source != mod.root && contained(source, mod.root) && fs::is_regular_file(metadataPath(source))) continue;
+            auto child = readMod(source);
             auto folder = fs::u8path(basename(bundle)); safeName(folder.u8string());
             if (fs::exists(output / folder)) throw std::runtime_error("Bundle destination collision: " + folder.u8string());
             buildMod(session, child, output / folder, child.root / ".vanilla");

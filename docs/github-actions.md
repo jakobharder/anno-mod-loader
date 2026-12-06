@@ -32,7 +32,7 @@ If neither `mods/` nor `shared/` exists, the action uses `**/modinfo.json` and t
 all matches as normal mods. Empty groups are skipped.
 
 The action selects outermost mods for packaging. Subfolders containing
-`modinfo.json` are copied in full into their parent's ZIP, without separate
+`modinfo.json` or `modinfo.jsonc` are copied in full into their parent's ZIP, without separate
 packages or version notes. Parent build rules are unchanged.
 
 ```yaml title="build.yml"
