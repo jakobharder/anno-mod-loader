@@ -250,13 +250,16 @@ std::vector<char> Source::read(const std::string& path, bool optional) {
     if (optional) return {};
     throw std::runtime_error("Game data does not contain " + path);
 }
-std::vector<File> Source::list() {
+std::vector<File> Source::list(const std::function<void(const fs::path&)>& onArchive) {
     std::map<std::string, File> files;
     if (extracted) {
         loadDiskFiles(); for (const auto& file : diskFiles)
             files[file.first] = {file.second.lexically_relative(root).generic_u8string(), file.second, fs::file_size(file.second)};
-    } else for (const auto& archive : archives) for (const auto& file : archive->directory()) {
-        if (!deletedFiles.count(file.first) && eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
+    } else for (const auto& archive : archives) {
+        if (onArchive) onArchive(archive->filename);
+        for (const auto& file : archive->directory()) {
+            if (!deletedFiles.count(file.first) && eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
+        }
     }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
 }

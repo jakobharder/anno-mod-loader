@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -45,7 +46,7 @@ class Source {
 public:
     explicit Source(const fs::path& path);
     std::vector<char> read(const std::string& path, bool optional = false);
-    std::vector<File> list();
+    std::vector<File> list(const std::function<void(const fs::path&)>& onArchive = {});
     std::vector<std::string> deletions();
     std::vector<fs::path> inputs();
     std::string signature(const std::vector<std::string>& paths);
