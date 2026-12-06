@@ -1,6 +1,10 @@
 # Templates
 
-Starter mods with metadata, XML patches and localization. Setup details are in each template's README.
+Starter mods with metadata, XML patches and [in-game localization](./changes-117.md#localization).
+Setup details are in each template's README.
+
+!!! tip "Templates in Visual Studio Code"
+    Press ++f1++ in [Anno Modding Tools](https://anno-mods.github.io/vscode-anno/) and run `Anno: Create Mod from Template`.
 
 | Template | Game | Contents |
 | --- | --- | --- |

@@ -14,28 +14,31 @@ nav:
     - Anno 117 Changes: changes-117.md
     - Anno 2070: anno2070.md
   - Create Mods:
-    - General:
+    - Get Started: get-started.md
+    - Mod Structure:
       - File Structure: file-structure.md
       - Modinfo: modinfo.md
+      - Templates: templates.md
       - Loading Order: loading-order.md
+      - Options: options.md
     - XML Patches:
-      - Get Started: modops/index.md
+      - Overview: modops/index.md
       - Basic Types: modops/basics.md
       - Groups and Conditions: modops/control.md
-      - Dynamic Content: modops/content.md
       - Item Lists: modops/lists.md
+      - Dynamic Content: modops/content.md
+      - XPath Cheat Sheet: modops/xpath.md
     - Other Patches:
       - InfoTips: infotips.md
       - "CFG, FC Files": cfg-fc-patches.md
-    - Options: options.md
     - Lua Scripts: lua-scripts.md
-    - Annomod CLI: annomod.md
+    - Build and Publish:
+      - Annomod CLI: annomod.md
+      - GitHub Actions: github-actions.md
   - Use Mods:
     - Install Mods: install.md
-    - Debug Mods: debug.md
-    - Mod Profiles: profiles.md
-  - External:
-    - XPath Cheat Sheet: https://devhints.io/xpath
+    - Mod Activation: profiles.md
+    - Troubleshooting: debug.md
 
 theme:
   name: material
