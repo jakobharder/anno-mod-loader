@@ -9,6 +9,12 @@
 - Run relevant engine and CLI tests before submitting.
 - Use Conventional Commits: `type(scope): short imperative description`, without a trailing period.
 
+## Before pushing
+
+- Run affected checks from the CI workflows locally; use `mkdocs build --strict` for site changes.
+- Check Windows behavior, including paths and CRLF output. Compare console text with `splitlines()`; keep binary comparisons exact.
+- Exercise real build and packaging fixtures with valid metadata against the intended bundle, including its installer. Mocked downloads alone do not verify release readiness.
+
 ## Documentation
 
 - Keep docs short and practical: state the behavior, show a minimal example, explain only what needs explanation.
@@ -32,3 +38,9 @@
 - Name legacy releases `xmltest v2 (loader v<version>)` for loader v11.x, or `xmltest (loader v<version>)` for loader v10.x.
 - Name download bundles `annomod-tools-<platform>.zip`; keep the executable name `annomod`.
 - Highlight major changes in bullet points in the release description.
+
+Release order for Annomod CLI and the build action:
+
+1. Merge the CLI changes after CI passes, then push the version tag.
+2. Wait for all platform release checks, publish the CLI release, and verify its bundles and checksums are publicly downloadable.
+3. Only then push the action's CLI pin update. After its CI passes against the published bundle, merge, release the action and advance its moving `v1` tag.
