@@ -133,7 +133,7 @@ class CheckTests(unittest.TestCase):
             self.assertIn(value, messages)
 
     def test_unknown_metadata_properties_warn_without_disabling_checks(self):
-        self.info.update({'Extra': True, 'Dependencies': {'Incompatible': ['other-mod']}})
+        self.info.update({'Extra': True, 'Dependencies': {'Unrecognized': ['other-mod']}})
         self.metadata()
         status, report = self.check()
         self.assertEqual(status, 0, report)
@@ -143,11 +143,55 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertEqual(warnings[0]['severity'], 'warning')
         self.assertIn('Extra', warnings[0]['details'])
-        self.assertIn('Incompatible', warnings[0]['details'])
+        self.assertIn('Unrecognized', warnings[0]['details'])
         self.write(self.patch, '<ModOps><Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID></Standard></Values></Asset></ModOps>')
         status, report = self.check(source=False)
         self.assertEqual(status, 1, report)
         self.assertIn('creator-missing', self.codes(report))
+
+    def test_documented_117_metadata_fields_do_not_warn(self):
+        localized = {'English': 'Test', 'ChineseSimplified': '测试', 'ChineseTraditional': '測試', 'Brazilian': 'Teste'}
+        self.info.update({
+            'Dependencies': {'Require': [], 'Optional': ['other-mod'], 'LoadAfter': ['*'],
+                             'Deprecate': ['old-mod'], 'Incompatible': ['incompatible-mod']},
+            'GameSetup': {'RequiresNewGame': False, 'SafeToRemove': True, 'Multiplayer': True, 'Campaign': True},
+            'Category': localized, 'ModName': localized, 'Description': localized,
+            'Development': {'Dependencies': ['helper'], 'DeployPath': 'C:\\Mods\\my-mod', 'Bundle': ['helper']},
+            'OptionalDependencies': ['helper'], 'out': 'C:\\Mods\\my-mod', 'bundle': ['helper'],
+            'Custom': {'anything': [{'nested': 42}]},
+            'ModioResourceId': 123456,
+        })
+        self.metadata()
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        self.assertEqual(report['summary']['warnings'], 0, report)
+        self.assertEqual(report['summary']['errors'], 0, report)
+
+    def test_documented_117_fields_still_validate_types(self):
+        cases = [({'Dependencies': {'Incompatible': 'other-mod'}}, 'Dependencies/Incompatible'),
+                 ({'Dependencies': {'Incompatible': [42]}}, 'Dependencies/Incompatible/0'),
+                 ({'OptionalDependencies': 42}, 'OptionalDependencies'),
+                 ({'out': 42}, 'out'), ({'bundle': [42]}, 'bundle/0'),
+                 ({'Category': {'English': 'Test', 'Brazilian': 42}}, 'Category/Brazilian'),
+                 ({'ModName': {'English': 'Test', 'ChineseSimplified': 42}}, 'ModName/ChineseSimplified'),
+                 ({'Description': {'English': 'Test', 'ChineseTraditional': 42}}, 'Description/ChineseTraditional'),
+                 ({'Description': 'text'}, 'Description'), ({'Custom': []}, 'Custom'),
+                 ({'ModioResourceId': '123456'}, 'ModioResourceId')]
+        for extra, field in cases:
+            with self.subTest(field=field):
+                self.configure(**extra)
+                status, report = self.check('--no-guidranges', source=False)
+                self.assertEqual(status, 1, report)
+                diagnostic = next(d for d in report['diagnostics'] if d['code'] == 'metadata-invalid')
+                self.assertIn(field, diagnostic['details'])
+                self.assertNotIn('metadata-unknown-property', self.codes(report))
+
+    def test_117_localization_keys_do_not_change_1800_schema(self):
+        self.configure('1800', Category={'English': 'Test', 'Brazilian': 'Teste'})
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        warning = next(d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property')
+        self.assertIn('Brazilian', warning['details'])
 
     def test_invalid_known_values_remain_errors_with_additional_properties(self):
         for field, value in [('Anno', 9), ('Anno', '8'), ('Version', 'invalid'), ('ModID', 'Invalid ID')]:

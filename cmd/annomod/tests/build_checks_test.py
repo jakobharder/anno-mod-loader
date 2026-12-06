@@ -78,6 +78,13 @@ class BuildCheckTests(unittest.TestCase):
         self.assertFalse((self.source / '.vanilla').exists())
         self.assertEqual(self.requests(), [])
 
+    def test_documented_117_fields_build_without_schema_warnings(self):
+        self.mod(Anno=8, Dependencies={'Incompatible': ['other-mod']},
+                 Category={'English': 'Test', 'ChineseSimplified': '测试', 'ChineseTraditional': '測試', 'Brazilian': 'Teste'})
+        result = self.build()
+        self.assertNotIn('[warning]', result.stderr)
+        self.assertNotIn('metadata-invalid', result.stderr)
+
     def test_invalid_modinfo_prevents_publication(self):
         self.mod(Version="invalid")
         result = self.build(succeeds=False)

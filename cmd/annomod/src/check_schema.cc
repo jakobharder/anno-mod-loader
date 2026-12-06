@@ -17,6 +17,22 @@ const Json& rules() {
         auto& options = value["modinfo-schema"]["oneOf"][1]["properties"]["Options"]["patternProperties"]["^.*$"]["anyOf"];
         options.push_back({{"type", "object"}, {"required", {"type"}},
                            {"properties", {{"type", {{"const", "group"}}}}}});
+        // Keep the upstream snapshot intact while completing its documented Anno 117 vocabulary.
+        auto& schema = value["modinfo-schema"];
+        auto& properties117 = schema["oneOf"][1]["properties"];
+        properties117["Dependencies"]["properties"]["Incompatible"] = {
+            {"type", "array"}, {"items", {{"$ref", "#/definitions/ModID"}}}};
+        for (const auto* field : {"OptionalDependencies", "out", "bundle"})
+            properties117[field] = schema["oneOf"][0]["properties"][field];
+        for (const auto* name : {"ModName", "Description"}) {
+            auto localized = schema["definitions"][name];
+            localized["type"] = "object";
+            for (const auto* language : {"ChineseSimplified", "ChineseTraditional", "Brazilian"})
+                localized["properties"][language] = {{"type", {"string", "null"}}};
+            schema["definitions"][std::string{name} + "117"] = std::move(localized);
+        }
+        for (const auto* field : {"Category", "ModName", "Description"})
+            properties117[field] = {{"$ref", std::string{"#/definitions/"} + (std::string{field} == "Description" ? "Description117" : "ModName117")}};
         return value;
     }();
     return data;

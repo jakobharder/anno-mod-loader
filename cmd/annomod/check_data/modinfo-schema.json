@@ -74,6 +74,10 @@
           "const": 8
         },
         "ModID": { "$ref": "#/definitions/StrictOwnModID" },
+        "ModioResourceId": {
+          "description": "Mod.io #ID\nOptional",
+          "type": "number"
+        },
         "Version": { "$ref": "#/definitions/Version" },
         "Category": { "$ref": "#/definitions/ModName" },
         "ModName": { "$ref": "#/definitions/ModName" },
