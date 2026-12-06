@@ -163,7 +163,7 @@ DLC identifiers such as `DLC 1` can also be used directly in `Require` and `Opti
 }
 ```
 
-`annomod check` accepts `oneOf` groups; `annomod build` currently rejects them.
+See [CLI build limitations](./annomod.md#limitations).
 
 ### DLC Dependencies
 
@@ -284,10 +284,7 @@ A required dependency expressed as a ZIP URL or relative folder is bundled durin
 builds and rewritten to its filename-based ModID. `Development.Bundle` bundles
 content without adding a required dependency.
 
-??? tip "Learn more about deploying mods."
-    The Visual Studio Code [modding tools](https://anno-mods.github.io/vscode-anno/) can deploy your mods with automatic DDS generation, dependency downloads, etc.
-
-    Check the [Deploy Mods](https://anno-mods.github.io/vscode-anno/tools/deploy/) documentation.
+See [Build and Deploy Mods](./annomod.md#build-and-deploy-mods).
 
 ## Localized Info
 

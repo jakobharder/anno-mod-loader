@@ -129,7 +129,6 @@ Optional `labels` describe the enabled value first, then the disabled value.
 ### Group
 
 Options belong to a group through `"group": "services"`, regardless of their position.
-A group does not collect subsequent entries until the next group.
 
 ```json title="modinfo.json (excerpt)"
 {

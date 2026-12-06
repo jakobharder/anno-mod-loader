@@ -31,6 +31,7 @@ Nested mods are included by default and checked separately.
 | `--warnings-as-errors` | Fail for warnings as well as errors. |
 
 Rules and a GUID range snapshot are built in. By default, GUID checks download the current registry using `curl`.
+Registry download failures exit with status 2; use `--no-guidranges` for the bundled snapshot.
 With `--no-guidranges`, personal-use GUIDs, declaration syntax and known reservations are still checked; GUID checks apply to every asset definition and need no game data.
 Each issue is printed on one line with its file, line number and reason. Line `0` means the engine supplied no source line.
 Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
@@ -43,8 +44,6 @@ Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 ??? info "JSON Output"
     `--json` writes results to standard output. `message` contains the specific reason;
     `details` retains additional evidence. `summary.complete: false` means checks were skipped.
-
-    Registry download failures exit with status 2; no automatic snapshot fallback is used.
 
 ### Rules
 
@@ -149,6 +148,10 @@ matching the mod's `Version`, e.g. `## 1.2.3`.
 Package names support `{id}`, `{name}` and `{version}`.
 A failed build preserves the previous deployed output.
 
+### Limitations
+
+{{a117}} `annomod check` accepts `oneOf` dependency groups; `annomod build` currently rejects them.
+
 ### Conversions
 
 Rules select files relative to the mod root. Unmatched files are omitted.
@@ -160,7 +163,7 @@ Rules select files relative to the mod root. Unmatched files are omitted.
     | Files | Action |
     | --- | --- |
     | `data/config/**`, `data/base/config/**`, `**/*.include.xml`, `data/infotips/*`, `data/**/*.cfg.xml`, `data/**/*.fc.xml` | Copy. |
-    | `**/*.lua`, `data/**/*.fx`, `banner.*`, `content*.txt`, Markdown files except `imya*` | Copy. |
+    | `**/*.lua`, `data/**/*.fx`, `banner.*`, `content*.txt`, `README.md` | Copy. |
     | `.cfg`, `.ifo`, `.prp`, `.fc`, `.rdm`, `.dds`, `.rdp`, `.bnk` | Copy. |
     | `.cf7` | Convert to `.fc`. |
     | `.rdp.xml` | Convert to `.rdp`. |
@@ -192,5 +195,16 @@ Entries run in order; patterns support `*`, `**`, `{a,b}` and `!(pattern)`.
 }
 ```
 
-Actions are `static`, `cf7`, `rdpxml`, `gltf`, `cfgyaml`, `texture` and `modinfo`.
+| Action | Result |
+| --- | --- |
+| `static` | Copy matching files. |
+| `cf7` | Convert `.cf7` to `.fc`. |
+| `rdpxml` | Convert `.rdp.xml` to `.rdp`. |
+| `gltf` | Convert glTF models and animations to `.rdm`. |
+| `cfgyaml` | Generate CFG variants from `.cfg.yaml`. |
+| `texture` | Convert PNG textures to DDS. |
+| `modinfo` | Write deployment metadata. |
+
+`lods` sets the model or texture LOD count. `changePath` selects an output subfolder
+relative to each source file's folder.
 Include `modinfo` to generate metadata for 117 and 1800; 2070 metadata is generated automatically.
