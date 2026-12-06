@@ -1489,6 +1489,9 @@ Errors fail the build.</p>
 </code></pre></div>
 <p>If neither <code>mods/</code> nor <code>shared/</code> exists, the action uses <code>**/modinfo.json</code> and treats
 all matches as normal mods. Empty groups are skipped.</p>
+<p>Nested mods are included in their parent's ZIP, without separate packages or
+version notes. Nested folders are copied unchanged; conversions only run for the
+parent. See <a href="../annomod/#conversions">build conversions</a>.</p>
 <div class="highlight"><span class="filename">build.yml</span><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Build mods</span>
 <span class="nt">on</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">push</span><span class="p">:</span>

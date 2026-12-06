@@ -1768,19 +1768,26 @@ Cached builds are checked again.</p>
 </tbody>
 </table>
 <p>Inputs may be mod folders, metadata files or quoted globs.
+Globs select outermost mods; nested mods stay inside their parent's package.
+Name a nested mod explicitly to build it separately.
 See <a href="#conversions">conversions</a> for file selection and conversion rules.</p>
-<p>Packaging includes bundled dependencies and requires a nonempty <code>README.md</code> chapter
-matching the mod's <code>Version</code>, e.g. <code>## 1.2.3</code>.
+<p>Packaging includes nested mods and bundled dependencies. Only each selected package
+root requires a nonempty <code>README.md</code> chapter matching its <code>Version</code>, e.g. <code>## 1.2.3</code>.
 Package names support <code>{id}</code>, <code>{name}</code> and <code>{version}</code>.
 A failed build preserves the previous deployed output.</p>
 <h3 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h3>
 <p><span class="version-tag" title="Only available in Anno 117"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 5h12a1 1 0 0 1 1 1 1 1 0 0 1-1 1H6a1 1 0 0 1-1-1 1 1 0 0 1 1-1m15-3v2H3V2zm-6 6h2v14h-2zM7 8h2v14H7zm4 0h2v14h-2z"/></svg></span> 117</span> <code>annomod check</code> accepts <code>oneOf</code> dependency groups; <code>annomod build</code> currently rejects them.</p>
 <h3 id="conversions">Conversions<a class="headerlink" href="#conversions" title="Permanent link">&para;</a></h3>
-<p>Rules select files relative to the mod root. Unmatched files are omitted.</p>
+<p>By default, builds preserve the mod tree and apply conversions where needed.
+Converted files replace existing outputs at the same path; conversion sources are
+omitted. Hidden files and folders, <code>out/</code> and root build fixtures in <code>tests/</code> are excluded.
+Nested mods are copied unchanged at their existing paths. Their converters are
+not run; include finished files. Their metadata is checked along with the parent
+before publication.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="117--1800" name="__tabbed_1" type="radio" /><input id="2070" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="117--1800"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 2a2 2 0 0 0-2 2v10h2V4h10V2zm4 4a2 2 0 0 0-2 2v10h2V8h10V6zm12 6v8h-8v-8zm0-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2"/></svg></span> 117 &amp; 1800</label><label for="2070"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 3.67C6.78 4.53 5.39 4.93 4 5H2v2h2c1.37 0 2.74-.35 4-1 2.5 1.3 5.5 1.3 8 0 1.26.65 2.62.94 4 1h2V5h-2c-1.39 0-2.78-.47-4-1.33-2.44 1.71-5.56 1.71-8 0m8 5L15 10v2h-1l-2 2H9l-3 2-1-2H4v2l-2 1 2 1v2h1.14L6 18l3 2h11a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-2l-1-1v-1h-1v-2h1V8.67Z"/></svg></span> 2070</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Without a <code>converter</code> setting, builds use these rules:</p>
+<p>Without a <code>converter</code> setting, builds apply these conversions and copy other files unchanged:</p>
 <table>
 <thead>
 <tr>
@@ -1789,18 +1796,6 @@ A failed build preserves the previous deployed output.</p>
 </tr>
 </thead>
 <tbody>
-<tr>
-<td><code>data/config/**</code>, <code>data/base/config/**</code>, <code>**/*.include.xml</code>, <code>data/infotips/*</code>, <code>data/**/*.cfg.xml</code>, <code>data/**/*.fc.xml</code></td>
-<td>Copy.</td>
-</tr>
-<tr>
-<td><code>**/*.lua</code>, <code>data/**/*.fx</code>, <code>banner.*</code>, <code>content*.txt</code>, <code>README.md</code></td>
-<td>Copy.</td>
-</tr>
-<tr>
-<td><code>.cfg</code>, <code>.ifo</code>, <code>.prp</code>, <code>.fc</code>, <code>.rdm</code>, <code>.dds</code>, <code>.rdp</code>, <code>.bnk</code></td>
-<td>Copy.</td>
-</tr>
 <tr>
 <td><code>.cf7</code></td>
 <td>Convert to <code>.fc</code>.</td>
@@ -1827,17 +1822,19 @@ A failed build preserves the previous deployed output.</p>
 </tr>
 </tbody>
 </table>
-<p>Model, texture, <code>.cf7</code>, <code>.rdp.xml</code>, <code>.cfg.yaml</code> and binary resource rules apply under
+<p>Model, texture, <code>.cf7</code>, <code>.rdp.xml</code> and <code>.cfg.yaml</code> conversion rules apply under
 <code>data/</code>, <code>products/</code> and <code>shared/</code>. Metadata is written to <code>modinfo.json</code>.</p>
 </div>
 <div class="tabbed-block">
-<p>Without a <code>converter</code> setting, builds copy <code>README*</code>, <code>data/**</code>, <code>addondata/**</code>
-and <code>**/*.include.xml</code>. No format conversions run.</p>
+<p>Without a <code>converter</code> setting, builds copy the mod tree without format conversions.
+Nested mods remain unsupported for Anno 2070.</p>
 </div>
 </div>
 </div>
 <h4 id="custom-rules">Custom Rules<a class="headerlink" href="#custom-rules" title="Permanent link">&para;</a></h4>
-<p>The top-level <code>converter</code> array in <code>modinfo.json</code> replaces these rules.
+<p>The top-level <code>converter</code> array in <code>modinfo.json</code> replaces default copying and
+conversion rules. Rules select files relative to the mod root; unmatched files
+are omitted. Nested mod folders are still copied unchanged.
 Entries run in order; patterns support <code>*</code>, <code>**</code>, <code>{a,b}</code> and <code>!(pattern)</code>.</p>
 <div class="highlight"><span class="filename">modinfo.json (excerpt)</span><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"converter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
