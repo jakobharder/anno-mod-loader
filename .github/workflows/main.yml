@@ -1,18 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - "**"
-    tags-ignore:
-      - "**"
-    paths-ignore:
-      - "docs/**"
-      - "overrides/**"
-      - "mkdocs.yml"
-      - "README.md"
-      - "CONTRIBUTING.md"
-      - "AGENTS.md"
   pull_request:
     paths-ignore:
       - "docs/**"
