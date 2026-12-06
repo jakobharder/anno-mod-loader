@@ -102,6 +102,106 @@ class CheckTests(unittest.TestCase):
         self.assertFalse(report['summary']['complete'])
         self.assertIn('patch-skipped', self.codes(report))
 
+    def test_include_cycle_points_at_triggering_include(self):
+        helper = self.patch.parent / 'cycle.include.xml'
+        self.write(self.patch, '<ModOps>\n<Include File="cycle.include.xml"/>\n</ModOps>')
+        self.write(helper, '<ModOps>\n\n<Include File="assets.xml"/>\n</ModOps>')
+        status, report = self.check('--no-guidranges', source=False)
+        findings = [d for d in report['diagnostics'] if d['code'] == 'include-cycle']
+        self.assertEqual(len(findings), 1, report)
+        self.assertEqual(findings[0]['file'], helper.resolve().as_posix())
+        self.assertEqual(findings[0]['line'], 3)
+        self.assertIn('cycle', findings[0]['message'])
+
+    def test_guid_ownership_message_names_owner_and_keeps_reservation_evidence(self):
+        self.info['CreatorName'] = 'Different Creator'
+        self.metadata()
+        self.write(self.patch, '<ModOps>\n<Asset><Values><Standard>\n<GUID>1337473000</GUID>\n</Standard></Values></Asset></ModOps>')
+        status, report = self.check('--no-guidranges', source=False)
+        finding = next(d for d in report['diagnostics'] if d['code'] == 'guid-ownership')
+        self.assertEqual(finding['line'], 3)
+        self.assertIn('1337473000', finding['message'])
+        self.assertIn('dennish2602', finding['message'])
+        self.assertIn('Different Creator', finding['message'])
+        self.assertEqual(finding['reservations'][0]['owner'], 'dennish2602')
+        self.assertEqual(finding['guid'], 1337473000)
+
+    def test_invalid_identity_and_version_are_not_reported_twice(self):
+        for game, extra in [('117', {'ModID': ''}), ('117', {'ModID': None}),
+                            ('2070', {'Version': 'invalid'}), ('2070', {'Version': '1.0'})]:
+            with self.subTest(game=game, extra=extra):
+                self.configure(game, **extra)
+                status, report = self.check('--no-guidranges', source=False)
+                findings = [d for d in report['diagnostics'] if d['code'] == 'metadata-invalid']
+                self.assertEqual(len(findings), 1, findings)
+
+    def test_actionable_text_is_one_line_and_keeps_json_evidence(self):
+        self.info.update({'Version': 'invalid', 'GameSetup': {'Campaign': 'yes'}, 'CreatorName': 'Khayi'})
+        text = json.dumps(self.info, indent=2)
+        self.write(self.mod / 'modinfo.json', text)
+        self.write(self.mod / 'data/Bad Path.txt', 'content')
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)
+        errors = [d for d in report['diagnostics'] if d['code'] == 'metadata-invalid']
+        self.assertEqual(len(errors), 2, errors)
+        for name, value in [('Version', 'invalid'), ('Campaign', 'yes')]:
+            d = next(d for d in errors if name in d['message'])
+            self.assertEqual(d['line'], next(i for i, line in enumerate(text.splitlines(), 1) if '"' + name + '"' in line))
+            self.assertIn(value, d['message'])
+            self.assertIn(name, d['details'])
+        result = subprocess.run([BINARY, 'check', str(self.mod), '--no-guidranges'],
+                                cwd=self.root, capture_output=True, text=True, env=self.env)
+        self.assertEqual(result.stdout, '')
+        # Exactly one physical line for each issue, plus the final summary.
+        self.assertEqual(len(result.stderr.splitlines()), len(report['diagnostics']) + 1, result.stderr)
+        self.assertNotIn('$/', result.stderr)
+        self.assertNotIn('Invalid modinfo:\n', result.stderr)
+
+    def test_missing_nested_property_and_unterminated_comment_use_source_lines(self):
+        self.info['ModName'] = {'German': 'Test'}
+        self.write(self.mod / 'modinfo.json', json.dumps(self.info, indent=2))
+        status, report = self.check('--no-guidranges', source=False)
+        findings = [d for d in report['diagnostics'] if d['code'] == 'metadata-invalid']
+        self.assertTrue(findings, report)
+        self.assertTrue(all(d['line'] > 1 for d in findings), findings)
+        self.assertTrue(any('missing required property' in d['message'] for d in findings))
+        self.write(self.mod / 'modinfo.json', '{\n "CreatorContact": "/* decoy",\n // /* another decoy\n /* unclosed comment')
+        status, report = self.check('--no-guidranges', source=False)
+        finding = next(d for d in report['diagnostics'] if d['code'] == 'metadata-invalid')
+        self.assertEqual(finding['line'], 4)
+        self.assertIn('Unterminated JSONC comment', finding['message'])
+        self.assertIn('Unterminated JSONC comment', finding['details'])
+
+    def test_metadata_duplicate_and_parse_errors_use_actual_lines(self):
+        self.write(self.mod / 'modinfo.json', json.dumps(self.info, indent=2)[:-1] + ',\n"Version": "1.0.0"\n}')
+        status, report = self.check('--no-guidranges', source=False)
+        d = next(d for d in report['diagnostics'] if d.get('metadataCode') == 'metadata-duplicate-key')
+        self.assertEqual(d['line'], len((self.mod / 'modinfo.json').read_text().splitlines()) - 1)
+        self.assertIn('Version', d['message'])
+        self.write(self.mod / 'modinfo.json', '{\n "Anno": 8,\n "Version": }')
+        status, report = self.check('--no-guidranges', source=False)
+        d = next(d for d in report['diagnostics'] if d.get('metadataCode') == 'metadata-json')
+        self.assertEqual(d['line'], 3)
+        self.assertIn('Malformed modinfo JSON', d['message'])
+        self.assertIn('parse_error', d['details'])
+
+    def test_engine_diagnostics_locate_included_source_for_both_engines(self):
+        for game in ['1800', '117']:
+            with self.subTest(game=game):
+                shutil.rmtree(self.mod)
+                shutil.rmtree(self.source)
+                self.configure(game)
+                included = self.patch.parent / 'with (parentheses).include.xml'
+                self.write(self.patch, '<ModOps>\n<Include File="with (parentheses).include.xml"/>\n</ModOps>')
+                self.write(included, '<ModOps>\n\n<ModOp Type="invalid" Path="/"/>\n<ModOp Type="remove" GUID="999"/>\n</ModOps>')
+                status, report = self.check('--no-guidranges')
+                diagnostics = [d for d in report['diagnostics'] if d['code'] == 'patch-diagnostic']
+                self.assertTrue(diagnostics, report)
+                self.assertTrue(all(d['file'] == included.resolve().as_posix() for d in diagnostics), diagnostics)
+                self.assertEqual({d['line'] for d in diagnostics}, {3, 4})
+                self.assertTrue(all('with (parentheses)' not in d['message'] for d in diagnostics))
+                self.assertTrue(all('with (parentheses)' in d['details'] for d in diagnostics))
+
     def test_engine_errors_and_warnings_are_structured(self):
         self.write(self.patch, '<ModOps><ModOp Type="invalid" Path="/"/><ModOp Type="remove" GUID="999"/></ModOps>')
         status, report = self.check()
@@ -109,8 +209,8 @@ class CheckTests(unittest.TestCase):
         diagnostics = [d for d in report['diagnostics'] if d['code'] == 'patch-diagnostic']
         self.assertTrue(all(d['severity'] == 'warning' for d in diagnostics), report)
         self.assertTrue(any(d['severity'] == 'warning' for d in diagnostics), report)
-        self.assertEqual({d['message'] for d in diagnostics},
-                         {'Invalid ModOp or XPath', 'Unmatched operation target'})
+        self.assertTrue(any('invalid' in d['message'] for d in diagnostics), diagnostics)
+        self.assertTrue(any('No matching node' in d['message'] for d in diagnostics), diagnostics)
         self.assertTrue(all('details' in d for d in diagnostics))
         self.assertEqual(report['summary']['checked'], 1)
 
@@ -140,14 +240,59 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(report['summary']['checked'], 1)
         self.assertNotIn('metadata-invalid', self.codes(report))
         warnings = [d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property']
-        self.assertEqual(len(warnings), 1)
-        self.assertEqual(warnings[0]['severity'], 'warning')
-        self.assertIn('Extra', warnings[0]['details'])
-        self.assertIn('Unrecognized', warnings[0]['details'])
+        self.assertEqual(len(warnings), 2)
+        self.assertTrue(all(d['severity'] == 'warning' for d in warnings))
+        self.assertEqual({d['message'] for d in warnings},
+                         {'Unknown modinfo property "Extra".', 'Unknown modinfo property "Unrecognized".'})
+        self.assertTrue(all('details' not in d for d in warnings))
         self.write(self.patch, '<ModOps><Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID></Standard></Values></Asset></ModOps>')
         status, report = self.check(source=False)
         self.assertEqual(status, 1, report)
         self.assertIn('creator-missing', self.codes(report))
+
+    def test_same_unknown_name_on_same_line_is_reported_for_each_property(self):
+        self.info.update({'Extra': True, 'Dependencies': {'Extra': []}})
+        self.metadata()
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 0, report)
+        warnings = [d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property']
+        self.assertEqual(len(warnings), 2)
+        self.assertTrue(all(d['line'] == 1 for d in warnings))
+
+    def test_unknown_properties_point_to_actual_jsonc_keys(self):
+        text = '\ufeff' + json.dumps(self.info, indent=2)[:-1] + ",\n" + '\n'.join([
+            '  // "Extra": false,',
+            '  "CreatorContact": "Extra and AssetsPath",',
+            '  "Extra": true,',
+            '  "Dependencies": {',
+            '    /* "Extra": false */',
+            '    "Extra": [],',
+            '  },',
+            '  "GuidRanges": [{"1556000000-1556009999": "Test",',
+            '    "Extra": "Test"}],',
+            '  "Escaped\\u004bey": null,',
+            '  "slash/key~": null,',
+            '}',
+        ])
+        self.write(self.mod / 'modinfo.json', text)
+        status, report = self.check('--no-guidranges', source=False)
+        self.assertEqual(status, 1, report)  # Invalid GuidRanges key is also an error.
+        warnings = [d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property']
+        expected = [(i, name) for i, line in enumerate(text.splitlines(), 1)
+                    for name in ['Extra', 'EscapedKey', 'slash/key~']
+                    if (line.lstrip().startswith('"' + name + '"') or
+                        name == 'EscapedKey' and line.lstrip().startswith('"Escaped\\u004bey"'))]
+        # GuidRanges permits arbitrary interval-shaped keys only; Extra is unknown there.
+        self.assertEqual([(d['line'], json.loads(d['message'][len('Unknown modinfo property '):-1]))
+                          for d in warnings], expected)
+        self.assertTrue(all('details' not in d for d in warnings))
+        command = [BINARY, 'check', str(self.mod), '--no-guidranges']
+        result = subprocess.run(command, cwd=self.root, capture_output=True, text=True, env=self.env)
+        actual = [line for line in result.stderr.splitlines() if 'metadata-unknown-property:' in line]
+        self.assertEqual(len(actual), len(expected), result.stderr)
+        for line, (number, name) in zip(actual, expected):
+            self.assertIn(f'modinfo.json:{number}:', line)
+            self.assertTrue(line.endswith('Unknown modinfo property ' + json.dumps(name) + '.'))
 
     def test_documented_117_metadata_fields_do_not_warn(self):
         localized = {'English': 'Test', 'ChineseSimplified': '测试', 'ChineseTraditional': '測試', 'Brazilian': 'Teste'}
@@ -191,7 +336,7 @@ class CheckTests(unittest.TestCase):
         status, report = self.check('--no-guidranges', source=False)
         self.assertEqual(status, 0, report)
         warning = next(d for d in report['diagnostics'] if d['code'] == 'metadata-unknown-property')
-        self.assertIn('Brazilian', warning['details'])
+        self.assertIn('Brazilian', warning['message'])
 
     def test_invalid_known_values_remain_errors_with_additional_properties(self):
         for field, value in [('Anno', 9), ('Anno', '8'), ('Version', 'invalid'), ('ModID', 'Invalid ID')]:
@@ -238,7 +383,7 @@ class CheckTests(unittest.TestCase):
         self.assertNotIn('metadata-invalid', self.codes(report))
         warning = next(d for d in report['diagnostics'] if d['code'] == 'metadata-encoding')
         self.assertEqual(warning['severity'], 'warning')
-        self.assertEqual(warning['message'], 'Non-UTF-8 modinfo.json(c)')
+        self.assertIn('Metadata is not UTF-8', warning['message'])
         self.assertIn('skipped', warning['details'])
         self.assertEqual(metadata.read_bytes(), original)
         self.assertEqual(self.check('--no-guidranges', '--warnings-as-errors', source=False)[0], 1)
@@ -433,7 +578,7 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(status, 1, report)
                 findings = [d for d in report['diagnostics'] if d['code'] == 'creator-missing']
                 self.assertEqual(len(findings), 1)
-                self.assertEqual(findings[0]['message'], 'Missing CreatorName when adding assets')
+                self.assertEqual(findings[0]['message'], 'Set CreatorName in modinfo when adding assets.')
                 self.assertIn(self.patch.resolve().as_posix(), findings[0]['details'])
         self.assertFalse((self.registry / 'requests').exists())
 
@@ -708,18 +853,19 @@ class CheckTests(unittest.TestCase):
         self.assertIn('guid-declaration', self.codes(report))
         self.assertNotIn('guid-ownership', self.codes(report))
 
-    def test_uppercase_and_spaces_are_grouped_without_parent_duplicates(self):
+    def test_uppercase_and_spaces_are_reported_per_file_without_parent_duplicates(self):
         self.write(self.mod / 'data/My Folder/a.txt', 'a')
         self.write(self.mod / 'data/My Folder/b.txt', 'b')
         status, report = self.check()
         self.assertEqual(status, 0, report)
         findings = [d for d in report['diagnostics'] if d['code'] == 'path-format']
-        self.assertEqual(len(findings), 1)
-        self.assertEqual(findings[0]['severity'], 'warning')
-        self.assertEqual(findings[0]['message'], 'Resource path contains uppercase letters or spaces')
-        self.assertIn('data/My Folder/a.txt', findings[0]['details'])
-        self.assertIn('data/My Folder/b.txt', findings[0]['details'])
-        self.assertEqual(findings[0]['details'].count('data/My Folder'), 2)
+        self.assertEqual(len(findings), 2)
+        self.assertEqual({d['file'] for d in findings},
+                         {(self.mod / 'data/My Folder/a.txt').resolve().as_posix(),
+                          (self.mod / 'data/My Folder/b.txt').resolve().as_posix()})
+        self.assertTrue(all(d['severity'] == 'warning' and d['line'] == 1 for d in findings))
+        self.assertTrue(all(d['message'] == 'Resource path must be lowercase and contain no spaces.' for d in findings))
+        self.assertEqual({d['details'] for d in findings}, {'data/My Folder/a.txt', 'data/My Folder/b.txt'})
 
     def test_content_errors_warn_and_warnings_as_errors_is_opt_in(self):
         for content, code in (('<ModOps><', 'xml-syntax'),
@@ -832,7 +978,7 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(status, 0, report)
                 self.assertEqual(report['summary']['checked'], checked)
                 actual = {Path(d['file']) for d in report['diagnostics'] if d['code'] == 'path-format'}
-                self.assertEqual(actual, expected_roots)
+                self.assertEqual(actual, {p / 'data/Bad Path.txt' for p in expected_roots})
                 self.assertTrue(report['summary']['complete'])
 
     def test_same_author_does_not_match_missing_or_empty_creators(self):
@@ -848,7 +994,7 @@ class CheckTests(unittest.TestCase):
         status, report = self.check('--nested', 'none', child / 'modinfo.json')
         self.assertEqual(status, 0, report)
         self.assertEqual(report['summary']['checked'], 2)
-        self.assertEqual({d['file'] for d in report['diagnostics'] if d['code'] == 'path-format'}, {child.as_posix()})
+        self.assertEqual({d['file'] for d in report['diagnostics'] if d['code'] == 'path-format'}, {(child / 'data/Bad Path.txt').as_posix()})
 
     def test_excluded_nested_metadata_errors_are_not_reported(self):
         self.info['CreatorName'] = 'Root Creator'

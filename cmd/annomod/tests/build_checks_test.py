@@ -88,17 +88,17 @@ class BuildCheckTests(unittest.TestCase):
     def test_invalid_modinfo_prevents_publication(self):
         self.mod(Version="invalid")
         result = self.build(succeeds=False)
-        self.assertIn('Missing or invalid modinfo.json(c)', result.stderr)
+        self.assertIn('metadata-invalid:', result.stderr)
         self.assertFalse(self.target.exists())
 
     def test_unknown_metadata_properties_warn_and_build_still_checks_assets(self):
         self.mod(UnknownProperty=True)
         result = self.build()
-        self.assertIn('Unknown properties in modinfo.json(c)', result.stderr)
+        self.assertIn('Unknown modinfo property "UnknownProperty".', result.stderr)
         self.assertIn('[warning]', result.stderr)
         self.asset(1337473000, '<Template>Text</Template>')
         result = self.build(succeeds=False)
-        self.assertIn('Missing CreatorName when adding assets', result.stderr)
+        self.assertIn('Set CreatorName in modinfo when adding assets.', result.stderr)
 
     def test_shared_pools_creator_exception_does_not_skip_other_checks(self):
         self.mod(ModID='shared-pools-and-definitions')
@@ -107,13 +107,13 @@ class BuildCheckTests(unittest.TestCase):
         self.asset(2001000000, '<Template>Text</Template>')
         result = self.build(succeeds=False)
         self.assertNotIn('Missing CreatorName', result.stderr)
-        self.assertIn('Personal-use asset GUID definition', result.stderr)
+        self.assertIn('Do not publish personal-use GUID', result.stderr)
 
     def test_missing_generated_modinfo_fails_and_no_checks_allows_it(self):
         self.mod(converter=[{'action': 'static', 'pattern': 'data/**/*'}])
         self.write('data/file.txt', 'content')
         result = self.build(succeeds=False)
-        self.assertIn('Missing or invalid modinfo.json(c)', result.stderr)
+        self.assertIn('Build output requires modinfo.json or modinfo.jsonc.', result.stderr)
         self.assertFalse(self.target.exists())
         self.build('--no-checks')
         self.assertTrue((self.target / 'data/file.txt').exists())
@@ -123,7 +123,7 @@ class BuildCheckTests(unittest.TestCase):
         for flags in ((), ('--no-guidranges',)):
             with self.subTest(flags=flags):
                 result = self.build(*flags, succeeds=False)
-                self.assertIn('Missing CreatorName when adding assets', result.stderr)
+                self.assertIn('Set CreatorName in modinfo when adding assets.', result.stderr)
                 self.assertFalse(self.target.exists())
         self.build('--no-checks')
         self.assertTrue(self.target.exists())
@@ -132,7 +132,7 @@ class BuildCheckTests(unittest.TestCase):
     def test_personal_guid_is_checked_but_references_are_not(self):
         self.asset(2001000000)
         result = self.build(succeeds=False)
-        self.assertIn('Personal-use asset GUID definition', result.stderr)
+        self.assertIn('Do not publish personal-use GUID', result.stderr)
         self.assertFalse(self.target.exists())
         self.write('data/assets.xml', '<ModOps><ModOp Type="add" Path="/Assets"><Asset><BaseAssetGUID>2001000000</BaseAssetGUID></Asset></ModOp></ModOps>')
         self.build()
@@ -158,7 +158,7 @@ class BuildCheckTests(unittest.TestCase):
         self.mod(DLCDependencies=[{'DLC': 'HighLife', 'Dependant': 'Required'}, 'Docklands'])
         result = self.build()
         self.assertIn('[warning]', result.stderr)
-        self.assertIn('Invalid DLC declaration', result.stderr)
+        self.assertIn('metadata-dlc:', result.stderr)
 
     def test_no_checks_skips_all_added_quality_checks_and_downloads(self):
         self.mod(UnknownProperty=True, GuidRanges=['Unknown Reservation'])
@@ -177,7 +177,7 @@ class BuildCheckTests(unittest.TestCase):
             with self.subTest(ranges=ranges):
                 self.mod(Anno=8, GuidRanges=ranges)
                 result = self.build(succeeds=False)
-                self.assertIn('Invalid GuidRanges declaration', result.stderr)
+                self.assertIn('guid-declaration:', result.stderr)
                 self.assertFalse(self.target.exists())
 
     def test_registry_is_downloaded_once_per_game_for_multiple_mods(self):
@@ -204,7 +204,7 @@ class BuildCheckTests(unittest.TestCase):
         registry = self.registry / '1800.md'
         registry.write_text('\n'.join(line for line in registry.read_text().splitlines() if '| Jakob ' not in line) + '\n')
         result = self.build('--package', '{id}.zip', succeeds=False)
-        self.assertIn('Invalid GuidRanges declaration', result.stderr)
+        self.assertIn('guid-declaration:', result.stderr)
         self.assertNotIn('no update required', result.stdout)
         self.assertEqual((self.target / 'data/file.txt').read_text(), 'original')
         self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), before)
@@ -226,7 +226,7 @@ class BuildCheckTests(unittest.TestCase):
         self.asset(1337473000, '<Template>Text</Template>')
         self.build('--no-checks')
         result = self.build(succeeds=False)
-        self.assertIn('Missing CreatorName when adding assets', result.stderr)
+        self.assertIn('Set CreatorName in modinfo when adding assets.', result.stderr)
         self.assertNotIn('no update required', result.stdout)
 
     def test_bundled_mod_uses_its_own_creator_name(self):
@@ -235,7 +235,7 @@ class BuildCheckTests(unittest.TestCase):
         self.write('data/assets.xml', '<Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID></Standard></Values></Asset>', child)
         self.mod(CreatorName='Main Creator', Development={'Bundle': ['../child']})
         result = self.build(succeeds=False)
-        self.assertIn('Missing CreatorName when adding assets', result.stderr)
+        self.assertIn('Set CreatorName in modinfo when adding assets.', result.stderr)
         self.assertIn('child', result.stderr)
         self.assertFalse(self.target.exists())
 
@@ -258,8 +258,8 @@ class BuildCheckTests(unittest.TestCase):
         self.write('data/assets.xml', '<ModOps><Include File="helper.txt"/></ModOps>')
         self.write('data/helper.txt', '<ModOps><Asset><BaseAssetGUID>42</BaseAssetGUID><Values><Standard><GUID>1337473000</GUID></Standard></Values></Asset></ModOps>')
         result = self.build(succeeds=False)
-        self.assertIn('Missing CreatorName when adding assets', result.stderr)
-        self.assertIn('helper.txt', result.stderr)
+        self.assertIn('Set CreatorName in modinfo when adding assets.', result.stderr)
+        self.assertNotIn('helper.txt', result.stderr)
 
     def test_content_errors_remain_outside_the_added_build_error_checks(self):
         self.write('data/assets.xml', '<malformed')

@@ -18,45 +18,30 @@ size_t Report::lineAt(const fs::path& file, const std::string& text, ptrdiff_t o
     const auto position = std::min(text.size(), static_cast<size_t>(std::max<ptrdiff_t>(offset, 0)));
     return 1 + (std::lower_bound(entry->second.begin(), entry->second.end(), position) - entry->second.begin());
 }
-void Report::add(const std::string& code, const std::string& severity, const fs::path& file,
-                 size_t line, const std::string& message) {
-    static const std::map<std::string, std::string> messages{
-        {"guid-invalid", "Literal asset GUID outside the safe range without a registered reservation"},
-        {"guid-personal", "Personal-use asset GUID definition (2001000000–2001009999)"},
-        {"creator-missing", "Missing CreatorName when adding assets"},
-        {"guid-declaration", "Invalid GuidRanges declaration"},
-        {"guid-unregistered", "Unregistered asset GUID"},
-        {"guid-ownership", "Asset GUID outside CreatorName and declared GuidRanges reservations"},
-        {"path-format", "Resource path contains uppercase letters or spaces"},
-        {"xml-syntax", "Malformed XML"}, {"xml-comment", "Malformed XML"},
-        {"modop-type", "Invalid ModOp or XPath"}, {"modop-element", "Invalid ModOp or XPath"},
-        {"include-file", "Broken include"}, {"include-path", "Broken include"}, {"include-cycle", "Broken include"},
-    };
-    auto title = message;
-    if (code == "metadata-encoding") title = "Non-UTF-8 modinfo.json(c)";
-    else if (code == "metadata-dlc") title = "Invalid DLC declaration";
-    else if (code == "metadata-unknown-property") title = "Unknown properties in modinfo.json(c)";
-    else if (code.rfind("metadata-", 0) == 0) title = "Missing or invalid modinfo.json(c)";
-    else if (auto found = messages.find(code); found != messages.end()) title = found->second;
-    else if (code == "patch-diagnostic") {
-        // Both engines retain these diagnostic phrases; 1800's engine is frozen.
-        if (message.find("refusing to modify more than") != std::string::npos)
-            title = "Engine mutation target limit exceeded";
-        else if (message.find("No matching node") != std::string::npos ||
-                 message.find("Speculative path failed to find node") != std::string::npos ||
-                 message.find("Nothing matches") != std::string::npos ||
-                 message.find("BaseAssetGUID not found") != std::string::npos ||
-                 (message.find("ModItem") != std::string::npos && message.find("not found") != std::string::npos))
-            title = "Unmatched operation target";
-        else if (message.find("Include file missing or empty") != std::string::npos ||
-                 message.find("Circular include") != std::string::npos || message.find("Failed to open") != std::string::npos)
-            title = "Broken include";
-        else if (message.find("Failed to parse:") != std::string::npos)
-            title = "Malformed XML";
-        else title = "Invalid ModOp or XPath";
+std::string oneLine(const std::string& text) {
+    // Also repair legacy bytes supplied by engine diagnostics before printing text.
+    const auto valid = Json::parse(Json(text).dump(-1, ' ', false, Json::error_handler_t::replace)).get<std::string>();
+    std::string result;
+    for (unsigned char c : valid) {
+        if (c == '\n') result += "\\n";
+        else if (c == '\r') result += "\\r";
+        else if (c == '\t') result += "\\t";
+        else if (c < 32 || c == 127) result += "?";
+        else result += c;
     }
-    Json diagnostic{{"code", code}, {"severity", severity}, {"file", file.generic_u8string()}, {"line", line}, {"message", title}};
-    if (title != message) diagnostic["details"] = message;
+    return result;
+}
+void printDiagnostic(std::ostream& out, const Json& diagnostic) {
+    out << oneLine(diagnostic["file"]) << ':' << diagnostic["line"] << ": ["
+        << diagnostic["severity"].get<std::string>() << "] " << diagnostic["code"].get<std::string>()
+        << ": " << oneLine(diagnostic["message"]) << '\n';
+}
+void Report::add(const std::string& code, const std::string& severity, const fs::path& file,
+                 size_t line, const std::string& message, const std::string& details) {
+    auto title = message;
+    if (code == "xml-syntax") title = "Malformed XML: " + message;
+    Json diagnostic{{"code", code}, {"severity", severity}, {"file", file.generic_u8string()},
+        {"line", line}, {"message", oneLine(title)}, {"details", details.empty() ? message : details}};
     if (std::find(diagnostics.begin(), diagnostics.end(), diagnostic) == diagnostics.end()) diagnostics.push_back(std::move(diagnostic));
 }
 namespace {
@@ -227,14 +212,14 @@ int checkCommand(int argc, const char** argv) {
         }
         if (!invalidPaths.empty()) {
             std::sort(invalidPaths.begin(), invalidPaths.end());
-            std::string message = "Resource paths must be lowercase and contain no spaces:";
-            for (const auto& path : invalidPaths) message += "\n" + path;
-            report.add("path-format", "warning", mod.root, 1, message);
+            for (const auto& path : invalidPaths)
+                report.add("path-format", "warning", mod.root / fs::u8path(path), 1,
+                    "Resource path must be lowercase and contain no spaces.", path);
         }
         std::sort(mod.files.begin(), mod.files.end());
         if (mod.game.empty()) { report.complete = false; continue; }
         std::map<fs::path, std::string> xml;
-        std::map<fs::path, std::vector<fs::path>> includes;
+        std::map<fs::path, std::vector<std::pair<fs::path, size_t>>> includes;
         std::vector<fs::path> patches;
         std::set<fs::path> invalidFiles;
         const auto loadXml = [&](const fs::path& file) {
@@ -264,7 +249,8 @@ int checkCommand(int argc, const char** argv) {
                     if (kind == "Include") {
                         auto name = std::string{node.attribute("File").as_string()};
                         std::replace(name.begin(), name.end(), '\\', '/');
-                        if (!name.empty()) children.push_back(fs::weakly_canonical(name.front() == '/' ? mod.root / name.substr(1) : file.parent_path() / fs::u8path(name)));
+                        if (!name.empty()) children.emplace_back(fs::weakly_canonical(name.front() == '/' ? mod.root / name.substr(1) : file.parent_path() / fs::u8path(name)),
+                            report.lineAt(file, text, node.offset_debug()));
                     } else if (kind == "ModOps" || kind == "Group")
                         for (auto child : node.children()) self(self, child);
                 };
@@ -277,9 +263,6 @@ int checkCommand(int argc, const char** argv) {
         std::set<fs::path> active, included;
         std::map<fs::path, std::pair<size_t, bool>> visited;
         const auto visit = [&](const auto& self, const fs::path& file, size_t depth) -> bool {
-            if (depth > 32 || active.contains(file)) {
-                report.add("include-cycle", "warning", file, 1, "Include cycle or nesting beyond 32 levels."); return false;
-            }
             const auto relative = file.lexically_relative(mod.root);
             if (relative.empty() || *relative.begin() == ".." || !fs::is_regular_file(file)) return false;
             if (visited.contains(file) && visited.at(file).first >= depth) return visited.at(file).second;
@@ -287,7 +270,14 @@ int checkCommand(int argc, const char** argv) {
             if (invalidFiles.contains(file)) return false;
             active.insert(file);
             bool valid = true;
-            for (const auto& child : includes[file]) { included.insert(child); valid &= self(self, child, depth + 1); }
+            for (const auto& [child, line] : includes[file]) {
+                included.insert(child);
+                if (depth + 1 > 32 || active.contains(child)) {
+                    report.add("include-cycle", "warning", file, line,
+                        (active.contains(child) ? "Include creates a cycle: " : "Include exceeds the maximum nesting depth of 32: ") + child.generic_u8string());
+                    valid = false;
+                } else valid &= self(self, child, depth + 1);
+            }
             active.erase(file);
             visited[file] = {depth, valid};
             return valid;
@@ -350,7 +340,33 @@ int checkCommand(int argc, const char** argv) {
                 bool diagnosed = false;
                 request.diagnostic = [&](bool, const std::string& message) {
                     diagnosed = true;
-                    report.add("patch-diagnostic", "warning", file, 1, message);
+                    auto sourceFile = file;
+                    size_t sourceLine = 0;
+                    auto reason = message;
+                    // Both engines append (source:line), including included files.
+                    // Parse from the right so drive letters and parentheses in paths survive.
+                    const auto colon = message.rfind(':');
+                    if (colon != std::string::npos && !message.empty() && message.back() == ')') {
+                        const auto number = message.substr(colon + 1, message.size() - colon - 2);
+                        if (!number.empty() && number.find_first_not_of("0123456789") == std::string::npos) {
+                            for (auto open = message.find(" ("); open != std::string::npos && open < colon; open = message.find(" (", open + 2)) {
+                                auto path = fs::u8path(message.substr(open + 2, colon - open - 2));
+                                if (path.is_relative()) path = mod.root / path;
+                                if (!fs::is_regular_file(path)) continue;
+                                try { sourceLine = std::stoull(number); } catch (const std::exception&) { sourceLine = 0; }
+                                sourceFile = path;
+                                reason = message.substr(0, open);
+                                break;
+                            }
+                        }
+                    }
+                    // The frozen 1800 engine prefixes its bare messages with the mod name.
+                    if (mod.game == "1800") {
+                        const std::string prefix = "annomod: ";
+                        if (reason.rfind(prefix, 0) == 0) reason.erase(0, prefix.size());
+                    }
+                    report.add("patch-diagnostic", "warning", sourceFile, sourceLine,
+                        reason, message);
                 };
                 std::ostringstream unused;
                 int result;
@@ -396,8 +412,7 @@ int checkCommand(int argc, const char** argv) {
         errors += diagnostic["severity"] == "error";
         warnings += diagnostic["severity"] == "warning";
         if (!json) {
-            std::cerr << diagnostic["file"].get<std::string>() << ':' << diagnostic["line"] << ": [" << diagnostic["severity"].get<std::string>() << "] " << diagnostic["code"].get<std::string>() << ": " << diagnostic["message"].get<std::string>() << '\n';
-            if (diagnostic.contains("details")) std::cerr << diagnostic["details"].get<std::string>() << '\n';
+            printDiagnostic(std::cerr, diagnostic);
         }
     }
     Json summary{{"errors", errors}, {"warnings", warnings}, {"patches", report.patches}, {"checked", report.checked}, {"complete", report.complete}, {"operationalError", operationalError}};

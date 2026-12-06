@@ -32,6 +32,7 @@ Nested mods are included by default and checked separately.
 
 Rules and a GUID range snapshot are built in. By default, GUID checks download the current registry using `curl`.
 With `--no-guidranges`, personal-use GUIDs, declaration syntax and known reservations are still checked; GUID checks apply to every asset definition and need no game data.
+Each issue is printed on one line with its file, line number and reason. Line `0` means the engine supplied no source line.
 Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
 
 !!! note "Incomplete Checks"
@@ -40,8 +41,8 @@ Errors fail the command; warnings do not, unless `--warnings-as-errors` is set.
     Missing game data or dependencies skip patch execution and mark checks incomplete.
 
 ??? info "JSON Output"
-    `--json` writes results to standard output. `message` contains the rule name;
-    `details` contains the explanation. `summary.complete: false` means checks were skipped.
+    `--json` writes results to standard output. `message` contains the specific reason;
+    `details` retains additional evidence. `summary.complete: false` means checks were skipped.
 
     Registry download failures exit with status 2; no automatic snapshot fallback is used.
 
