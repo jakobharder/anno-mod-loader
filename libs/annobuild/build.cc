@@ -193,6 +193,12 @@ Mod readMod(const fs::path& input) {
         if (!mod.bundles.empty()) throw std::runtime_error("Anno 2070 runtime packages do not support nested bundles");
     }
     if (required) {
+        if (required->is_null()) {
+            std::cerr << mod.metadata.u8string() << ": [warning] "
+                << (mod.game == "117" ? "Dependencies.Require" : "ModDependencies")
+                << " is null; using an empty dependency list.\n";
+            *required = Json::array();
+        }
         if (!required->is_array()) throw std::runtime_error("Required dependencies must be an array");
         for (auto& dependency : *required) {
             if (!dependency.is_string()) throw std::runtime_error("Dependencies must be strings");
