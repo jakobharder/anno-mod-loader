@@ -1471,21 +1471,11 @@
 
 <h1 id="github-actions">GitHub Actions<a class="headerlink" href="#github-actions" title="Permanent link">&para;</a></h1>
 <p><span class="version-tag" title="Available in Anno 117 and 1800"><span class="twemoji"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 2a2 2 0 0 0-2 2v10h2V4h10V2zm4 4a2 2 0 0 0-2 2v10h2V8h10V6zm12 6v8h-8v-8zm0-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2"/></svg></span> 117 &amp; 1800</span></p>
-<p>Build mods in GitHub and upload release packages to mod.io.
+<p>Build and package mods with GitHub Actions, then upload releases to mod.io.
 Save workflows under <code>.github/workflows/</code> in your mod repository.</p>
-<p>For mod.io uploads, set <code>ModioResourceId</code> in each mod's <code>modinfo.json</code> to its existing
-mod.io listing ID:</p>
-<div class="highlight"><span class="filename">modinfo.json (excerpt)</span><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">"ModioResourceId"</span><span class="p">:</span><span class="w"> </span><span class="mi">123456</span><span class="p">,</span>
-<span class="w">  </span><span class="nt">"Version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.2.3"</span>
-<span class="p">}</span>
-</code></pre></div>
-<p>Packages without <code>ModioResourceId</code> are skipped.</p>
 <h2 id="build-and-package">Build and Package<a class="headerlink" href="#build-and-package" title="Permanent link">&para;</a></h2>
-<p>Builds check mod metadata and GUID range registrations, including <code>CreatorName</code>,
-personal-use GUIDs and declared reservations, as described in <a href="../annomod/#check-mods"><code>annomod check</code></a>.
-Errors fail the build. These checks need no game data; patch execution checks require
-running <code>annomod check</code> separately with <code>--rda</code>.</p>
+<p>The action runs <code>annomod check</code> to check <code>modinfo.json</code>, GUID registrations and <a href="../annomod/#rules">other common issues</a>.
+Errors fail the build.</p>
 <div class="highlight"><span class="filename">build.yml</span><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Build mods</span>
 <span class="nt">on</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">push</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">pull_request</span><span class="p p-Indicator">]</span>
 <span class="nt">permissions</span><span class="p">:</span>
@@ -1507,16 +1497,24 @@ running <code>annomod check</code> separately with <code>--rda</code>.</p>
 <span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">out/*.zip</span>
 <span class="w">          </span><span class="nt">if-no-files-found</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">error</span>
 </code></pre></div>
-<p>Set <code>mods</code> and <code>shared</code> to your mod folders, metadata files or globs; omit either
-if unused. Normal packages use <code>{name}-{version}.zip</code>; shared packages use <code>{id}.zip</code>.
-Keep bundled components outside these selections.</p>
-<p>Tag builds create ZIPs and require a nonempty <code>README.md</code> chapter matching each
-mod's <code>Version</code>, e.g. <code>## 1.2.3</code>. Other builds validate and build without packaging.
-The action installs a pinned <a href="https://github.com/jakobharder/anno-mod-loader/releases">Annomod CLI</a>; <code>output</code> defaults to <code>out</code>.
-See <a href="https://github.com/jakobharder/anno-mod-build">anno-mod-build</a> for all inputs and version pinning.</p>
+<p>Set <code>mods</code> and <code>shared</code> to folders, metadata files or globs; omit unused inputs.
+Keep bundled components outside these selections.
+Tag builds create ZIPs in <code>out/</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Version Notes Required for Packaging</p>
+<p>Each mod needs a nonempty <code>README.md</code> section matching its <code>Version</code>, e.g. <code>## 1.2.3</code>.</p>
+</div>
+<p>See <a href="https://github.com/jakobharder/anno-mod-build">anno-mod-build</a> for all inputs and CLI version pinning.</p>
 <h2 id="upload-to-modio">Upload to mod.io<a class="headerlink" href="#upload-to-modio" title="Permanent link">&para;</a></h2>
-<p>Attach the package ZIPs to a GitHub release. Build artifacts alone are not release assets.
-Create a repository secret <code>MODIO_TOKEN</code> containing a mod.io OAuth token with write permission.</p>
+<p>Set <code>ModioResourceId</code> in each mod's <code>modinfo.json</code> to its existing mod.io listing ID.
+Packages without it are skipped.</p>
+<div class="highlight"><span class="filename">modinfo.json (excerpt)</span><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"ModioResourceId"</span><span class="p">:</span><span class="w"> </span><span class="mi">123456</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"Version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.2.3"</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Create a repository secret <code>MODIO_TOKEN</code> with a mod.io OAuth token that has write permission.</p>
+<p>The upload action reads ZIPs attached to the GitHub release.</p>
 <div class="highlight"><span class="filename">modio.yml</span><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Upload to mod.io</span>
 <span class="nt">on</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">release</span><span class="p">:</span>
@@ -1534,13 +1532,16 @@ Create a repository secret <code>MODIO_TOKEN</code> containing a mod.io OAuth to
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
 <span class="w">          </span><span class="nt">modio-token</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ secrets.MODIO_TOKEN }}</span>
 </code></pre></div>
-<p>Publishing a stable release or promoting a prerelease uploads its existing ZIPs;
-drafts and prereleases are skipped.
-The packaged <code>Version</code> selects the mod version; its README version notes supply
-the changelog, falling back to the GitHub release body.</p>
-<p>Retries skip identical existing versions and fail if the same version has different bytes.
-Successful uploads are marked active. See <a href="https://github.com/jakobharder/anno-modio-upload">anno-modio-upload</a>
-for limits and all inputs.</p>
+<p>Publishing a stable release or promoting a prerelease uploads its ZIP assets;
+drafts and prereleases are skipped.</p>
+<details class="info">
+<summary>Versions and Retries</summary>
+<p>The packaged <code>Version</code> sets the mod version. README version notes provide the
+changelog, falling back to the GitHub release body.</p>
+<p>Retries skip identical versions and fail if the same version has different bytes.
+Successful uploads are marked active.</p>
+</details>
+<p>See <a href="https://github.com/jakobharder/anno-modio-upload">anno-modio-upload</a> for all inputs and limits.</p>
 
 
 
