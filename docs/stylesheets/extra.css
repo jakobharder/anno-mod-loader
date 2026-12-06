@@ -6,3 +6,77 @@
   padding: 0.1em 0.4em;
   margin-left: 0.3em;
 }
+
+.game-preference {
+  position: relative;
+  margin: 0 0.4rem;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.game-preference summary,
+.game-preference__current,
+.game-preference__choices button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.game-preference summary {
+  padding: 0.5rem 0.2rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.game-preference summary::-webkit-details-marker {
+  display: none;
+}
+
+.game-preference .md-icon svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.game-preference summary:hover {
+  opacity: 0.7;
+}
+
+.game-preference__choices {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  min-width: 100%;
+  padding: 0.2rem 0;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  box-shadow: var(--md-shadow-z2);
+}
+
+.game-preference__choices button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.game-preference__choices button:hover,
+.game-preference__choices button[aria-pressed="true"] {
+  background: var(--md-accent-fg-color--transparent);
+  color: var(--md-accent-fg-color);
+}
+
+.game-preference summary:focus-visible,
+.game-preference__choices button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.md-header .md-header__source {
+  width: auto;
+  max-width: none;
+  margin-inline: 0.2rem;
+}

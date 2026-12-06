@@ -60,7 +60,7 @@
 
 1.  ModOps can be shortened with `Merge=<XPath>` instead of the old long form `Type="merge" Path=<XPath>`.
 
-    === ":material-pillar: Short"
+    === ":material-pillar: Short 117"
         ```xml
         <ModOp GUID="1010372"
                Merge="Building">
@@ -68,7 +68,7 @@
         </ModOp>
         ```
 
-    === ":material-animation-outline: Legacy"
+    === ":material-animation-outline: Legacy 117 & 1800"
         ```xml
         <ModOp GUID="1010372"
                Type="merge" Path="/Values/Building">

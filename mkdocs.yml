@@ -42,13 +42,16 @@ nav:
 
 theme:
   name: material
+  custom_dir: overrides
   logo: images/logo.svg
   favicon: images/logo.png
+  icon:
+    repo: fontawesome/brands/github
   palette:
   # Palette toggle for automatic mode
   - media: "(prefers-color-scheme)"
     toggle:
-      icon: material/link
+      icon: material/white-balance-sunny
       name: Switch to light mode
 
   # Palette toggle for light mode
@@ -56,7 +59,7 @@ theme:
     scheme: default
     primary: blue grey
     toggle:
-      icon: material/toggle-switch
+      icon: material/weather-night
       name: Switch to dark mode
 
   # Palette toggle for dark mode
@@ -64,7 +67,7 @@ theme:
     scheme: slate
     primary: blue grey
     toggle:
-      icon: material/toggle-switch-off-outline
+      icon: material/monitor
       name: Switch to system preference
   features:
     - content.code.annotate
@@ -107,6 +110,9 @@ markdown_extensions:
 
 extra_css:
   - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/game-preference.js
 
 extra:
   all: '<span class="version-tag" title="Available in all supported Annos">:material-animation-outline: 117 & 1800</span>'

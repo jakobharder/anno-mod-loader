@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block header %}
+  {{ super() }}
+  <template id="game-preference-template">
+    <details class="game-preference">
+      <summary role="button" aria-label="Default game for examples" title="Default game for examples">
+        <span class="game-preference__current"></span>
+        <span class="game-preference__arrow md-icon" aria-hidden="true">{% include ".icons/material/chevron-down.svg" %}</span>
+      </summary>
+      <div class="game-preference__choices" role="group" aria-label="Default game for examples">
+        {% for game, icon in [("117", "pillar"), ("1800", "factory"), ("2070", "submarine")] %}
+          <button type="button" data-game="{{ game }}" aria-pressed="false">
+            <span class="md-icon" aria-hidden="true">{% include ".icons/material/" ~ icon ~ ".svg" %}</span>
+            <span>Anno {{ game }}</span>
+          </button>
+        {% endfor %}
+      </div>
+    </details>
+  </template>
+{% endblock %}

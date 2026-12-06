@@ -1,0 +1,6 @@
+<a href="{{ config.repo_url }}" title="{{ lang.t('source') }}" aria-label="{{ lang.t('source') }}" class="md-header__button md-icon">
+  <span aria-hidden="true">
+    {% set icon = config.theme.icon.repo or "fontawesome/brands/github" %}
+    {% include ".icons/" ~ icon ~ ".svg" %}
+  </span>
+</a>

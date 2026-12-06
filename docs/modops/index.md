@@ -38,7 +38,7 @@ The modification type can be specified in two ways:
 
     If you want to select the `Asset` node you need to use `../` as the path.
 
-    === ":material-pillar: Short"
+    === ":material-pillar: Short 117"
         ```xml
         <!-- removes Values/ child of asset 1337 -->
         <ModOp GUID="1337" Remove="" />
@@ -48,7 +48,7 @@ The modification type can be specified in two ways:
         <!-- removes asset 1337 -->
         <ModOp GUID="1337" Remove="../" />
         ```
-    === ":material-animation-outline: Legacy"
+    === ":material-animation-outline: Legacy 117 & 1800"
         ```xml
         <!-- removes Values/ child of asset 1337 -->
         <ModOp GUID="1337" Type="Remove" Path="/Values/" />
@@ -61,7 +61,7 @@ The modification type can be specified in two ways:
 
     ??? note "Short ModOps and @GUID have same path behavior."
 
-        === ":material-pillar: Short"
+        === ":material-pillar: Short 117"
             ```xml
             <ModOp GUID="1010372" Merge="Building">
               <AllowChangeVariation>1</AllowChangeVariation>
@@ -76,7 +76,7 @@ The modification type can be specified in two ways:
             </ModOp>
             ```
 
-        === ":material-animation-outline: Legacy"
+        === ":material-animation-outline: Legacy 117 & 1800"
             ```xml
             <ModOp Type="merge" GUID="1010372" Path="/Values/Building">
               <AllowChangeVariation>1</AllowChangeVariation>
