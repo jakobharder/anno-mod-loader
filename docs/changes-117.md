@@ -111,7 +111,7 @@
         <ModOp Add="/AssetList/Groups[last()]"><Group><Assets /></Group></ModOp>
         ```
 
-3.  The game loads mod activations from a text file at `<user>/Anno 117/active-profile.txt`.
+3.  The game loads mod activations from [profile files](./profiles.md#anno-117) in the user's Documents `mods/` folder.
 
 4.  New lookup helper to select properties.
 
