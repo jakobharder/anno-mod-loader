@@ -1,6 +1,6 @@
 #include "xml_operations.h"
 #include "xmlops_version.h"
-#include "xml_auto_serializer.h"
+#include "infotip_io.h"
 
 #include "pugixml.hpp"
 #include "spdlog/spdlog.h"
@@ -107,7 +107,7 @@ void apply_patch(std::shared_ptr<pugi::xml_document> doc, const fs::path& modPat
 }
 
 int command_show(const Parameters& params, std::ostream& out) {
-    auto target_doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
+    auto target_doc = modloader_tools::readTarget<ToolSerializer>(params);
     const auto xpath = "//Asset[Values/Standard/GUID='" + params.patchPath.u8string() + "']";
     if (!target_doc) throw std::runtime_error("Could not read patch target");
     const auto nodes = target_doc->select_nodes(xpath.c_str());
@@ -123,7 +123,7 @@ std::shared_ptr<pugi::xml_document> _get_prepatched(
     const Parameters& params, const std::set<std::string>& mod_ids) {
     // Dependency preparation logs at info; the main patch uses the requested verbosity.
     spdlog::set_level(spdlog::level::info);
-    auto doc = modloader_tools::readTarget<XmlAutoSerializer>(params);
+    auto doc = modloader_tools::readTarget<ToolSerializer>(params);
     if (!doc) throw std::runtime_error("Could not read patch target");
     XmlOperationIndex index;
     auto patch_game_path = fs::relative(params.patchPath, params.modPaths.front());
@@ -254,7 +254,7 @@ int command_patch(const Parameters& params, const std::string& patch_content, st
     doc = _patch(doc, params, patch_content, mod_ids);
 
     if (!params.skipOutput) {
-        XmlAutoSerializer::write(doc.get(), out, params.outputFile, true);
+        ToolSerializer::write(doc.get(), out, params.outputFile, true);
     }
 
     return 0;

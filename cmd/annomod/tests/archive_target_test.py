@@ -1,10 +1,12 @@
 """Archive-backed patch, diff and show targets preserve both engines' behavior."""
 import json
+import struct
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from rda_fixture import archive
 
 BINARY = str(Path(sys.argv.pop(1)).resolve())
@@ -103,6 +105,71 @@ class ArchiveTargets(unittest.TestCase):
         result = self.cli('show', '117', str(rda) + ':' + relative, '123')
         self.assertIn(b'<Guid>123</Guid>', result.stdout)
         self.cli('diff', '117', str(rda) + ':' + relative, patch)
+
+    def infotip1800(self, text):
+        # Independent Windows wire-format fixture, not produced by annomod.
+        def table(names):
+            data = struct.pack('<i', len(names))
+            data += b''.join(struct.pack('<H', id) for id, _ in names)
+            data += b''.join(name.encode() + b'\0' for _, name in names)
+            return data + b'\0' * (-len(data) % 8)
+
+        def attribute(id, data):
+            return struct.pack('<ii', len(data), id) + data + b'\0' * (-len(data) % 8)
+
+        data = struct.pack('<ii', 0, 2)
+        data += attribute(32769, struct.pack('<i', 123))
+        data += attribute(32770, text)
+        data += b'\0' * 16  # Close InfoTipData and the implicit Content root.
+        tags = len(data)
+        data += table([(2, 'InfoTipData')])
+        attributes = len(data)
+        data += table([(32769, 'Guid'), (32770, 'Text')])
+        return data + struct.pack('<6I', 0, 4, tags, attributes, 8, 0xfffffffd)
+
+    def test_1800_infotips_decode_windows_utf16_and_roundtrip_patched_unicode(self):
+        original = 'Größe 日本語 😀'
+        changed = 'Änderung 中文 🚢'
+        binary = self.root / 'export.bin'
+        binary.write_bytes(self.infotip1800(original.encode('utf-16-le')))
+        mod = self.root / 'mod'
+        mod.mkdir()
+        patch = mod / 'export.bin.xml'
+        patch.write_text('<ModOps><ModOp Type="replace" Path="//InfoTipData[Guid=123]/Text">'
+                         '<Text>' + changed + '</Text></ModOp></ModOps>', encoding='utf-8')
+        relative = 'data/infotips/export.bin'
+        rda = self.root / 'infotips1800.rda'
+        archive(rda, {relative: binary.read_bytes()}, 7)
+        for target in (str(binary), str(rda) + ':' + relative):
+            with self.subTest(target=target):
+                xml = self.root / 'patched.xml'
+                self.cli('patch', '1800', target, patch, '-m', mod, '-o', xml)
+                self.assertEqual(ET.parse(xml).findtext('.//InfoTipData/Text'), changed)
+                output = self.root / 'output/export.bin'
+                output.parent.mkdir(exist_ok=True)
+                self.cli('patch', '1800', target, patch, '-m', mod, '-o', output)
+                # The payload must use two-byte UTF-16LE units, including surrogate pairs.
+                self.assertIn(changed.encode('utf-16-le'), output.read_bytes())
+                patch.write_text('<ModOps/>')
+                self.cli('patch', '1800', output, patch, '-m', mod, '-o', xml)
+                self.assertEqual(ET.parse(xml).findtext('.//InfoTipData/Text'), changed)
+                self.cli('patch', '1800', output, patch, '-m', mod, '-o', binary)
+                self.assertEqual(binary.read_bytes(), output.read_bytes())
+                binary.write_bytes(self.infotip1800(original.encode('utf-16-le')))
+                patch.write_text('<ModOps><ModOp Type="replace" Path="//InfoTipData[Guid=123]/Text">'
+                                 '<Text>' + changed + '</Text></ModOp></ModOps>', encoding='utf-8')
+
+    def test_1800_infotips_reject_malformed_utf16_before_writing(self):
+        binary = self.root / 'export.bin'
+        patch = self.root / 'export.bin.xml'
+        patch.write_text('<ModOps/>')
+        output = self.root / 'keep.xml'
+        for data in (b'a', b'\x00\xd8', b'\x00\xdc'):
+            with self.subTest(data=data):
+                binary.write_bytes(self.infotip1800(data))
+                output.write_text('keep')
+                self.cli('patch', '1800', binary, patch, '-o', output, ok=False)
+                self.assertEqual(output.read_text(), 'keep')
 
     def test_fc_member_uses_its_logical_extension(self):
         fixture = Path(__file__).parent / 'data/legacy.fc'
