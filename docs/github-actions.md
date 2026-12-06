@@ -14,6 +14,23 @@ Save workflows under `.github/workflows/` in your mod repository.
 The action runs `annomod check` to check `modinfo.json`, GUID registrations and [other common issues](./annomod.md#rules).
 Errors fail the build.
 
+By default, the action builds and packages mods from this structure:
+
+```shell title="mod repository structure"
+├─ mods/                         # normal mods → {name}-{version}.zip
+│  └─ <mod name>/
+│     ├─ modinfo.json
+│     └─ README.md               # version notes, e.g. ## 1.2.3
+├─ shared/                       # shared mods → {id}.zip
+│  └─ <shared mod name>/
+│     ├─ modinfo.json
+│     └─ README.md               # version notes, e.g. ## 1.2.3
+└─ sub/                          # bundled components, not built separately
+```
+
+If neither `mods/` nor `shared/` exists, the action uses `**/modinfo.json` and treats
+all matches as normal mods. Empty groups are skipped.
+
 ```yaml title="build.yml"
 name: Build mods
 on:
@@ -28,10 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jakobharder/anno-mod-build@v1
-        with:
-          mods: "mods/**/modinfo.json"
-          shared: "shared/**/modinfo.json"
-          package: ${{ github.ref_type == 'tag' }}
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
         with:
@@ -40,14 +53,22 @@ jobs:
           if-no-files-found: error
 ```
 
-Set `mods` and `shared` to folders, metadata files or globs; omit unused inputs.
-Keep bundled components outside these selections.
-Tag builds create ZIPs in `out/`.
+Packages are written to `out/`. Tag builds save them as workflow artifacts.
 
-!!! note "Version Notes Required for Packaging"
-    Each mod needs a nonempty `README.md` section matching its `Version`, e.g. `## 1.2.3`.
+??? info "anno-mod-build Parameters"
+    Override defaults with `with:` on the build action.
+    Setting `mods` or `shared` disables automatic discovery; only the supplied
+    selections are built. Keep bundled components outside these selections.
 
-See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for all inputs and CLI version pinning.
+    | Parameter | Default | Purpose |
+    | --- | --- | --- |
+    | `mods` | Auto-discovered | Normal-mod folders, metadata files or globs. |
+    | `shared` | Auto-discovered | Shared-mod folders, metadata files or globs. |
+    | `package` | `true` | Create ZIPs; set to `false` to build without packaging or requiring version notes. |
+    | `output` | `out` | Output directory for built mods and ZIPs. |
+    | `version` | Pinned CLI version | Override the Annomod CLI version with an exact release. |
+
+    See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for version pinning and details.
 
 ## Upload to mod.io
 
@@ -75,9 +96,7 @@ permissions:
 jobs:
   upload:
     runs-on: ubuntu-latest
-    concurrency:
-      group: modio-${{ github.event.release.id }}
-      cancel-in-progress: false
+    concurrency: modio-${{ github.event.release.id }}
     steps:
       - uses: jakobharder/anno-modio-upload@v1
         with:
