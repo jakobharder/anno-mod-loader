@@ -1,4 +1,4 @@
-# Mod Loading order
+# Mod Loading Order
 
 ## Two Phases
 
@@ -81,3 +81,14 @@ Circular dependencies result in undefined order.
       ]
     }
     ```
+
+## Anno 2070
+
+{{a2070}}
+
+Packages load alphabetically by folder name, independently of `ModID`.
+For each resource, XML patches apply to the result of earlier packages;
+a complete file replacement overwrites that result.
+
+There are no dependency phases or late phase. Non-empty `Dependencies`,
+`ModDependencies` or `LoadAfterIds` declarations stop the loader with an error.

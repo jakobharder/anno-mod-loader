@@ -2,7 +2,7 @@
 
 ## Basic File Structure
 
-{{a1171800}}
+{{all}}
 
 === ":material-pillar: 117"
     ```shell title="basic mod file structure" hl_lines="11"
@@ -35,13 +35,26 @@
     └─ README.md
     ```
 
-!!! warning "Anno 117 and Anno 1800 (mod.io only) won't load mods without a modinfo file."
+=== ":material-submarine: 2070"
+    ```shell title="basic mod file structure" hl_lines="5"
+    ├─ data/
+    │  └─ config/game/
+    │     └─ assets.xml              # asset XML patches
+    ├─ addondata/                    # expansion resources, when needed
+    ├─ modinfo.json                  # mod id, version, ...
+    └─ README.md
+    ```
+
+    Files under `data/` and `addondata/` use the original game paths.
+    XML rooted at `<ModOps>` patches the resource; other files replace it entirely.
+    Nested mods and collection folders are unsupported; install each package directly in `mods/`.
+
+!!! warning "Anno 117, Anno 2070 and Anno 1800 mod.io mods require modinfo.json."
     A `modinfo.json` file is required in the top-level folder of your mod.
     Description, images and all other content files are optional.
 
 !!! tip "Use a unique folder name"
     Generic folder names like `modgraphics/` are prone to collisions with other mods. Name your folder after your mod, e.g. `data/<your-mod-id>/`.
-    The mod loader warns about a `modgraphics/` folder in the mod root, in `data/` or in `data/<name>/`.
 
 File | Description
 --- | ---
@@ -49,6 +62,9 @@ File | Description
 `logo.jpg` | Small 16:9 image. Used in Anno 1800 mod activation list.
 `modinfo.json` | ModID, version, dependencies and other infos.
 `README.md` | Mod description.
+
+See [in-game localization](./changes-117.md#localization) for language files and text IDs
+in Anno 117 and 1800.
 
 ??? tip "Templates in Visual Studio Code"
     Use a template to create the basic mod file structure with empty files.

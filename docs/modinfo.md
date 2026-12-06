@@ -2,7 +2,7 @@
 
 A `modinfo.json` file is required in the top-level folder of your mod.
 
-!!! warning "Anno 117 mods and Anno 1800 mod.io mods won't load without a modinfo file."
+!!! warning "Anno 117, Anno 2070 and Anno 1800 mod.io mods won't load without a modinfo file."
 
 ??? tip "Auto-completion and Template in Visual Studio Code"
     Use [Anno Modding Tools](https://anno-mods.github.io/vscode-anno/) to get template, auto-completion and tooltips for `modinfo.json` files.
@@ -13,24 +13,47 @@ A `modinfo.json` file is required in the top-level folder of your mod.
 
 ## Mandatory Fields
 
-{{a1171800}}
+{{all}}
 
 Mandatory fields are used by the modloader to correctly identify mods. Missing or wrong entries result in errors in the `mod-loader.log`.
 
-!!! warning "Anno 117 won't load mods without the correct game version."
+=== ":material-pillar: 117"
+    ```json title="modinfo.json"
+    {
+        "Anno": 8,
+        "Version": "1.0.0",
+        "ModID": "first-mod-jakob"
+    }
+    ```
 
-```json title="modinfo.jsonc"
-{
-    "Anno": 8,
-    "Version": "1.0.0",
-    "ModID": "first-mod-jakob"
-    // ..
-}
-```
+=== ":material-factory: 1800"
+    ```json title="modinfo.json"
+    {
+        "Anno": 7,
+        "Version": "1.0.0",
+        "ModID": "first-mod-jakob"
+    }
+    ```
+
+=== ":material-submarine: 2070"
+    ```json title="modinfo.json"
+    {
+        "Anno": 5,
+        "Version": "1.0.0",
+        "ModID": "first-mod-jakob"
+    }
+    ```
+
+    The runtime requires valid JSON without comments, integer `Anno: 5`, a non-empty
+    `ModID` and a three-part numeric `Version`. Invalid packages are skipped and logged.
+    Conditions and log labels use `ModID`, independent of the folder name.
+
+    [Annomod builds](./annomod.md#build-and-deploy-mods) also accept `Anno: 2070`
+    in source metadata, name the package folder after `ModID`, and write runtime metadata with `Anno: 5`.
 
 Field | Description
 --- | ---
-`Anno` | `8` for Anno 117.<br/>`7` for Anno 1800 (optional but recommended for better tool support).
+`Anno` | `8` for Anno 117; `5` for Anno 2070.<br/>`7` for Anno 1800 (optional but recommended for better tool support).
 `Version` | Version with three numbers: `MAJOR.Minor.patch`.<br/><br/>`MAJOR`: increase when a new game is recommended. Use `0` if you don't guarantee not breaking save games.<br/>`Minor`: increase for feature additions.<br/>`patch`: bugfixes only.
 `ModID` | Unique identifier of the mod.<br/>Use dashes and append the creator, e.g. `modname-creatorname`.<br/><br/>1800 only: the folder name is used if a mod has no `ModID` or `modinfo.json`.
 
@@ -65,6 +88,8 @@ Field | Description
 [^difficulty]: The mod loader prints an error if the entry is missing or wrong.
 
 ## Dependencies
+
+For Anno 2070, see [alphabetical loading and dependency limitations](./loading-order.md#anno-2070).
 
 {{a1171800}}
 
