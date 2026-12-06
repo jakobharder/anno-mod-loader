@@ -38,22 +38,23 @@ on:
     tags: ["*"]
   pull_request:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: jakobharder/anno-mod-build@v1
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v3
         if: github.ref_type == 'tag'
         with:
-          name: mod-packages
-          path: out/*.zip
-          if-no-files-found: error
+          draft: true
+          files: out/*.zip
+          fail_on_unmatched_files: true
 ```
 
-Packages are written to `out/`. Tag builds save them as workflow artifacts.
+Tag builds create a draft GitHub release with the ZIPs from `out/` attached.
+Review and publish the draft to trigger the mod.io upload below.
 
 ??? info "anno-mod-build Parameters"
     Override defaults with `with:` on the build action.
