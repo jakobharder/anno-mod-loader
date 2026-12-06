@@ -99,7 +99,7 @@ Look up and select the XML node you want to edit with XPath using the `Path` att
 <ModOp Path="/Templates/Group[Name='Objects']/Template">
 ```
 
-!!! info "XPath can be quite powerful. Checkout the [XPath Cheatsheet](https://devhints.io/xpath) to learn more."
+See the [XPath Cheat Sheet](./xpath.md) for supported syntax and loader extensions.
 
 ## Lookup Helper
 

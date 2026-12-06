@@ -223,7 +223,7 @@ Available operators: `+`, `-`, `*`, `div`, `mod`.
 
 Available calculation related XPath functions: `number()`, `count()`, `position()`, `round()`.
 
-!!! info "Checkout the [XPath Cheatsheet](https://devhints.io/xpath) to learn more about XPath."
+See the [XPath Cheat Sheet](./xpath.md) for supported functions and operators.
 
 ## Insert Options
 
