@@ -141,7 +141,7 @@ class RdaCommands(unittest.TestCase):
         ])
         self.assertEqual((self.root/'out/DATA/a.txt').read_bytes(), b'new')
         result = self.call('extract', self.root/'out', '-o', self.root/'copy')
-        self.assertEqual(result.stdout, b'Extraction finished.\n')
+        self.assertEqual(result.stdout.decode().splitlines(), ['Extraction finished.'])
         result = self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
         self.assertNotIn(b'Extraction finished.', result.stdout)
 
