@@ -16,7 +16,10 @@ Errors fail the build.
 
 ```yaml title="build.yml"
 name: Build mods
-on: [push, pull_request]
+on:
+  push:
+    tags: ["*"]
+  pull_request:
 permissions:
   contents: read
 jobs:
