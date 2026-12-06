@@ -16,7 +16,8 @@ graph LR
 
 {{a1171800}}
 
-Within a phase mods are ordered by their `LoadAfter` entry.
+Within a phase mods are ordered by `Dependencies.LoadAfter` (117) or `LoadAfterIds` (1800).
+Declaring a required dependency alone does not set its loading order.
 
 Mods specified in `LoadAfter` in `modinfo.json` are loaded before.
 Circular dependencies result in undefined order.
@@ -64,7 +65,7 @@ Circular dependencies result in undefined order.
     {
       "ModID": "post-b",
       "Dependencies": {
-        "LoadAfterIds": [
+        "LoadAfter": [
           "*",
           "post-a"
         ]
