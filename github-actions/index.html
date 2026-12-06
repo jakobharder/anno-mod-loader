@@ -1490,7 +1490,7 @@ Errors fail the build.</p>
 <p>If neither <code>mods/</code> nor <code>shared/</code> exists, the action uses <code>**/modinfo.json</code> and treats
 all matches as normal mods. Empty groups are skipped.</p>
 <p>The action selects outermost mods for packaging. Subfolders containing
-<code>modinfo.json</code> are copied in full into their parent's ZIP, without separate
+<code>modinfo.json</code> or <code>modinfo.jsonc</code> are copied in full into their parent's ZIP, without separate
 packages or version notes. Parent build rules are unchanged.</p>
 <div class="highlight"><span class="filename">build.yml</span><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Build mods</span>
 <span class="nt">on</span><span class="p">:</span>
