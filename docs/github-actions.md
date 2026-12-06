@@ -6,27 +6,13 @@ render_macros: false
 
 <span class="version-tag" title="Available in Anno 117 and 1800">:material-animation-outline: 117 & 1800</span>
 
-Build mods in GitHub and upload release packages to mod.io.
+Build and package mods with GitHub Actions, then upload releases to mod.io.
 Save workflows under `.github/workflows/` in your mod repository.
-
-For mod.io uploads, set `ModioResourceId` in each mod's `modinfo.json` to its existing
-mod.io listing ID:
-
-```json title="modinfo.json (excerpt)"
-{
-  "ModioResourceId": 123456,
-  "Version": "1.2.3"
-}
-```
-
-Packages without `ModioResourceId` are skipped.
 
 ## Build and Package
 
-Builds check mod metadata and GUID range registrations, including `CreatorName`,
-personal-use GUIDs and declared reservations, as described in [`annomod check`](./annomod.md#check-mods).
-Errors fail the build. These checks need no game data; patch execution checks require
-running `annomod check` separately with `--rda`.
+The action runs `annomod check` to check `modinfo.json`, GUID registrations and [other common issues](./annomod.md#rules).
+Errors fail the build.
 
 ```yaml title="build.yml"
 name: Build mods
@@ -51,19 +37,30 @@ jobs:
           if-no-files-found: error
 ```
 
-Set `mods` and `shared` to your mod folders, metadata files or globs; omit either
-if unused. Normal packages use `{name}-{version}.zip`; shared packages use `{id}.zip`.
+Set `mods` and `shared` to folders, metadata files or globs; omit unused inputs.
 Keep bundled components outside these selections.
+Tag builds create ZIPs in `out/`.
 
-Tag builds create ZIPs and require a nonempty `README.md` chapter matching each
-mod's `Version`, e.g. `## 1.2.3`. Other builds validate and build without packaging.
-The action installs a pinned [Annomod CLI](https://github.com/jakobharder/anno-mod-loader/releases); `output` defaults to `out`.
-See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for all inputs and version pinning.
+!!! note "Version Notes Required for Packaging"
+    Each mod needs a nonempty `README.md` section matching its `Version`, e.g. `## 1.2.3`.
+
+See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for all inputs and CLI version pinning.
 
 ## Upload to mod.io
 
-Attach the package ZIPs to a GitHub release. Build artifacts alone are not release assets.
-Create a repository secret `MODIO_TOKEN` containing a mod.io OAuth token with write permission.
+Set `ModioResourceId` in each mod's `modinfo.json` to its existing mod.io listing ID.
+Packages without it are skipped.
+
+```json title="modinfo.json (excerpt)"
+{
+  "ModioResourceId": 123456,
+  "Version": "1.2.3"
+}
+```
+
+Create a repository secret `MODIO_TOKEN` with a mod.io OAuth token that has write permission.
+
+The upload action reads ZIPs attached to the GitHub release.
 
 ```yaml title="modio.yml"
 name: Upload to mod.io
@@ -84,11 +81,14 @@ jobs:
           modio-token: ${{ secrets.MODIO_TOKEN }}
 ```
 
-Publishing a stable release or promoting a prerelease uploads its existing ZIPs;
+Publishing a stable release or promoting a prerelease uploads its ZIP assets;
 drafts and prereleases are skipped.
-The packaged `Version` selects the mod version; its README version notes supply
-the changelog, falling back to the GitHub release body.
 
-Retries skip identical existing versions and fail if the same version has different bytes.
-Successful uploads are marked active. See [anno-modio-upload](https://github.com/jakobharder/anno-modio-upload)
-for limits and all inputs.
+??? info "Versions and Retries"
+    The packaged `Version` sets the mod version. README version notes provide the
+    changelog, falling back to the GitHub release body.
+
+    Retries skip identical versions and fail if the same version has different bytes.
+    Successful uploads are marked active.
+
+See [anno-modio-upload](https://github.com/jakobharder/anno-modio-upload) for all inputs and limits.
