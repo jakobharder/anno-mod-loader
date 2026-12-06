@@ -31,6 +31,10 @@ By default, the action builds and packages mods from this structure:
 If neither `mods/` nor `shared/` exists, the action uses `**/modinfo.json` and treats
 all matches as normal mods. Empty groups are skipped.
 
+Nested mods are included in their parent's ZIP, without separate packages or
+version notes. Nested folders are copied unchanged; conversions only run for the
+parent. See [build conversions](./annomod.md#conversions).
+
 ```yaml title="build.yml"
 name: Build mods
 on:

@@ -79,9 +79,19 @@ def verify_executables(directory, version):
         png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>2I5B', 4, 4, 8, 6, 0, 0, 0))
         png += chunk(b'IDAT', zlib.compress((b'\0' + b'\xff\x80\x40\xff' * 4) * 4)) + chunk(b'IEND', b'')
         (mod / 'texture_diff.png').write_bytes(png)
+        nested = mod / 'finished-child'
+        (nested / 'data').mkdir(parents=True)
+        nested_info = json.dumps({'Anno': 7, 'ModID': 'finished_child', 'Version': '1.0.0',
+            'Category': {'English': 'Test'}, 'ModName': {'English': 'Finished Child'}}).encode()
+        (nested / 'modinfo.json').write_bytes(nested_info)
+        (nested / 'data/payload.bin').write_bytes(b'finished nested payload\x00\r\n')
         subprocess.run([str(binary), 'build', str(mod), '--output', str(root / 'out'), '--package', '{id}.zip'], check=True)
         if not list((root / 'out').rglob('*.rdm')) or not list((root / 'out').rglob('*.dds')):
             raise ValueError('Extracted bundle failed native model/texture build smoke test')
+        built_child = root / 'out/[Test] Bundle Smoke/finished-child'
+        if ((built_child / 'modinfo.json').read_bytes() != nested_info or
+                (built_child / 'data/payload.bin').read_bytes() != (nested / 'data/payload.bin').read_bytes()):
+            raise ValueError('Extracted bundle failed nested mod copying smoke test')
         with zipfile.ZipFile(root / 'out/bundle_smoke.zip') as archive:
             expected = {path.relative_to(root / 'out').as_posix(): path.read_bytes()
                         for path in (root / 'out/[Test] Bundle Smoke').rglob('*') if path.is_file()}

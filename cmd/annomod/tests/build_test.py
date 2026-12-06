@@ -114,16 +114,82 @@ class BuildTests(unittest.TestCase):
                   'data/model.rdm': b'model bytes', 'data/maps/model_0.dds': b'texture bytes'}
         for name, content in wanted.items():
             self.write(name, content)
-        self.write('draft.txt', 'unselected')
+        self.write('draft.txt', 'preserved')
         self.build()
         for name, content in wanted.items():
             self.assertEqual((self.target / name).read_bytes(), content)
             self.assertEqual((self.source / name).read_bytes(), content)
-        self.assertFalse((self.target / 'draft.txt').exists())
+        self.assertEqual((self.target / 'draft.txt').read_text(), 'preserved')
         deployed = self.built_metadata()
         self.assertEqual(deployed['Description']['English'], 'file::README.md')
         self.assertEqual(deployed['ModName']['German'], 'Example')
         self.assertEqual((self.source / 'modinfo.json').read_bytes(), original)
+
+    def test_default_build_packages_finished_nested_tree_once_and_keeps_folder_names(self):
+        self.mod()
+        parent = json.loads((self.source / 'modinfo.json').read_text())
+        parent.pop('converter')
+        self.write('modinfo.json', json.dumps(parent))
+        child = self.source / 'nested-folder'
+        grandchild = child / 'another-folder'
+        for root, modid in ((child, 'different-child-id'), (grandchild, 'grandchild-id')):
+            self.mod(source=root, ModID=modid, ModName={'English': modid})
+            metadata = json.loads((root / 'modinfo.json').read_text())
+            metadata.pop('converter')
+            self.write('modinfo.json', json.dumps(metadata), root)
+            (root / 'README.md').unlink()  # Nested mods need no separate release notes.
+        files = {'logo.png': b'logo', 'LICENSE.txt': b'license', 'extra/resource.bin': b'\x00\xff\r\n',
+                 'nested-folder/data/config/test.xml': b'<ModOps/>',
+                 'nested-folder/data/maps/finished.dds': b'finished DDS',
+                 'nested-folder/another-folder/arbitrary/resource.dat': b'nested payload'}
+        for name, content in files.items():
+            self.write(name, content)
+        for name in ('.git/config', '.modcache/stale', '.vanilla/secret.txt', 'out/old.zip', 'tests/input.txt'):
+            self.write(name, b'excluded')
+        result = self.run_cli('build', '**/modinfo.json', '--output', self.output, '--package', '{id}.zip')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([p.name for p in self.output.glob('*.zip')], ['example.zip'])
+        self.assertEqual(self.built_metadata(self.target / 'nested-folder')['ModID'], 'different-child-id')
+        for name, content in files.items():
+            self.assertEqual((self.target / name).read_bytes(), content)
+        with zipfile.ZipFile(self.output / 'example.zip') as archive:
+            for name, content in files.items():
+                self.assertEqual(archive.read('[Test] Example/' + name), content)
+            self.assertFalse(any('excluded' == archive.read(name).decode(errors='replace') for name in archive.namelist()))
+        self.assertIn('no update required', self.build('--package', '{id}.zip').stdout)
+        self.write('nested-folder/extra.txt', 'updated')
+        self.build('--package', '{id}.zip')
+        self.assertEqual((self.target / 'nested-folder/extra.txt').read_text(), 'updated')
+
+    def test_default_nested_mods_coexist_with_declared_bundles(self):
+        self.mod(Development={'Bundle': ['../external', './declared-child']})
+        parent = json.loads((self.source / 'modinfo.json').read_text())
+        parent.pop('converter')
+        self.write('modinfo.json', json.dumps(parent))
+        for source, modid in ((self.root / 'external', 'external-id'),
+                              (self.source / 'declared-child', 'declared-id'),
+                              (self.source / 'kept-name', 'nested-id')):
+            self.mod(source=source, ModID=modid)
+            self.write('data/payload.txt', modid, source)
+        self.build()
+        for folder, modid in (('external-id', 'external-id'), ('declared-child', 'declared-id'), ('kept-name', 'nested-id')):
+            self.assertEqual((self.target / folder / 'data/payload.txt').read_text(), modid)
+        for folder in ('declared-child', 'kept-name'):
+            self.assertEqual((self.target / folder / 'modinfo.json').read_bytes(),
+                             (self.source / folder / 'modinfo.json').read_bytes())
+
+    def test_default_117_tree_includes_jsonc_nested_mods(self):
+        for root, modid in ((self.source, 'example'), (self.source / 'nested', 'child')):
+            self.mod(source=root, Anno=8, ModID=modid)
+            metadata = json.loads((root / 'modinfo.json').read_text())
+            metadata.pop('converter')
+            self.write('modinfo.jsonc', '// Source metadata\n' + json.dumps(metadata), root)
+            (root / 'modinfo.json').unlink()
+            self.write('data/base/config/gui/texts_english.xml', '<ModOps/>', root)
+        self.build('--package', '{id}.zip')
+        self.assertEqual((self.target / 'nested/modinfo.jsonc').read_bytes(), (self.source / 'nested/modinfo.jsonc').read_bytes())
+        self.assertFalse((self.target / 'nested/modinfo.json').exists())
+        self.assertEqual((self.target / 'nested/data/base/config/gui/texts_english.xml').read_text(), '<ModOps/>')
 
     def test_missing_readme_or_version_chapter_fails_before_publication(self):
         self.mod()
