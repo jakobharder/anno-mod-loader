@@ -2,7 +2,7 @@
 
 ## Basic File Structure
 
-{{all}}
+{{a1171800}}
 
 === ":material-pillar: 117"
     ```shell title="basic mod file structure" hl_lines="11"
@@ -57,7 +57,7 @@ File | Description
 
 ## Nested Mods
 
-{{all}}
+{{a1171800}}
 
 Mods can contain mods.
 
@@ -95,7 +95,7 @@ They are always enabled or disabled together with their parent mod.
 
 ## Shared Mods
 
-{{all}}
+{{a1171800}}
 
 Mods can share nested mods.
 Only one version of it is loaded.
@@ -129,7 +129,7 @@ This is useful to duplicate islands under a different path for example.
 
 ## Mod Collections
 
-{{all}}
+{{a1171800}}
 
 You can distribute and use multiple mods in one folder.
 

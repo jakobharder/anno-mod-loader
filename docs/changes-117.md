@@ -28,7 +28,7 @@
 
 4.  The mod folders for manual installation are:
 
-    - `<user>/Anno 117/mods/`
+    - `<user documents>/Anno 117 - Pax Romana/mods/`
     - `<install>/Anno 117/mods/`
 
 ??? tip "Templates in Visual Studio Code"
@@ -60,7 +60,7 @@
 
 1.  ModOps can be shortened with `Merge=<XPath>` instead of the old long form `Type="merge" Path=<XPath>`.
 
-    === ":material-pillar: Short 117"
+    === ":material-pillar: Short 117 & :material-submarine: 2070"
         ```xml
         <ModOp GUID="1010372"
                Merge="Building">
@@ -68,7 +68,7 @@
         </ModOp>
         ```
 
-    === ":material-animation-outline: Legacy 117 & 1800"
+    === ":material-animation-outline: Legacy 117, 1800 & 2070"
         ```xml
         <ModOp GUID="1010372"
                Type="merge" Path="/Values/Building">
@@ -115,7 +115,7 @@
 
 4.  New lookup helper to select properties.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp Property="ModuleOwner"
                Merge=".[FarmType='PlantFarm']">
@@ -124,10 +124,10 @@
           </ModuleOwner>
         </ModOp>
         ```
-    === ":material-animation-outline: 117 & 1800"
+    === ":material-animation-outline: 117, 1800 & 2070"
         ```xml
         <ModOp Type="merge"
-               Path="//ModuleOwner/[FarmType='PlantFarm']">
+               Path="//ModuleOwner[FarmType='PlantFarm']">
           <ModuleOwner>
             <ModuleBuildRadius>20</ModuleBuildRadius>
           </ModuleOwner>
@@ -157,7 +157,7 @@
 
 8. Repeat until `Condition` doesn't match anymore with setting `MaxRepeat`.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <Group Condition="@123/List/Item" MaxRepeat="10">
           <!-- .. -->
@@ -166,7 +166,7 @@
 
 7.  `<ModValue Insert/>` and `<ModOp Content/>` fully support XPath 1.0 functions.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <ModOp Property="Maintenance" Merge="Workforce">
           <Workforce><ModValue
@@ -176,7 +176,7 @@
 
 8.  Evaluate mod IDs with XPath operators like `and` and `or`.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml
         <Group Condition="#mod-a or #mod-b">
           <!-- .. -->
@@ -233,7 +233,7 @@ E.g. matching LineID of a building name with the GUID of the building asset.
 
 === ":material-factory: 1800"
     ```xml
-    <ModOp Add="/TextExport/Texts[1]">
+    <ModOp Type="add" Path="/TextExport/Texts[1]">
       <Text>
         <Text>Happy Modding</Text>
         <GUID>2001000000</GUID>

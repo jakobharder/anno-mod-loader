@@ -2,7 +2,7 @@
 
 ## Two Phases
 
-{{all}}
+{{a1171800}}
 
 Mods are loaded depending on their [ModInfo](./modinfo.md#dependencies) in two phases.
 
@@ -14,7 +14,7 @@ graph LR
 
 ## Load After Dependency
 
-{{all}}
+{{a1171800}}
 
 Within a phase mods are ordered by their `LoadAfter` entry.
 
@@ -54,7 +54,7 @@ Circular dependencies result in undefined order.
 
 ## Late Phase
 
-{{all}}
+{{a1171800}}
 
 ??? info "Only late phase mods can depend on other late phase mods."
     A mod without a `*` cannot load after a mod with a `*`.

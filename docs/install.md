@@ -2,7 +2,7 @@
 
 ## Mod Folders
 
-{{all}}
+{{a1171800}}
 
 Place a mod in one of the following locations to use it.
 
@@ -15,7 +15,7 @@ Place a mod in one of the following locations to use it.
 
 ## Collection Folders
 
-{{all}}
+{{a1171800}}
 
 ```yaml
 - mods/

@@ -6,7 +6,7 @@
 
 A normal `Merge` updates individual elements (i.e. `Item`) by order of occurrence.
 
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp Type="merge" GUID="100780" Path="/Values/Maintenance">
       <Maintenances>
@@ -65,12 +65,12 @@ A normal `Merge` updates individual elements (i.e. `Item`) by order of occurrenc
 
 ## ModItem Merge
 
-{{a117}}
+{{a1172070}}
 
 `<ModItem Merge="Attribute">` merges items out of order, or adds them when there's no match.
 The item is merged with the first item that matches the attribute in `Merge`.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml hl_lines="2"
     <ModOp GUID="114365" Merge="Product/ProductionRegions">
       <ModItem Merge="RegionType">
@@ -78,7 +78,7 @@ The item is merged with the first item that matches the attribute in `Merge`.
       </ModItem>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml hl_lines="2"
     <ModOp Type="add" GUID="114365"
       Condition="!/Values/Product/ProductionRegions[Item/RegionType='Moderate']"
@@ -93,7 +93,7 @@ The item is merged with the first item that matches the attribute in `Merge`.
     The merge selecting attribute can be replaced as well.
     Use `<ModItem Merge="Attribute='Value'">` to select the item.
 
-    === ":material-pillar: 117"
+    === ":material-pillar: 117 & :material-submarine: 2070"
         ```xml hl_lines="3"
         <ModOp GUID="100780" Merge="Maintenance">
           <Maintenances>
@@ -143,14 +143,14 @@ The item is merged with the first item that matches the attribute in `Merge`.
 
 ### Append Behavior
 
-{{a117}}
+{{a1172070}}
 
 By default, missing items are added to the end of the item list.
 You can change that by defining a `Append` or `Prepend` path.
 
 The default is `Append='last()'`.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml hl_lines="2"
     <ModOp GUID="502017" Merge="ProductList/List">
       <ModItem Merge="Product" Append="Product='1010200'">
@@ -159,7 +159,7 @@ The default is `Append='last()'`.
     </ModOp>
     ```
 
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml
     <ModOp Type="addNextSibling" GUID="502017"
       Condition="!~/Values/ProductList/List/Item[Product='1500010836']"
@@ -172,11 +172,11 @@ The default is `Append='last()'`.
 
 ## Insert with Wrapper
 
-{{a117}}
+{{a1172070}}
 
 With `ModValue` in combination `ModItem` + `ModValueContent` you can construct lists with automatic duplicate handling.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml hl_lines="5 6 7"
     <!-- .. -->
     <ItemEffectTargetPool>
@@ -192,13 +192,13 @@ With `ModValue` in combination `ModItem` + `ModValueContent` you can construct l
 
 ### SkipParent
 
-{{a117}}
+{{a1172070}}
 
 Use `SkipParent` if you need to exclude the top-level parent, because you have items with multiple elements.
 
 `SkipParent` also works with `ModOpContent`.
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml hl_lines="6"
     <!-- .. -->
     <ItemEffectTargetPool>

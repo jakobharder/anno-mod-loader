@@ -13,7 +13,7 @@ A `modinfo.json` file is required in the top-level folder of your mod.
 
 ## Mandatory Fields
 
-{{all}}
+{{a1171800}}
 
 Mandatory fields are used by the modloader to correctly identify mods. Missing or wrong entries result in errors in the `mod-loader.log`.
 
@@ -66,7 +66,7 @@ Field | Description
 
 ## Dependencies
 
-{{all}}
+{{a1171800}}
 
 === ":material-pillar: 117"
     ```json title="modinfo.jsonc"
@@ -112,7 +112,7 @@ Field | Description
 
 ## Development Info
 
-{{all}}
+{{a1171800}}
 
 Infos used by Visual Studio Code plugin [Anno Modding Tools](https://anno-mods.github.io/vscode-anno/).
 
@@ -158,7 +158,7 @@ These don't depend on the game version, but tool version.
 
 ## Localized Info
 
-{{all}}
+{{a1171800}}
 
 Use language-keyed objects for `Category`, `ModName`, and `Description`:
 

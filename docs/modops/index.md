@@ -1,5 +1,7 @@
 # Get Started with ModOps
 
+The game labels indicate XML syntax support. Asset GUIDs and property names depend on the game.
+
 ## ModOps
 
 A `ModOp` is a single patch operation that is done when the game loads its game data.
@@ -20,25 +22,25 @@ The `Path` defines the target node or nodes of the operation.
 
 The modification type can be specified in two ways:
 
-- Short: type as path attribute `<type>="<path>"` {{a117}}
+- Short: type as path attribute `<type>="<path>"` {{a1172070}}
 - Legacy: extra type attribute `Type="<type>" Path="<path>"` {{all}}
 
-=== ":material-pillar: Short 117"
+=== ":material-pillar: Short 117 & :material-submarine: 2070"
     ```xml
     <!-- remove Standard/Name of asset 1337 -->
     <ModOp GUID="1337" Remove="Standard/Name" />
     ```
-=== ":material-animation-outline: Legacy 117 & 1800"
+=== ":material-animation-outline: Legacy 117, 1800 & 2070"
     ```xml
     <!-- remove Standard/Name of asset 1337 -->
     <ModOp GUID="1337" Type="Remove" Path="/Values/Standard/Name" />
     ```
 
-??? warning "Short ModOps skip the `/Values/` part of the path. {{a117}}"
+??? warning "Short ModOps skip the `/Values/` part of the path. {{a1172070}}"
 
     If you want to select the `Asset` node you need to use `../` as the path.
 
-    === ":material-pillar: Short 117"
+    === ":material-pillar: Short 117 & :material-submarine: 2070"
         ```xml
         <!-- removes Values/ child of asset 1337 -->
         <ModOp GUID="1337" Remove="" />
@@ -48,7 +50,7 @@ The modification type can be specified in two ways:
         <!-- removes asset 1337 -->
         <ModOp GUID="1337" Remove="../" />
         ```
-    === ":material-animation-outline: Legacy 117 & 1800"
+    === ":material-animation-outline: Legacy 117, 1800 & 2070"
         ```xml
         <!-- removes Values/ child of asset 1337 -->
         <ModOp GUID="1337" Type="Remove" Path="/Values/" />
@@ -61,7 +63,7 @@ The modification type can be specified in two ways:
 
     ??? note "Short ModOps and @GUID have same path behavior."
 
-        === ":material-pillar: Short 117"
+        === ":material-pillar: Short 117 & :material-submarine: 2070"
             ```xml
             <ModOp GUID="1010372" Merge="Building">
               <AllowChangeVariation>1</AllowChangeVariation>
@@ -76,7 +78,7 @@ The modification type can be specified in two ways:
             </ModOp>
             ```
 
-        === ":material-animation-outline: Legacy 117 & 1800"
+        === ":material-animation-outline: Legacy 117, 1800 & 2070"
             ```xml
             <ModOp Type="merge" GUID="1010372" Path="/Values/Building">
               <AllowChangeVariation>1</AllowChangeVariation>
@@ -96,7 +98,7 @@ The modification type can be specified in two ways:
 Look up and select the XML node you want to edit with XPath using the `Path` attribute.
 
 ```xml
-<ModOp Path="/Templates/Group[Name='Objects']/Template">
+<ModOp Type="merge" Path="/Templates/Group[Name='Objects']/Template" />
 ```
 
 See the [XPath Cheat Sheet](./xpath.md) for supported syntax and loader extensions.
@@ -110,22 +112,22 @@ For the assets file, you can also use the `GUID` attribute for example.
 
 ```xml
 <!-- standard XPath way -->
-<ModOp Path="//Asset[Values/Standard/GUID='1137']/Values/Standard/Name">
+<ModOp Type="merge" Path="//Asset[Values/Standard/GUID='1337']/Values/Standard/Name" />
 
 <!-- same with GUID helper -->
-<ModOp GUID="1337" Path="/Values/Standard/Name">
+<ModOp GUID="1337" Type="merge" Path="/Values/Standard/Name" />
 ```
 
 Lookup | Files | XPath Equivalent
 --- | --- | ---
 `GUID` | Assets (`assets.xml`) | `//Asset[Values/Standard/GUID='<guid>']`
-`Property` | Assets (`assets.xml`) | `//Values/<property>` {{a117}}
+`Property` | Assets (`assets.xml`) | `//Values/<property>` {{a1172070}}
 `GUID` | InfoTips (`export.bin`) | `//InfoTipData[Guid='<guid>']` {{a117}}
 `Template` | Templates (`templates.xml`) | `//Template[Name='template']`
 
 ### Property Lookup
 
-=== ":material-pillar: 117"
+=== ":material-pillar: 117 & :material-submarine: 2070"
     ```xml hl_lines="1"
     <ModOp Property="ModuleOwner" Merge=".[FarmType='PlantFarm']">
       <ModuleOwner>
@@ -133,9 +135,9 @@ Lookup | Files | XPath Equivalent
       </ModuleOwner>
     </ModOp>
     ```
-=== ":material-animation-outline: 117 & 1800"
+=== ":material-animation-outline: 117, 1800 & 2070"
     ```xml hl_lines="1"
-    <ModOp Type="merge" Path="//ModuleOwner/[FarmType='PlantFarm']">
+    <ModOp Type="merge" Path="//ModuleOwner[FarmType='PlantFarm']">
       <ModuleOwner>
         <ModuleBuildRadius>20</ModuleBuildRadius>
       </ModuleOwner>
