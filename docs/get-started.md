@@ -44,7 +44,7 @@
   with `diff`, validate with `check`, and build mods. Use `annomod <command> --help` for options.
 - [FileDBReader](https://github.com/anno-mods/FileDBReader): convert supported binary
   game files to and from XML for editing.
-- [Modloader Reference](./modops/index.md): look up supported patch operations and syntax.
+- [XML patch reference](./modops/index.md): look up supported patch operations and syntax.
 
 ## AI Agents
 

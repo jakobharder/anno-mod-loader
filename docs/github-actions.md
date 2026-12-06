@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jakobharder/anno-mod-build@v1
         with:
+          version: v3.2.1
           mods: "mods/**/modinfo.json"
           shared: "shared/**/modinfo.json"
           package: ${{ github.ref_type == 'tag' }}
