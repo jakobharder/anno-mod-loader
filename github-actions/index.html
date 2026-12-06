@@ -1476,6 +1476,19 @@ Save workflows under <code>.github/workflows/</code> in your mod repository.</p>
 <h2 id="build-and-package">Build and Package<a class="headerlink" href="#build-and-package" title="Permanent link">&para;</a></h2>
 <p>The action runs <code>annomod check</code> to check <code>modinfo.json</code>, GUID registrations and <a href="../annomod/#rules">other common issues</a>.
 Errors fail the build.</p>
+<p>By default, the action builds and packages mods from this structure:</p>
+<div class="highlight"><span class="filename">mod repository structure</span><pre><span></span><code>├─<span class="w"> </span>mods/<span class="w">                         </span><span class="c1"># normal mods → {name}-{version}.zip</span>
+│<span class="w">  </span>└─<span class="w"> </span>&lt;mod<span class="w"> </span>name&gt;/
+│<span class="w">     </span>├─<span class="w"> </span>modinfo.json
+│<span class="w">     </span>└─<span class="w"> </span>README.md<span class="w">               </span><span class="c1"># version notes, e.g. ## 1.2.3</span>
+├─<span class="w"> </span>shared/<span class="w">                       </span><span class="c1"># shared mods → {id}.zip</span>
+│<span class="w">  </span>└─<span class="w"> </span>&lt;shared<span class="w"> </span>mod<span class="w"> </span>name&gt;/
+│<span class="w">     </span>├─<span class="w"> </span>modinfo.json
+│<span class="w">     </span>└─<span class="w"> </span>README.md<span class="w">               </span><span class="c1"># version notes, e.g. ## 1.2.3</span>
+└─<span class="w"> </span>sub/<span class="w">                          </span><span class="c1"># bundled components, not built separately</span>
+</code></pre></div>
+<p>If neither <code>mods/</code> nor <code>shared/</code> exists, the action uses <code>**/modinfo.json</code> and treats
+all matches as normal mods. Empty groups are skipped.</p>
 <div class="highlight"><span class="filename">build.yml</span><pre><span></span><code><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Build mods</span>
 <span class="nt">on</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">push</span><span class="p">:</span>
@@ -1489,10 +1502,6 @@ Errors fail the build.</p>
 <span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v4</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jakobharder/anno-mod-build@v1</span>
-<span class="w">        </span><span class="nt">with</span><span class="p">:</span>
-<span class="w">          </span><span class="nt">mods</span><span class="p">:</span><span class="w"> </span><span class="s">"mods/**/modinfo.json"</span>
-<span class="w">          </span><span class="nt">shared</span><span class="p">:</span><span class="w"> </span><span class="s">"shared/**/modinfo.json"</span>
-<span class="w">          </span><span class="nt">package</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">${{ github.ref_type == 'tag' }}</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/upload-artifact@v4</span>
 <span class="w">        </span><span class="nt">if</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">github.ref_type == 'tag'</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
@@ -1500,14 +1509,50 @@ Errors fail the build.</p>
 <span class="w">          </span><span class="nt">path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">out/*.zip</span>
 <span class="w">          </span><span class="nt">if-no-files-found</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">error</span>
 </code></pre></div>
-<p>Set <code>mods</code> and <code>shared</code> to folders, metadata files or globs; omit unused inputs.
-Keep bundled components outside these selections.
-Tag builds create ZIPs in <code>out/</code>.</p>
-<div class="admonition note">
-<p class="admonition-title">Version Notes Required for Packaging</p>
-<p>Each mod needs a nonempty <code>README.md</code> section matching its <code>Version</code>, e.g. <code>## 1.2.3</code>.</p>
-</div>
-<p>See <a href="https://github.com/jakobharder/anno-mod-build">anno-mod-build</a> for all inputs and CLI version pinning.</p>
+<p>Packages are written to <code>out/</code>. Tag builds save them as workflow artifacts.</p>
+<details class="info">
+<summary>anno-mod-build Parameters</summary>
+<p>Override defaults with <code>with:</code> on the build action.
+Setting <code>mods</code> or <code>shared</code> disables automatic discovery; only the supplied
+selections are built. Keep bundled components outside these selections.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mods</code></td>
+<td>Auto-discovered</td>
+<td>Normal-mod folders, metadata files or globs.</td>
+</tr>
+<tr>
+<td><code>shared</code></td>
+<td>Auto-discovered</td>
+<td>Shared-mod folders, metadata files or globs.</td>
+</tr>
+<tr>
+<td><code>package</code></td>
+<td><code>true</code></td>
+<td>Create ZIPs; set to <code>false</code> to build without packaging or requiring version notes.</td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td><code>out</code></td>
+<td>Output directory for built mods and ZIPs.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>Pinned CLI version</td>
+<td>Override the Annomod CLI version with an exact release.</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="https://github.com/jakobharder/anno-mod-build">anno-mod-build</a> for version pinning and details.</p>
+</details>
 <h2 id="upload-to-modio">Upload to mod.io<a class="headerlink" href="#upload-to-modio" title="Permanent link">&para;</a></h2>
 <p>Set <code>ModioResourceId</code> in each mod's <code>modinfo.json</code> to its existing mod.io listing ID.
 Packages without it are skipped.</p>
@@ -1527,9 +1572,7 @@ Packages without it are skipped.</p>
 <span class="nt">jobs</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">upload</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
-<span class="w">    </span><span class="nt">concurrency</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">modio-${{ github.event.release.id }}</span>
-<span class="w">      </span><span class="nt">cancel-in-progress</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">    </span><span class="nt">concurrency</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">modio-${{ github.event.release.id }}</span>
 <span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jakobharder/anno-modio-upload@v1</span>
 <span class="w">        </span><span class="nt">with</span><span class="p">:</span>
