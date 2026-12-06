@@ -2,5 +2,5 @@
 
 namespace annomod {
 // The CLI/tool release version is independent of the embedded loader versions.
-inline constexpr char version[] = "3.2.0";
+inline constexpr char version[] = "3.2.1";
 }
