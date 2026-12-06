@@ -112,7 +112,6 @@ Extraction overwrites matching output files and removes files marked deleted in 
 file database, when available. `--filter` limits both extraction and deletion to matching paths.
 Other existing files are preserved.
 Use a new, empty output folder for a clean extraction.
-See [archive selection rules](./annomod-development.md#archive-sources) for details.
 
 ## Build and Deploy Mods
 

@@ -31,5 +31,5 @@ may be empty. Packaging checks README version notes; ordinary builds do not.
 Generated CFG/IFO/FC XML uses CRLF; copied files retain their original bytes.
 
 See [anno-mod-build](https://github.com/jakobharder/anno-mod-build) for action inputs
-and its tools pin, [anno-modio-upload](https://github.com/jakobharder/anno-modio-upload)
-for release uploads, and [build instructions](annomod-development.md) for development.
+and its tools pin, and [anno-modio-upload](https://github.com/jakobharder/anno-modio-upload)
+for release uploads.

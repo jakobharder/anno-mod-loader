@@ -23,7 +23,7 @@ annomod diff 117 data/base/config/export/assets.xml my-mod/data/base/config/expo
 annomod build "mods/**/modinfo.json" --package "{name}-{version}.zip"
 ```
 
-See [commands](docs/annomod.md) and [build instructions](docs/annomod-development.md).
+See [commands](docs/annomod.md).
 
 ## Anno 2070
 

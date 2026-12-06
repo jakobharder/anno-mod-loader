@@ -12,7 +12,10 @@
 ## Documentation
 
 - Keep docs short and practical: state the behavior, show a minimal example, explain only what needs explanation.
-- Extend existing pages and link instead of repeating. Keep READMEs brief and implementation details in developer docs.
+- Avoid bold emphasis in ordinary explanatory prose.
+- Don't document developer details. Documentation is for users only.
+- Document general user-facing rules. Omit hardcoded exceptions for specific mods, identifiers, or legacy compatibility unless users need them to take action.
+- Extend existing pages and link instead of repeating. Keep READMEs brief.
 - Match nearby formatting. Include only prerequisites, defaults and limitations that affect usage.
 
 ## Releases
