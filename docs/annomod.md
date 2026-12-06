@@ -156,8 +156,8 @@ A failed build preserves the previous deployed output.
 
 Rules select files relative to the mod root. Unmatched files are omitted.
 
-Subfolders containing `modinfo.json` are copied in full, without conversion or
-metadata changes. Existing bundle settings keep their usual build behavior.
+Subfolders containing `modinfo.json` or `modinfo.jsonc` are copied in full, without
+conversion or metadata changes, including when referenced by bundle settings.
 
 === ":material-animation-outline: 117 & 1800"
 

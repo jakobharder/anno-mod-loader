@@ -152,18 +152,29 @@ class BuildTests(unittest.TestCase):
                     for name, data in expected.items():
                         self.assertEqual(archive.read(target.name + '/data/nested/' + name.as_posix()), data)
 
-    def test_only_modinfo_json_marks_copy_only_subtrees(self):
+    def test_both_modinfo_formats_mark_copy_only_subtrees(self):
         self.mod()
-        self.write('collection/child/modinfo.jsonc', '{}')
         self.write('collection/child/unselected.txt', 'not copied')
         self.build()
         self.assertFalse((self.target / 'collection').exists())
-        self.write('collection/child/modinfo.json', json.dumps({
-            'Anno': 7, 'ModID': 'child', 'Version': '1.0.0',
-            'Category': {'English': 'Test'}, 'ModName': {'English': 'Child'}}))
-        (self.source / 'collection/child/modinfo.jsonc').unlink()
+        for filename in ('modinfo.jsonc', 'modinfo.json'):
+            info = self.write('collection/child/' + filename, json.dumps({
+                'Anno': 7, 'ModID': 'child', 'Version': '1.0.0',
+                'Category': {'English': 'Test'}, 'ModName': {'English': 'Child'}}))
+            self.build()
+            self.assertEqual((self.target / 'collection/child/unselected.txt').read_text(), 'not copied')
+            self.assertEqual((self.target / 'collection/child' / filename).read_bytes(), info.read_bytes())
+            info.unlink()
+
+    def test_bundle_reference_inside_mod_copies_without_building(self):
+        self.mod(Development={'Bundle': ['./nested']})
+        child = self.source / 'nested'
+        self.mod(source=child, ModID='different-id', converter=[{'action': 'cf7', 'pattern': '**/*.cf7'}])
+        self.write('broken.cf7', 'not XML', child)
         self.build()
-        self.assertEqual((self.target / 'collection/child/unselected.txt').read_text(), 'not copied')
+        self.assertEqual((self.target / 'nested/modinfo.json').read_bytes(), (child / 'modinfo.json').read_bytes())
+        self.assertEqual((self.target / 'nested/broken.cf7').read_text(), 'not XML')
+        self.assertFalse((self.target / 'different-id').exists())
 
     def test_missing_readme_or_version_chapter_fails_before_publication(self):
         self.mod()
