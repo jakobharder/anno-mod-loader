@@ -202,6 +202,20 @@ class CheckTests(unittest.TestCase):
                 self.assertTrue(all('with (parentheses)' not in d['message'] for d in diagnostics))
                 self.assertTrue(all('with (parentheses)' in d['details'] for d in diagnostics))
 
+    def test_assets_shorthand_matches_each_engine(self):
+        for game in ['117', '2070', '1800']:
+            with self.subTest(game=game):
+                self.configure(game, CreatorName='dennish2602')
+                if game == '117':
+                    self.write(self.source / PATHS[game], '<AssetList><Groups><Group><Assets/></Group></Groups></AssetList>')
+                self.write(self.patch, '<ModOps><Assets><Asset><Template>Text</Template><Values><Standard><GUID>1337473000</GUID><Name>Test</Name></Standard></Values></Asset></Assets></ModOps>')
+                status, report = self.check('--no-guidranges', source=game == '117')
+                self.assertEqual('modop-element' in self.codes(report), game == '1800', report)
+                if game == '117':
+                    self.assertEqual(status, 0, report)
+                    self.assertEqual(report['summary']['warnings'], 0, report)
+                    self.assertEqual(report['summary']['checked'], 1, report)
+
     def test_engine_errors_and_warnings_are_structured(self):
         self.write(self.patch, '<ModOps><ModOp Type="invalid" Path="/"/><ModOp Type="remove" GUID="999"/></ModOps>')
         status, report = self.check()

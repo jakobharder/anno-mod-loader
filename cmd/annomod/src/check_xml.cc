@@ -38,7 +38,7 @@ void checkXml(Module& mod, const fs::path& file, pugi::xml_document& doc,
         }
         if (node.type() != pugi::node_element) return;
         if (operation && name != "ModOps") {
-            if (!definitions.contains(name)) add("modop-element", "warning", "Unsupported patch element " + Json(name).dump() + "; expected ModOp, Group, Include or supported Asset shorthand.");
+            if (!definitions.contains(name) && !(mod.game != "1800" && name == "Assets")) add("modop-element", "warning", "Unsupported patch element " + Json(name).dump() + "; expected ModOp, Group, Include or supported Asset shorthand.");
             else {
                 if (name == "ModOp") {
                     bool type = !!node.attribute("Type");
