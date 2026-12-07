@@ -119,9 +119,9 @@ annomod extract "C:\Games\Anno 117" -o "C:\anno\rda-117"
 For Anno 1800 or 2070, use that game's installation path instead.
 The source can also be a single RDA archive, a folder of archives, or extracted game data.
 
-Extraction overwrites matching output files and removes files marked deleted in the game's
-file database, when available. `--filter` limits both extraction and deletion to matching paths.
-Other existing files are preserved.
+Repeat the command to update an extraction, skipping unchanged files. Use `--force` to
+rewrite all selected files, including external edits.
+`--filter` limits extraction and deletion to matching paths. Other existing files are preserved.
 Use a new, empty output folder for a clean extraction.
 
 ## Build and Deploy Mods

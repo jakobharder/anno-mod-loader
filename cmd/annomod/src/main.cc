@@ -46,7 +46,7 @@ void help(const std::string& command = "") {
             "  annomod index <1800|117> <source> -o <directory|-> [--cache directory]\n"
             "  annomod list <source> [--filter glob] [--json]\n"
             "  annomod read <source> <game-relative-path>\n"
-            "  annomod extract <source> -o directory [--filter glob]\n"
+            "  annomod extract <source> -o directory [--filter glob] [--force]\n"
             "Sources: one RDA, a game directory, or extracted game data.\n"
             "Use annomod <command> --help for options.\n"
             "  --version       Tool version and embedded loader/parser versions\n"
@@ -106,7 +106,8 @@ void help(const std::string& command = "") {
     } else if (command == "read") {
         std::cout << "annomod read <source> <game-relative-path>\nBinary content is written to stdout.\n";
     } else if (command == "extract") {
-        std::cout << "annomod extract <source> -o directory [--filter glob ...]\n";
+        std::cout << "annomod extract <source> -o directory [--filter glob ...] [--force]\n"
+            "  --force  Rewrite all selected files, ignoring saved extraction state.\n";
     } else throw std::runtime_error("Unknown command '" + command + "'");
 }
 

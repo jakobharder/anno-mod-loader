@@ -25,6 +25,8 @@ public:
     explicit Archive(const fs::path& filename);
     const std::map<std::string, Entry>& directory();
     std::vector<char> read(const Entry& entry);
+    uint64_t storageOffset(const Entry& entry) const;
+    std::string signature();
     fs::path filename;
 private:
     struct Block { uint64_t offset, packed, size; uint32_t flags; };
@@ -32,6 +34,7 @@ private:
     uint64_t length;
     unsigned width;
     bool loaded = false;
+    uint64_t directoryDigest = 14695981039346656037ull;
     std::map<std::string, Entry> entries;
     std::vector<Block> blocks;
     size_t residentBlock = SIZE_MAX;
@@ -41,14 +44,24 @@ private:
 };
 std::string key(std::string path);
 std::string safePath(std::string path);
-struct File { std::string path; fs::path archive; uint64_t size; };
+struct File {
+    std::string path;
+    fs::path archive;
+    uint64_t size;
+    // Archive directory entries remain valid for the lifetime of their Source.
+    Archive* reader = nullptr;
+    const Entry* entry = nullptr;
+    uint64_t storageOffset = 0;
+};
 class Source {
 public:
     explicit Source(const fs::path& path);
     std::vector<char> read(const std::string& path, bool optional = false);
+    std::vector<char> read(const File& file);
     std::vector<File> list(const std::function<void(const fs::path&)>& onArchive = {});
     std::vector<std::string> deletions();
     std::vector<fs::path> inputs();
+    std::string archiveSignature(const fs::path& archive);
     std::string signature(const std::vector<std::string>& paths);
 private:
     fs::path root;

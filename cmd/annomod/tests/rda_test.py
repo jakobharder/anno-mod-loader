@@ -1,5 +1,6 @@
 """Native RDA CLI contract tests. No installed game or third-party Python modules needed."""
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -7,7 +8,7 @@ import sys
 import tempfile
 import unittest
 import zlib
-from rda_fixture import archive, file_database
+from rda_fixture import archive, archive_blocks, file_database
 
 BINARY = str(Path(sys.argv.pop(1)).resolve())
 GAME = sys.argv.pop(1)
@@ -55,7 +56,7 @@ class RdaCommands(unittest.TestCase):
                     self.assertEqual(self.call('read', file, 'OTHER.TXT').stdout, b'other')
                     out = self.root/'extracted'
                     result = self.call('extract', file, '--filter', '**/*.txt', '-o', out)
-                    self.assertEqual(result.stdout.decode().splitlines(), [f'Extract {file.name} ...', 'Extraction finished.'])
+                    self.assertEqual(result.stdout.decode().splitlines(), ['Scanning RDAs ...', f'Extract {file.name} ...', 'Extraction finished.'])
                     self.assertEqual((out/'nested/日本.txt').read_bytes(), content)
     def test_source_option_aliases_for_all_data_commands(self):
         file = self.root/'config.rda'
@@ -135,6 +136,7 @@ class RdaCommands(unittest.TestCase):
         self.assertEqual(len(json.loads(self.call('list', self.root, '--filter', '**/a.txt', '--json').stdout)), 1)
         result = self.call('extract', self.root, '--filter', '**/*.txt', '-o', self.root/'out')
         self.assertEqual(result.stdout.decode().splitlines(), [
+            'Scanning RDAs ...',
             'Extract data0002.rda ...',
             'Extract data10.rda ...',
             'Extraction finished.',
@@ -143,7 +145,285 @@ class RdaCommands(unittest.TestCase):
         result = self.call('extract', self.root/'out', '-o', self.root/'copy')
         self.assertEqual(result.stdout.decode().splitlines(), ['Extraction finished.'])
         result = self.call('extract', self.root, '--filter', 'missing/**', '-o', self.root/'out', ok=False)
-        self.assertNotIn(b'Extraction finished.', result.stdout)
+        self.assertEqual(result.stdout.decode().splitlines(), ['Scanning RDAs ...'])
+
+    def test_extract_progress_follows_archive_writes(self):
+        archive(self.root/'data1.rda', {'data/z.txt': b'first', 'data/y.txt': b'first too'})
+        archive(self.root/'data2.rda', {'data/a.txt': b'second'})
+        archive(self.root/'data3.rda', {'data/b.txt': b'third'})
+        out = self.root/'out'
+        # Fail at the second archive, whose path sorts before the first archive's files.
+        (out/'data/a.txt').mkdir(parents=True)
+        result = self.call('extract', self.root, '-o', out, ok=False)
+        self.assertEqual(result.stdout.decode().splitlines(), [
+            'Scanning RDAs ...',
+            'Extract data1.rda ...',
+            'Extract data2.rda ...',
+        ])
+        self.assertEqual((out/'data/z.txt').read_bytes(), b'first')
+        self.assertEqual((out/'data/y.txt').read_bytes(), b'first too')
+        self.assertFalse((out/'data/b.txt').exists())
+
+    def test_extract_reads_payloads_in_storage_order(self):
+        for legacy in (False, True):
+            for flags in range(8):
+                with self.subTest(legacy=legacy, flags=flags):
+                    source = self.root/'data1.rda'
+                    archive(source, {'data/z.txt': b'first', 'data/a.txt': b'second', 'data/m.txt': b'last'}, flags, legacy)
+                    out = self.root/f'out-{legacy}-{flags}'
+                    (out/'data/a.txt').mkdir(parents=True)
+                    self.call('extract', source, '-o', out, ok=False)
+                    self.assertEqual((out/'data/z.txt').read_bytes(), b'first')
+                    self.assertFalse((out/'data/m.txt').exists())
+
+    def test_extract_groups_resident_blocks_and_preserves_winners(self):
+        for legacy in (False, True):
+            root = self.root/str(legacy)
+            source = root/'data1.rda'
+            archive_blocks(source, [
+                ({'data/a.txt': b'first', 'data/z.txt': b'last in first', 'data/shared.txt': b'old'}, 7),
+                ({'data/b.txt': b'second block', 'data/y.txt': b'last in second', 'data/shared.txt': b'new'}, 5),
+            ], legacy)
+            archive(root/'data2.rda', {'data/y.txt': b'patch'})
+            # Filename order would visit the second block before failing at z.txt.
+            out = root/'out'
+            (out/'data/z.txt').mkdir(parents=True)
+            self.call('extract', root, '-o', out, ok=False)
+            self.assertEqual((out/'data/a.txt').read_bytes(), b'first')
+            self.assertFalse((out/'data/b.txt').exists())
+            (out/'data/z.txt').rmdir()
+            self.call('extract', root, '-o', out)
+            for name, content in {'a': b'first', 'z': b'last in first', 'b': b'second block',
+                                  'shared': b'new', 'y': b'patch'}.items():
+                self.assertEqual((out/f'data/{name}.txt').read_bytes(), content)
+
+    def test_extract_cannot_overwrite_source_archive(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data1.rda': b'replacement'})
+        original = source.read_bytes()
+        result = self.call('extract', source, '-o', self.root, ok=False)
+        self.assertIn(b'Cannot overwrite source file', result.stderr)
+        self.assertEqual(source.read_bytes(), original)
+
+    def test_incremental_extract_and_force(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'original', 'data/b.txt': b'restore', 'data/c.txt': b'size'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        target = out/'data/a.txt'
+        target.write_bytes(b'changed!')  # Same-size edits are deliberately trusted until --force.
+        os.utime(target, ns=(1234567890000000000, 1234567890000000000))
+        before = target.stat().st_mtime_ns
+        (out/'data/b.txt').unlink()
+        (out/'data/c.txt').write_bytes(b'wrong size')
+        result = self.call('extract', source, '-o', out)
+        self.assertEqual(result.stdout.decode().splitlines(), [
+            'Scanning RDAs ...', 'Extract data1.rda ...', 'Extraction finished.',
+        ])
+        self.assertEqual(target.read_bytes(), b'changed!')
+        self.assertEqual(target.stat().st_mtime_ns, before)
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'restore')
+        self.assertEqual((out/'data/c.txt').read_bytes(), b'size')
+        self.call('extract', source, '-o', out, '--force')
+        self.assertEqual(target.read_bytes(), b'original')
+        self.assertNotEqual(target.stat().st_mtime_ns, before)
+        self.call('list', source, '--force', ok=False)
+
+    def test_incremental_archive_metadata_and_directory_changes(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'old', 'data/keep.txt': b'old'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        original = source.stat()
+        archive(source, {'data/a.txt': b'new', 'data/keep.txt': b'new'})
+        os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns + 1000000000))
+        self.call('extract', source, '-o', out)
+        self.assertEqual((out/'data/a.txt').read_bytes(), b'new')
+        before = source.stat()
+        archive(source, {'data/b.txt': b'now', 'data/keep.txt': b'now'})
+        self.assertEqual(source.stat().st_size, before.st_size)
+        os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns))
+        (out/'data/unrelated.txt').write_bytes(b'user file')
+        self.call('extract', source, '-o', out)
+        self.assertFalse((out/'data/a.txt').exists())
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'now')
+        self.assertEqual((out/'data/keep.txt').read_bytes(), b'now')
+        self.assertEqual((out/'data/unrelated.txt').read_bytes(), b'user file')
+
+    def test_incremental_winner_changes_and_removed_archives(self):
+        first, later = self.root/'data1.rda', self.root/'data2.rda'
+        archive(first, {'data/shared.txt': b'base', 'data/base.txt': b'base'})
+        out = self.root/'out'
+        self.call('extract', self.root, '-o', out)
+        archive(later, {'data/shared.txt': b'patch', 'data/patch.txt': b'patch'})
+        self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/'data/shared.txt').read_bytes(), b'patch')
+        archive(later, {'data/patch.txt': b'patch'})
+        self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/'data/shared.txt').read_bytes(), b'base')
+        later.unlink()
+        self.call('extract', self.root, '-o', out)
+        self.assertFalse((out/'data/patch.txt').exists())
+        self.assertEqual((out/'data/base.txt').read_bytes(), b'base')
+
+    def test_incremental_database_precedence_change(self):
+        archive(self.root/'a.rda', {'data/shared.txt': b'first'})
+        archive(self.root/'b.rda', {'data/shared.txt': b'later'})
+        database = self.root/'file.db'
+        file_database(database, ['a.rda', 'b.rda'], {})
+        out = self.root/'out'
+        self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/'data/shared.txt').read_bytes(), b'later')
+        file_database(database, ['b.rda', 'a.rda'], {})
+        self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/'data/shared.txt').read_bytes(), b'first')
+
+    def test_incremental_filters_preserve_unselected_state(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'old', 'data/b.txt': b'old'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        before = source.stat()
+        archive(source, {'data/a.txt': b'new', 'data/b.txt': b'new'})
+        os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns + 1000000000))
+        self.call('extract', source, '--filter', '**/a.txt', '-o', out)
+        self.assertEqual((out/'data/a.txt').read_bytes(), b'new')
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'old')
+        self.call('extract', source, '--filter', '**/b.txt', '-o', out)
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'new')
+        archive(source, {'data/a.txt': b'new'})
+        self.call('extract', source, '--filter', '**/a.txt', '-o', out, '--force')
+        self.assertTrue((out/'data/b.txt').exists())
+        self.call('extract', source, '--filter', '**/b.txt', '-o', out)
+        self.assertFalse((out/'data/b.txt').exists())
+
+    def test_incremental_failed_update_invalidates_state(self):
+        archive(self.root/'data1.rda', {'data/z.txt': b'first'})
+        archive(self.root/'data2.rda', {'data/a.txt': b'second'})
+        out = self.root/'out'
+        self.call('extract', self.root, '-o', out)
+        (out/'data/z.txt').write_bytes(b'edit!')
+        (out/'data/a.txt').unlink()
+        (out/'data/a.txt').mkdir()
+        result = self.call('extract', self.root, '-o', out, ok=False)
+        self.assertEqual(result.stdout.decode().splitlines(), [
+            'Scanning RDAs ...', 'Extract data1.rda ...', 'Extract data2.rda ...',
+        ])
+        self.assertTrue((out/'.annomod-extract').exists())
+        (out/'data/a.txt').rmdir()
+        self.call('extract', self.root, '-o', out)
+        self.assertEqual((out/'data/z.txt').read_bytes(), b'first')
+
+    def test_incremental_missing_corrupt_or_unsafe_state(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'original'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        state = out/'.annomod-extract'
+        original = state.read_bytes()
+        for damaged in (None, b'broken', b'AMEX1' + struct.pack('<I', 0xffffffff), original[:-1],
+                        b'AMEX1' + struct.pack('<I', 1) + zlib.compress(b'\x80')):
+            (out/'data/a.txt').write_bytes(b'changed!')
+            if damaged is None:
+                state.unlink()
+            else:
+                state.write_bytes(damaged)
+            self.call('extract', source, '-o', out)
+            self.assertEqual((out/'data/a.txt').read_bytes(), b'original')
+        state.unlink()
+        external = self.root/'external'
+        external.write_bytes(b'external')
+        state.symlink_to(external)
+        self.call('extract', source, '-o', out, '--force', ok=False)
+        self.assertEqual(external.read_bytes(), b'external')
+
+    def test_incremental_failed_cleanup_preserves_ownership(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'old', 'data/b.txt': b'old', 'data/live.txt': b'live'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        archive(source, {'data/live.txt': b'live'})
+        (out/'data/b.txt').unlink()
+        (out/'data/b.txt').mkdir()
+        self.call('extract', source, '-o', out, ok=False)
+        self.assertFalse((out/'data/a.txt').exists())
+        (out/'data/b.txt').rmdir()
+        (out/'data/b.txt').write_bytes(b'still stale')
+        self.call('extract', source, '-o', out)
+        self.assertFalse((out/'data/b.txt').exists())
+
+    def test_incremental_filtered_retry_does_not_revalidate_unvisited_files(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'first', 'data/b.txt': b'later'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        (out/'data/b.txt').unlink()
+        (out/'data/b.txt').mkdir()
+        self.call('extract', source, '-o', out, '--force', ok=False)
+        (out/'data/b.txt').rmdir()
+        (out/'data/b.txt').write_bytes(b'wrong')
+        self.call('extract', source, '-o', out, '--filter', '**/a.txt')
+        self.call('extract', source, '-o', out)
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'later')
+
+    def test_incremental_failed_first_run_tracks_new_files(self):
+        first, later = self.root/'data1.rda', self.root/'data2.rda'
+        archive(first, {'data/a.txt': b'first'})
+        archive(later, {'data/b.txt': b'second'})
+        out = self.root/'out'
+        (out/'data/b.txt').mkdir(parents=True)
+        self.call('extract', self.root, '-o', out, ok=False)
+        first.unlink()
+        (out/'data/b.txt').rmdir()
+        self.call('extract', self.root, '-o', out)
+        self.assertFalse((out/'data/a.txt').exists())
+        self.assertEqual((out/'data/b.txt').read_bytes(), b'second')
+
+    def test_incremental_relative_archive_identity_and_case_changes(self):
+        root = self.root/'source'
+        first, later = root/'maindata/data1.rda', root/'addondata/data1.rda'
+        archive(first, {'data/a.txt': b'base'})
+        archive(later, {'DATA/A.txt': b'addon'})
+        out = self.root/'out'
+        self.call('extract', root, '-o', out)
+        moved = self.root/'moved'
+        root.rename(moved)
+        target = out/'DATA/A.txt'
+        os.utime(target, ns=(1234567890000000000, 1234567890000000000))
+        before = target.stat().st_mtime_ns
+        self.call('extract', moved, '-o', out)
+        self.assertEqual(target.stat().st_mtime_ns, before)
+        (moved/'addondata/data1.rda').unlink()
+        self.call('extract', moved, '-o', out)
+        self.assertEqual((out/'data/a.txt').read_bytes(), b'base')
+        if target.exists():  # On a case-insensitive filesystem both spellings share one file.
+            self.assertTrue(target.samefile(out/'data/a.txt'))
+
+    def test_incremental_manifest_is_compact_and_relative(self):
+        source = self.root/'data1.rda'
+        paths = {f'data/long/shared/prefix/file{i:04}.txt': b'x' for i in range(500)}
+        archive(source, paths)
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        packed = (out/'.annomod-extract').read_bytes()
+        self.assertLess(len(packed), sum(map(len, paths)) // 8)
+        raw = zlib.decompress(packed[9:])
+        self.assertEqual(raw.count(b'data1.rda'), 1)
+        self.assertNotIn(str(self.root).encode(), raw)
+        self.assertFalse((out/'.annomod-extract.tmp').exists())
+
+    def test_incremental_skip_still_checks_output_safety(self):
+        source = self.root/'data1.rda'
+        archive(source, {'data/a.txt': b'original'})
+        out = self.root/'out'
+        self.call('extract', source, '-o', out)
+        (out/'data/a.txt').unlink()
+        external = self.root/'external'
+        external.write_bytes(b'external')
+        (out/'data/a.txt').symlink_to(external)
+        result = self.call('extract', source, '-o', out, ok=False)
+        self.assertEqual(result.stdout.decode().splitlines(), ['Scanning RDAs ...', 'Extract data1.rda ...'])
+        self.assertEqual(external.read_bytes(), b'external')
 
     def test_filedb_order_deletions_and_existing_extractions(self):
         for hashed in (False, True):
@@ -166,7 +446,7 @@ class RdaCommands(unittest.TestCase):
                         target = out/path; target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(b'old extraction')
                     result = self.call('extract', root, '-o', out)
                     self.assertEqual(result.stdout.decode().splitlines(), [
-                        'Extract z.rda ...',
+                        'Scanning RDAs ...',
                         'Extract a.rda ...',
                         'Extraction finished.',
                     ])

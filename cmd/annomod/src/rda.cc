@@ -107,12 +107,17 @@ std::vector<char> Archive::decode(std::vector<char> data, uint64_t size, uint32_
 }
 const std::map<std::string, Entry>& Archive::directory() {
     if (loaded) return entries;
+    const auto digest = [&](const std::vector<char>& data) {
+        for (unsigned char byte : data) { directoryDigest ^= byte; directoryDigest *= 1099511628211ull; }
+    };
     auto first = bytes(width == 4 ? 1044 : 784, width);
+    digest(first);
     uint64_t offset = number(first.data(), width);
     std::set<uint64_t> visited;
     while (offset < length) {
         if (!visited.insert(offset).second) throw std::runtime_error("Cyclic RDA block chain");
         auto header = bytes(offset, 8 + width * 3);
+        digest(header);
         auto flags = uint32_t(number(header.data(), 4)), count = uint32_t(number(header.data() + 4, 4));
         auto packed = number(header.data() + 8, width), size = number(header.data() + 8 + width, width);
         if (flags & ~15u) throw std::runtime_error("Unsupported RDA block flags");
@@ -122,9 +127,11 @@ const std::map<std::string, Entry>& Archive::directory() {
                 || trailer > offset || packed > offset - trailer) throw std::runtime_error("Invalid RDA directory size");
             auto directoryOffset = offset - trailer - packed;
             auto data = decode(bytes(directoryOffset, packed), size, flags);
+            digest(data);
             size_t block = SIZE_MAX;
             if (flags & 4) {
                 auto sizes = bytes(offset - trailer, trailer);
+                digest(sizes);
                 auto blockPacked = number(sizes.data(), width), blockSize = number(sizes.data() + width, width);
                 if (blockPacked > directoryOffset || blockSize > maxContent) throw std::runtime_error("Invalid resident RDA block");
                 block = blocks.size(); blocks.push_back({directoryOffset - blockPacked, blockPacked, blockSize, flags});
@@ -149,6 +156,10 @@ const std::map<std::string, Entry>& Archive::directory() {
     loaded = true;
     return entries;
 }
+std::string Archive::signature() {
+    directory();
+    return nlohmann::json::array({fs::file_size(filename), fs::last_write_time(filename).time_since_epoch().count(), directoryDigest}).dump();
+}
 std::vector<char> Archive::read(const Entry& entry) {
     if (entry.block == SIZE_MAX) return decode(bytes(entry.offset, entry.packed), entry.size, entry.flags);
     if (residentBlock != entry.block) {
@@ -157,6 +168,9 @@ std::vector<char> Archive::read(const Entry& entry) {
     }
     if (entry.offset > resident.size() || entry.size > resident.size() - entry.offset) throw std::runtime_error("File outside resident RDA block");
     return {resident.begin() + entry.offset, resident.begin() + entry.offset + entry.size};
+}
+uint64_t Archive::storageOffset(const Entry& entry) const {
+    return entry.block == SIZE_MAX ? entry.offset : blocks.at(entry.block).offset;
 }
 Source::Source(const fs::path& path) : root(fs::absolute(path)) {
     if (fs::is_regular_file(root)) { archives.push_back(std::make_unique<Archive>(root)); return; }
@@ -250,6 +264,10 @@ std::vector<char> Source::read(const std::string& path, bool optional) {
     if (optional) return {};
     throw std::runtime_error("Game data does not contain " + path);
 }
+std::vector<char> Source::read(const File& file) {
+    if (file.reader && file.entry) return file.reader->read(*file.entry);
+    return read(file.path);
+}
 std::vector<File> Source::list(const std::function<void(const fs::path&)>& onArchive) {
     std::map<std::string, File> files;
     if (extracted) {
@@ -258,7 +276,8 @@ std::vector<File> Source::list(const std::function<void(const fs::path&)>& onArc
     } else for (const auto& archive : archives) {
         if (onArchive) onArchive(archive->filename);
         for (const auto& file : archive->directory()) {
-            if (!deletedFiles.count(file.first) && eligible(*archive, file.first)) files[file.first] = {file.second.path, archive->filename, file.second.size};
+            if (!deletedFiles.count(file.first) && eligible(*archive, file.first))
+                files[file.first] = {file.second.path, archive->filename, file.second.size, archive.get(), &file.second, archive->storageOffset(file.second)};
         }
     }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
@@ -281,6 +300,10 @@ std::vector<fs::path> Source::inputs() {
         if (!databasePath.empty()) result.push_back(databasePath);
     }
     return result;
+}
+std::string Source::archiveSignature(const fs::path& path) {
+    for (const auto& archive : archives) if (archive->filename == path) return archive->signature();
+    throw std::runtime_error("Unknown RDA archive: " + path.u8string());
 }
 std::string Source::signature(const std::vector<std::string>& required) {
     nlohmann::json files = nlohmann::json::array();
