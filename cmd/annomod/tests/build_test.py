@@ -614,6 +614,7 @@ class BuildTests(unittest.TestCase):
         script = self.source / 'data/slow_diff.png'
         started, descendant, finished = (self.root / name for name in ('converter started', 'descendant started', 'descendant finished'))
         child_code = ("from pathlib import Path; import os,time; "
+                      "held = open('converter-held.tmp', 'wb'); "
                       f"Path({str(descendant)!r}).write_text(str(os.getpid())); "
                       f"time.sleep(30); Path({str(finished)!r}).write_text('completed')")
         self.write('data/slow_diff.png',
@@ -640,7 +641,8 @@ class BuildTests(unittest.TestCase):
             self.assertEqual((self.target / 'data/original.txt').read_text(), 'installed content')
             self.assertFalse((self.target / 'data/slow_diff.dds').exists())
             self.assertFalse(finished.exists())
-            self.assertFalse(any(self.source.glob('.modcache/native-v1/*/stage-*')))
+            stages = list(self.source.glob('.modcache/native-v1/*/stage-*'))
+            self.assertFalse(stages, 'Cancelled build left staging paths: ' + str(stages))
         finally:
             if process.poll() is None:
                 # Failure cleanup only; on success the native job/process-group
