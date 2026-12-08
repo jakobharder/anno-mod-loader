@@ -1,0 +1,72 @@
+# Anno Mod Loader
+
+> Reference for creating, installing and troubleshooting mods for
+> Anno 117, Anno 1800 and Anno 2070, including XML patches and Annomod CLI.
+
+Base URL: https://jakobharder.github.io/anno-mod-loader/
+
+Identify the target game before selecting templates, resource paths,
+metadata or patch syntax. Shared syntax does not imply shared game data.
+
+Game labels apply to the associated feature or example. The website's
+game selector chooses example tabs; it does not make every feature
+available for the selected game.
+
+Inspect target-game data or working examples before choosing asset GUIDs,
+property names or XPath targets. Do not invent missing game definitions.
+
+For new assets, use GUIDs from the creator's registered range for the
+target game. The personal-use range 2001000000–2001009999 is for local
+experiments and fails CLI publication checks. References and patches
+to existing assets retain their original GUIDs. Declaring CreatorName
+or GuidRanges does not register a range or grant permission to use it.
+
+ModOps use XPath 1.0 plus documented loader extensions. Read helper context
+before translating between legacy operations, short operations and @GUID.
+
+Distinguish in-game loading from CLI checking and building. A successful
+command does not establish that all checks ran or that the mod works in-game.
+Report skipped checks, unresolved diagnostics and remaining verification.
+
+## Start here
+
+- [Get started](get-started/): Creation workflow, GUID requirements, tools and AI-agent guidance.
+- [GUID range registry](https://github.com/anno-mods/GuidRanges): Find or reserve creator ranges for the target game before allocating GUIDs for published mods.
+- [Templates](templates/): Starting layouts for each game.
+- [Anno 117 changes](changes-117/): Differences from Anno 1800, including resource paths and localization.
+- [Anno 2070](anno2070/): Read before creating 2070 mods; installation, compatibility and unsupported features.
+
+## Mod structure and metadata
+
+- [File structure](file-structure/): Game-specific resource paths, nested mods and file replacement.
+- [Modinfo](modinfo/): Required fields, game identifiers, dependencies and authoring settings.
+- [Loading order](loading-order/): Dependency ordering and phases for 117/1800; alphabetical package ordering for 2070.
+- [Options](options/): Anno 117 mod options and their use.
+
+## XML patch reference
+
+- [ModOps overview](modops/): Operation forms, target selection and lookup helpers.
+- [XPath and helper context](modops/xpath/): Supported expressions, context rules, extensions and limits.
+- [Basic operations](modops/basics/): Choose an operation and check its game compatibility.
+- [Groups and conditions](modops/control/): Includes, conditional execution, ModID checks and loops.
+- [Item lists](modops/lists/): Patching lists and matching items.
+- [Dynamic content](modops/content/): Copied content, calculations and inline operations.
+
+## Other patches and scripts
+
+- [InfoTips](infotips/): InfoTip formats and patching.
+- [CFG and FC patches](cfg-fc-patches/): Patching graphics configuration files.
+- [Lua scripts](lua-scripts/): Experimental Anno 117 scripting and lifecycle events.
+
+## Validate, inspect and publish
+
+- [Check mods](annomod/#check-mods): Validation, required game data and dependencies, diagnostics and incomplete checks.
+- [Test patches](annomod/#test-patches): Inspect assets and patch results with show, diff and patch.
+- [Build and deploy](annomod/#build-and-deploy-mods): Packaging, conversions and build limitations.
+- [GitHub Actions](github-actions/): Automated builds and mod.io uploads.
+
+## Install and troubleshoot
+
+- [Install mods](install/): Installation locations and requirements.
+- [Mod activation](profiles/): Enable or disable mods.
+- [Troubleshooting](debug/): Common failures, logs and information needed to diagnose problems.
