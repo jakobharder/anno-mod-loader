@@ -1,5 +1,6 @@
 #include "modloader/engine.h"
 #include "game_data.h"
+#include "serve.h"
 #include "rda.h"
 #include <algorithm>
 #include <cctype>
@@ -46,6 +47,7 @@ void help(const std::string& command = "") {
             "  annomod index <1800|117> <source> -o <directory|-> [--cache directory]\n"
             "  annomod list <source> [--filter glob] [--json]\n"
             "  annomod read <source> <game-relative-path>\n"
+            "  annomod serve --stdio --source <source>\n"
             "  annomod extract <source> -o directory [--filter glob] [--force]\n"
             "Sources: one RDA, a game directory, or extracted game data.\n"
             "Use annomod <command> --help for options.\n"
@@ -103,6 +105,8 @@ void help(const std::string& command = "") {
             "Combined assets, resolved vanilla templates, metadata and English texts.\n";
     } else if (command == "list") {
         std::cout << "annomod list <source> [--filter glob ...] [--json]\n";
+    } else if (command == "serve") {
+        std::cout << "annomod serve --stdio --source <source>\nPersistent framed archive reads for editor clients.\n";
     } else if (command == "read") {
         std::cout << "annomod read <source> <game-relative-path>\nBinary content is written to stdout.\n";
     } else if (command == "extract") {
@@ -127,9 +131,9 @@ int execute(int argc, const char** argv) {
                     << ", pugixml " << engine->parserVersion << '\n';
         } else {
             const json gameCommands = {"patch", "diff", "show", "index", "build", "check"};
-            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1}, {"checkVersion", 1},
+            std::cout << json{{"tool", "annomod"}, {"version", annomod::version}, {"serveVersion", 1}, {"targetVersion", 1}, {"gameDataVersion", 2}, {"fcVersion", 1}, {"rdpVersion", 1}, {"buildVersion", 1}, {"buildZipVersion", 1}, {"checkVersion", 1},
                 {"games", {{"1800", {{"commands", gameCommands}}}, {"117", {{"commands", gameCommands}}}, {"2070", {{"commands", {"patch", "diff", "show", "build", "check"}}}}}},
-                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build", "check"}}}.dump() << '\n';
+                {"commands", {"patch", "diff", "show", "index", "list", "read", "extract", "fc", "rdp", "build", "check", "serve"}}}.dump() << '\n';
         }
         return 0;
     }
@@ -137,6 +141,7 @@ int execute(int argc, const char** argv) {
     if (argc == 3 && (std::string(argv[2]) == "--help" || std::string(argv[2]) == "-h")) {
         help(command); return 0;
     }
+    if (command == "serve") return serveCommand(argc - 2, argv + 2);
     if (command == "rdp") return rdpCommand(argc - 2, argv + 2);
     if (command == "check") return checkCommand(argc - 2, argv + 2);
     if (command == "build") return buildCommand(argc - 2, argv + 2);

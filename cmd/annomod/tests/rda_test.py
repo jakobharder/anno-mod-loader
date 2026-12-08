@@ -43,6 +43,19 @@ class RdaCommands(unittest.TestCase):
         else:
             self.assertNotEqual(result.returncode, 0)
         return result
+    def test_extracted_reads_normalize_dots_and_repeated_separators(self):
+        source = self.root / 'source'
+        folder = source / 'data' / 'Folder'
+        folder.mkdir(parents=True)
+        content = b'binary\0content\r\n'
+        (folder / 'File').write_bytes(content)
+        for path in ('./data/Folder/File', 'data//Folder///File',
+                     './DATA//./FOLDER/./file', '.\\data\\\\Folder\\.\\File'):
+            with self.subTest(path=path):
+                self.assertEqual(self.call('read', source, path).stdout, content)
+        for path in ('./data//../outside', './data/Folder/../../outside', '/data//Folder/File'):
+            self.call('read', source, path, ok=False)
+
     def test_payloads_all_flags_and_versions(self):
         content = 'binary\0 <&> 日本語\r\n'.encode()
         for legacy in (False, True):
@@ -79,6 +92,16 @@ class RdaCommands(unittest.TestCase):
                                      options[1], str(file), '-o', str(out)], capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(b'Duplicate', result.stderr)
+
+    def test_case_insensitive_directory_retains_last_record_spelling(self):
+        file = self.root / 'test.rda'
+        archive(file, {'Data/Mixed.Txt': b'old', 'DATA/mIXED.tXT': b'new', 'data/other': b'other'})
+        self.assertEqual(self.call('read', file, 'data/mixed.txt').stdout, b'new')
+        listed = json.loads(self.call('list', file, '--json').stdout)
+        self.assertEqual([item['path'] for item in listed], ['DATA/mIXED.tXT', 'data/other'])
+        out = self.root / 'extracted'
+        self.call('extract', file, '-o', out)
+        self.assertEqual((out / 'DATA/mIXED.tXT').read_bytes(), b'new')
 
     def test_source_and_member_argument_counts(self):
         file = self.root/'test.rda'

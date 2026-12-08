@@ -98,6 +98,7 @@ jobs:
           python3 cmd/annomod/tests/defaults_test.py "$RUNNER_TEMP/annomod"
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 1800
           python3 cmd/annomod/tests/rda_test.py "$RUNNER_TEMP/annomod" 117
+          python3 cmd/annomod/tests/serve_test.py "$RUNNER_TEMP/annomod"
           python3 release/package_test.py
       - name: Fetch pinned converter release builds
         run: python tools/fetch_converters.py --output "$RUNNER_TEMP/converters" --cache "$RUNNER_TEMP/converter-cache"

@@ -4,6 +4,7 @@
 #include <zlib.h>
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <codecvt>
 #include <cstring>
 #include <limits>
@@ -54,11 +55,30 @@ std::string key(std::string path) {
     std::transform(path.begin(), path.end(), path.begin(), [](unsigned char c) { return char(std::tolower(c)); });
     return path;
 }
+namespace {
+unsigned char foldPath(unsigned char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; }
+}
+size_t PathHash::operator()(std::string_view path) const noexcept {
+    uint64_t hash = 14695981039346656037ull;
+    for (unsigned char c : path) { hash ^= foldPath(c); hash *= 1099511628211ull; }
+    return static_cast<size_t>(hash);
+}
+bool PathEqual::operator()(std::string_view a, std::string_view b) const noexcept {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) if (foldPath(a[i]) != foldPath(b[i])) return false;
+    return true;
+}
 std::string safePath(std::string path) {
     std::replace(path.begin(), path.end(), '\\', '/');
     if (path.empty() || path[0] == '/' || path.find(':') != std::string::npos || path.find('\0') != std::string::npos)
         throw std::runtime_error("Invalid game-relative path: " + path);
-    for (const auto& part : fs::u8path(path)) if (part == "..") throw std::runtime_error("Invalid game-relative path: " + path);
+    for (size_t start = 0; start < path.size();) {
+        const auto end = path.find('/', start);
+        const auto size = (end == std::string::npos ? path.size() : end) - start;
+        if (size == 2 && path[start] == '.' && path[start + 1] == '.') throw std::runtime_error("Invalid game-relative path: " + path);
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
     return path;
 }
 std::vector<char> Archive::bytes(uint64_t offset, uint64_t count) {
@@ -105,15 +125,18 @@ std::vector<char> Archive::decode(std::vector<char> data, uint64_t size, uint32_
     if (data.size() != size) throw std::runtime_error("Invalid RDA data size: " + filename.u8string());
     return data;
 }
-const std::map<std::string, Entry>& Archive::directory() {
-    if (loaded) return entries;
+const Directory& Archive::directory(bool fingerprint) {
+    if (loaded && (!fingerprint || fingerprinted)) return entries;
+    const bool loadEntries = !loaded;
     const auto digest = [&](const std::vector<char>& data) {
+        if (!fingerprint) return;
         for (unsigned char byte : data) { directoryDigest ^= byte; directoryDigest *= 1099511628211ull; }
     };
     auto first = bytes(width == 4 ? 1044 : 784, width);
     digest(first);
     uint64_t offset = number(first.data(), width);
     std::set<uint64_t> visited;
+    std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf8;
     while (offset < length) {
         if (!visited.insert(offset).second) throw std::runtime_error("Cyclic RDA block chain");
         auto header = bytes(offset, 8 + width * 3);
@@ -134,26 +157,44 @@ const std::map<std::string, Entry>& Archive::directory() {
                 digest(sizes);
                 auto blockPacked = number(sizes.data(), width), blockSize = number(sizes.data() + width, width);
                 if (blockPacked > directoryOffset || blockSize > maxContent) throw std::runtime_error("Invalid resident RDA block");
-                block = blocks.size(); blocks.push_back({directoryOffset - blockPacked, blockPacked, blockSize, flags});
+                if (loadEntries) { block = blocks.size(); blocks.push_back({directoryOffset - blockPacked, blockPacked, blockSize, flags}); }
             }
-            for (uint32_t i = 0; i < count; ++i) {
+            if (loadEntries) entries.reserve(entries.size() + count);
+            for (uint32_t i = 0; loadEntries && i < count; ++i) {
                 const auto* item = data.data() + size_t(i) * (520 + width * 5);
-                std::u16string name;
+                std::string name;
+                bool ascii = true;
                 for (size_t c = 0; c < 520; c += 2) {
-                    auto ch = char16_t(number(item + c, 2)); if (!ch) break; name.push_back(ch);
+                    auto ch = char16_t(number(item + c, 2)); if (!ch) break;
+                    if (ch > 127) { ascii = false; break; }
+                    name.push_back(static_cast<char>(ch));
                 }
-                std::wstring_convert<std::codecvt_utf8_utf16<char16_t>, char16_t> utf8;
+                if (!ascii) {
+                    std::u16string wide;
+                    for (size_t c = 0; c < 520; c += 2) {
+                        auto ch = char16_t(number(item + c, 2)); if (!ch) break; wide.push_back(ch);
+                    }
+                    name = utf8.to_bytes(wide);
+                }
                 Entry entry;
-                entry.path = safePath(utf8.to_bytes(name));
+                name = safePath(std::move(name));
                 entry.offset = number(item + 520, width); entry.packed = number(item + 520 + width, width);
                 entry.size = number(item + 520 + width * 2, width); entry.flags = flags; entry.block = block;
-                entries[key(entry.path)] = std::move(entry);
+                auto [found, inserted] = entries.try_emplace(std::move(name), entry);
+                if (!inserted) {
+                    // The last directory record wins, including its spelling.
+                    // No references are exposed until directory loading ends.
+                    auto node = entries.extract(found);
+                    node.key() = std::move(name); node.mapped() = entry;
+                    entries.insert(std::move(node));
+                }
             }
         }
         offset = number(header.data() + 8 + width * 2, width);
     }
     if (offset != length && offset != UINT32_MAX && offset != UINT64_MAX) throw std::runtime_error("RDA block points beyond archive");
     loaded = true;
+    fingerprinted = fingerprinted || fingerprint;
     return entries;
 }
 std::string Archive::signature() {
@@ -232,7 +273,8 @@ Source::Source(const fs::path& path) : root(fs::absolute(path)) {
     for (const auto& file : files) archives.push_back(std::make_unique<Archive>(file));
 }
 bool Source::eligible(const Archive& archive, const std::string& normalizedPath) const {
-    return !configNamespace || normalizedPath.rfind("data/base/config/", 0) != 0 || configArchive(archive.filename);
+    constexpr std::string_view prefix = "data/base/config/";
+    return !configNamespace || !PathEqual{}(std::string_view(normalizedPath).substr(0, prefix.size()), prefix) || configArchive(archive.filename);
 }
 void Source::loadDiskFiles() {
     if (!diskFiles.empty()) return;
@@ -240,29 +282,167 @@ void Source::loadDiskFiles() {
         for (const auto& file : fs::recursive_directory_iterator(root / folder)) if (file.is_regular_file())
             diskFiles[key(file.path().lexically_relative(root).generic_u8string())] = file.path();
 }
-std::vector<char> Source::read(const std::string& path, bool optional) {
+void Source::prepareReadIndex() {
+    if (indexed || extracted) return;
+    unreadArchives = archives.size(); indexed = true;
+}
+void Source::indexNextArchive() {
+    const auto started = std::chrono::steady_clock::now();
+    auto* archive = archives[unreadArchives - 1].get();
+    const auto& directory = archive->directory(false);
+    readIndex.reserve(readIndex.size() + directory.size());
+    for (const auto& [name, entry] : directory) {
+        if ((deletedFiles.empty() || !deletedFiles.count(key(name))) && eligible(*archive, name)) readIndex.try_emplace(name, Location{archive, &entry});
+    }
+    --unreadArchives;
+    indexReadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+}
+namespace {
+bool pathLess(std::string_view a, std::string_view b) {
+    return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
+        [](unsigned char x, unsigned char y) { return foldPath(x) < foldPath(y); });
+}
+std::string browsePath(const std::string& path, bool normalize = false) {
+    if (path.empty()) return {};
+    // Validate before normalization so absolute paths and ".." remain forbidden.
+    auto result = key(safePath(path));
+    if (normalize) {
+        result = fs::u8path(result).lexically_normal().generic_u8string();
+    }
+    while (!result.empty() && result.back() == '/') result.pop_back();
+    if (normalize && result == ".") return {};
+    for (size_t start = 0; start < result.size();) {
+        auto end = result.find('/', start);
+        if (end == start || result.substr(start, end - start) == ".")
+            throw std::runtime_error("Invalid game-relative path: " + path);
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return result;
+}
+}
+void Source::prepareBrowseIndex() {
+    prepareReadIndex();
+    while (unreadArchives) indexNextArchive();
+    if (browseIndex.size() == readIndex.size()) return;
+    browseIndex.clear(); browseIndex.reserve(readIndex.size());
+    for (const auto& item : readIndex) browseIndex.push_back(item.first);
+    std::sort(browseIndex.begin(), browseIndex.end(), pathLess);
+}
+fs::path Source::diskPath(const std::string& path) {
+    auto actual = root;
+    // Resolve each component case-insensitively without scanning the whole tree.
+    for (const auto& component : fs::u8path(browsePath(path, true))) {
+        auto next = actual / component;
+        if (!fs::exists(next) && fs::is_directory(actual)) {
+            for (const auto& item : fs::directory_iterator(actual))
+                if (PathEqual{}(item.path().filename().u8string(), component.u8string())) { next = item.path(); break; }
+        }
+        actual = next;
+    }
+    auto relative = fs::weakly_canonical(actual).lexically_relative(fs::canonical(root));
+    if (relative.empty() || *relative.begin() == "..") throw std::runtime_error("Invalid game-relative path: " + path);
+    return actual;
+}
+FileInfo Source::stat(const std::string& path) {
+    const auto normalized = browsePath(path, extracted);
+    if (normalized.empty()) return {"", true, 0};
+    if (extracted) {
+        const auto top = normalized.substr(0, normalized.find('/'));
+        if (top != "data" && top != "addondata") throw std::runtime_error("Game data does not contain " + path);
+        const auto actual = diskPath(normalized);
+        if (fs::is_directory(actual)) return {actual.filename().u8string(), true, 0};
+        if (fs::is_regular_file(actual)) return {actual.filename().u8string(), false, fs::file_size(actual)};
+    } else {
+        prepareBrowseIndex();
+        const auto name = [](std::string_view path) { return std::string(path.substr(path.find_last_of('/') + 1)); };
+        const auto found = readIndex.find(normalized);
+        if (found != readIndex.end()) return {name(found->first), false, found->second.entry->size};
+        const auto prefix = normalized + '/';
+        const auto first = std::lower_bound(browseIndex.begin(), browseIndex.end(), prefix, pathLess);
+        if (first != browseIndex.end() && first->size() >= prefix.size() && PathEqual{}(first->substr(0, prefix.size()), prefix))
+            return {name(first->substr(0, normalized.size())), true, 0};
+    }
+    throw std::runtime_error("Game data does not contain " + path);
+}
+std::vector<FileInfo> Source::readDirectory(const std::string& path) {
+    const auto info = stat(path);
+    if (!info.directory) throw std::runtime_error("Not a directory: " + path);
+    std::vector<FileInfo> result;
+    const auto normalized = browsePath(path, extracted);
+    if (extracted) {
+        for (const auto& item : fs::directory_iterator(diskPath(normalized))) {
+            if (normalized.empty() && key(item.path().filename().u8string()) != "data" && key(item.path().filename().u8string()) != "addondata") continue;
+            if (item.is_symlink()) continue;
+            if (item.is_directory() || item.is_regular_file()) result.push_back({item.path().filename().u8string(), item.is_directory(), item.is_directory() ? 0 : item.file_size()});
+        }
+    } else {
+        prepareBrowseIndex();
+        const auto prefix = normalized.empty() ? "" : normalized + '/';
+        auto first = std::lower_bound(browseIndex.begin(), browseIndex.end(), prefix, pathLess);
+        while (first != browseIndex.end() && first->size() >= prefix.size() && PathEqual{}(first->substr(0, prefix.size()), prefix)) {
+            const auto tail = first->substr(prefix.size());
+            const auto slash = tail.find('/');
+            const auto name = std::string(tail.substr(0, slash));
+            if (slash == std::string_view::npos) {
+                result.push_back({name, false, readIndex.at(*first).entry->size}); ++first;
+            } else {
+                result.push_back({name, true, 0});
+                // Skip this entire subtree with a binary search.
+                auto after = prefix + name + '/'; after.back() = '0';
+                first = std::lower_bound(first, browseIndex.end(), after, pathLess);
+            }
+        }
+    }
+    return result;
+}
+std::vector<char> Source::read(const std::string& path, bool optional, uint64_t maxSize) {
+    indexReadMs = 0;
     auto normalized = key(safePath(path));
     if (deletedFiles.count(normalized)) {
         if (optional) return {};
         throw std::runtime_error("Game data marks deleted: " + path);
     }
+    const auto readEntry = [&](Archive& archive, const Entry& entry) {
+        if (entry.size > maxSize) throw std::runtime_error("File exceeds supported size");
+        return archive.read(entry);
+    };
+    if (indexed) {
+        auto found = readIndex.find(normalized);
+        if (found != readIndex.end()) return readEntry(*found->second.archive, *found->second.entry);
+        // Fill one shared namespace from highest to lowest priority. Hits stop
+        // early; the first miss completes the index so every later miss is O(1).
+        while (unreadArchives) {
+            indexNextArchive();
+            found = readIndex.find(normalized);
+            if (found != readIndex.end()) return readEntry(*found->second.archive, *found->second.entry);
+        }
+        if (optional) return {};
+        throw std::runtime_error("Game data does not contain " + path);
+    }
     if (extracted) {
-        auto actual = root / fs::u8path(safePath(path));
-        if (!fs::is_regular_file(actual)) { loadDiskFiles(); auto found = diskFiles.find(normalized); if (found != diskFiles.end()) actual = found->second; }
+        const auto actual = diskPath(path);
         if (fs::is_regular_file(actual)) {
             auto size = fs::file_size(actual);
-            if (size > maxContent) throw std::runtime_error("File exceeds supported size");
+            if (size > maxContent || size > maxSize) throw std::runtime_error("File exceeds supported size");
             std::vector<char> data(static_cast<size_t>(size)); std::ifstream input(actual, std::ios::binary);
-            if (size && !input.read(data.data(), static_cast<std::streamsize>(size))) throw std::runtime_error("Cannot read " + actual.u8string());
+            if (!input || (size && !input.read(data.data(), static_cast<std::streamsize>(size)))) throw std::runtime_error("Cannot read " + actual.u8string());
             return data;
         }
     } else for (auto i = archives.rbegin(); i != archives.rend(); ++i) {
         if (!eligible(**i, normalized)) continue;
         const auto& files = (*i)->directory(); auto found = files.find(normalized);
-        if (found != files.end()) return (*i)->read(found->second);
+        if (found != files.end()) return readEntry(**i, found->second);
     }
     if (optional) return {};
     throw std::runtime_error("Game data does not contain " + path);
+}
+void Source::trimReadCache(size_t budget) {
+    for (auto i = archives.rbegin(); i != archives.rend(); ++i) {
+        const auto size = (*i)->readCacheSize();
+        if (size > budget) (*i)->clearReadCache();
+        else budget -= size;
+    }
 }
 std::vector<char> Source::read(const File& file) {
     if (file.reader && file.entry) return file.reader->read(*file.entry);
@@ -276,8 +456,8 @@ std::vector<File> Source::list(const std::function<void(const fs::path&)>& onArc
     } else for (const auto& archive : archives) {
         if (onArchive) onArchive(archive->filename);
         for (const auto& file : archive->directory()) {
-            if (!deletedFiles.count(file.first) && eligible(*archive, file.first))
-                files[file.first] = {file.second.path, archive->filename, file.second.size, archive.get(), &file.second, archive->storageOffset(file.second)};
+            if ((deletedFiles.empty() || !deletedFiles.count(key(file.first))) && eligible(*archive, file.first))
+                files[key(file.first)] = {file.first, archive->filename, file.second.size, archive.get(), &file.second, archive->storageOffset(file.second)};
         }
     }
     std::vector<File> result; for (auto& file : files) result.push_back(std::move(file.second)); return result;
@@ -286,8 +466,8 @@ std::vector<std::string> Source::deletions() {
     std::set<std::string> paths;
     for (const auto& [normalized, path] : deletedFiles) paths.insert(path);
     // An older extraction may have used a different spelling of the same path.
-    if (!deletedFiles.empty()) for (const auto& archive : archives) for (const auto& [normalized, entry] : archive->directory())
-        if (deletedFiles.count(normalized)) paths.insert(entry.path);
+    if (!deletedFiles.empty()) for (const auto& archive : archives) for (const auto& [path, entry] : archive->directory())
+        if (deletedFiles.count(key(path))) paths.insert(path);
     return {paths.begin(), paths.end()};
 }
 std::vector<fs::path> Source::inputs() {
