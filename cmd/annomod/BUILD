@@ -203,3 +203,13 @@ py_test(
     data = [":annomod", ":check-curl-fixture", "check_data/1800.json", "check_data/117.json"],
     python_version = "PY3",
 )
+
+py_test(
+    name = "serve-tests",
+    srcs = ["tests/serve_test.py", "tests/rda_fixture.py"],
+    main = "tests/serve_test.py",
+    imports = ["tests"],
+    args = ["$(location :annomod)"],
+    data = [":annomod"],
+    python_version = "PY3",
+)

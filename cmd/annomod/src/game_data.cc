@@ -1,5 +1,6 @@
 #include "game_data.h"
 #include "rda.h"
+#include "extraction_manifest.h"
 
 #include "pugixml.hpp"
 #include "nlohmann/json.hpp"
@@ -8,10 +9,12 @@
 #include <cmath>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <regex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <tuple>
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -187,24 +190,49 @@ std::regex glob(std::string text) {
     }
     return std::regex(result + "$", std::regex::ECMAScript | std::regex::icase);
 }
-void safeOutput(const fs::path& path) {
+struct OutputStatus { fs::file_status file, parent; };
+OutputStatus safeOutput(const fs::path& path) {
     // Refuse symlink destinations and parents, including symlinks out of an extraction root.
-    for (auto parent = fs::absolute(path); !parent.empty() && parent != parent.root_path(); parent = parent.parent_path())
-        if (fs::is_symlink(fs::symlink_status(parent))) throw std::runtime_error("Refusing symlink output: " + parent.u8string());
+    OutputStatus result;
+    unsigned depth = 0;
+    for (auto parent = fs::absolute(path); !parent.empty() && parent != parent.root_path(); parent = parent.parent_path(), ++depth) {
+        const auto status = fs::symlink_status(parent);
+        if (fs::is_symlink(status)) throw std::runtime_error("Refusing symlink output: " + parent.u8string());
+        if (depth == 0) result.file = status;
+        else if (depth == 1) result.parent = status;
+    }
+    return result;
 }
-void write(const fs::path& path, const char* data, size_t size) {
-    safeOutput(path);
-    if (!path.parent_path().empty()) fs::create_directories(path.parent_path());
+// The caller supplies the status from a fresh safety check immediately before writing.
+void writeValidated(const fs::path& path, const char* data, size_t size, const OutputStatus& status) {
+    if (!path.parent_path().empty() && !fs::is_directory(status.parent)) fs::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     if (!output || !output.write(data, static_cast<std::streamsize>(size))) throw std::runtime_error("Cannot write " + path.u8string());
+    output.close();
+    if (!output) throw std::runtime_error("Cannot finish writing " + path.u8string());
+}
+void write(const fs::path& path, const char* data, size_t size) {
+    writeValidated(path, data, size, safeOutput(path));
 }
 void writeJson(const fs::path& path, const json& data) { auto text = data.dump(); write(path, text.data(), text.size()); }
+void saveManifest(const fs::path& path, const ExtractionManifest& manifest, bool complete) {
+    const auto packed = manifest.encode(complete);
+    const auto temporary = path.parent_path() / (std::string(extractionManifestName) + ".tmp");
+    safeOutput(path);
+    write(temporary, packed.data(), packed.size());
+#ifdef _WIN32
+    if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+        throw std::runtime_error("Cannot replace extraction manifest: " + path.u8string());
+#else
+    fs::rename(temporary, path);
+#endif
+}
 }
 
 int gameDataCommand(const std::string& command, const std::string& game, int argc, const char** argv) {
     try {
         fs::path sourcePath, output, cache; std::string relative;
-        std::vector<std::regex> filters; bool asJson = false, literal = false;
+        std::vector<std::regex> filters; bool asJson = false, literal = false, force = false;
         std::vector<std::string> positional;
         std::set<std::string> supplied;
         for (int i = 0; i < argc; ++i) {
@@ -214,6 +242,7 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
             else if (arg == "--") literal = true;
             else if (arg == "--filter") filters.push_back(glob(next()));
             else if (arg == "--json") asJson = true;
+            else if (arg == "--force") force = true;
             else if (arg == "--rda" || arg == "--source" || arg == "-o" || arg == "--cache") {
                 const auto option = arg == "--source" ? "--rda" : arg;
                 if (!supplied.insert(option).second) throw std::runtime_error("Duplicate " + option);
@@ -235,6 +264,7 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
         if (command == "read") relative = safePath(positional[first]);
         if ((command == "extract" || command == "index") && output.empty()) throw std::runtime_error("Specify -o <directory> (index also accepts -o -)");
         if (command != "list" && asJson) throw std::runtime_error("--json is only valid for list");
+        if (command != "extract" && force) throw std::runtime_error("--force is only valid for extract");
         if (command != "list" && command != "extract" && !filters.empty()) throw std::runtime_error("--filter is only valid for list/extract");
         if (command != "index" && !cache.empty()) throw std::runtime_error("--cache is only valid for index");
         if ((command == "read" || command == "list") && !output.empty()) throw std::runtime_error("read/list write to stdout");
@@ -331,14 +361,46 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
             const auto selected = [&](const std::string& path) {
                 return filters.empty() || std::any_of(filters.begin(), filters.end(), [&](const auto& filter) { return std::regex_match(path, filter); });
             };
+            std::map<fs::path, size_t> archiveOrder;
+            auto listed = source.list([&](const fs::path& archive) {
+                if (command == "extract" && archiveOrder.empty()) std::cout << "Scanning RDAs ..." << std::endl;
+                archiveOrder.emplace(archive, archiveOrder.size());
+            });
+            const auto manifestPath = output / extractionManifestName;
+            const auto archiveRoot = fs::is_regular_file(sourcePath) ? fs::absolute(sourcePath).parent_path() : fs::absolute(sourcePath);
+            ExtractionManifest manifest;
+            std::set<std::string> inputs;
             if (command == "extract") {
+                // Resolve winners before reordering reads. Keep resident blocks together,
+                // and visit payloads in physical order within each archive.
+                if (!archiveOrder.empty()) std::stable_sort(listed.begin(), listed.end(), [&](const File& a, const File& b) {
+                    if (a.reader != b.reader) return archiveOrder.at(a.archive) < archiveOrder.at(b.archive);
+                    return std::tie(a.storageOffset, a.entry->block, a.entry->offset)
+                        < std::tie(b.storageOffset, b.entry->block, b.entry->offset);
+                });
                 if (fs::exists(output) && !fs::is_directory(output)) throw std::runtime_error("Extraction output must be a directory");
+                safeOutput(manifestPath);
+                if (!archiveOrder.empty()) manifest = ExtractionManifest::load(manifestPath);
                 const bool cleanExisting = fs::is_directory(output) && !fs::is_empty(output);
-                std::set<std::string> inputs;
                 for (const auto& input : source.inputs()) inputs.insert(key(fs::weakly_canonical(input).generic_u8string()));
-                for (const auto& path : source.deletions()) {
+                auto deletions = source.deletions();
+                std::set<std::string> live;
+                for (const auto& file : listed) live.insert(key(file.path));
+                for (const auto& [path, file] : manifest.files) if (!live.count(path)) deletions.push_back(file.path);
+                if (!std::any_of(listed.begin(), listed.end(), [&](const File& file) { return selected(file.path); }) &&
+                    !std::any_of(deletions.begin(), deletions.end(), selected))
+                    throw std::runtime_error("No files matched the extraction filters");
+                // Preserve ownership for retrying cleanup, but forbid skips after an interrupted run.
+                if (!archiveOrder.empty()) {
+                    for (const auto& file : listed) if (selected(file.path))
+                        manifest.files.emplace(key(file.path), ExtractedFile{file.path, file.archive.lexically_relative(archiveRoot).generic_u8string(), ""});
+                    saveManifest(manifestPath, manifest, false);
+                }
+                else fs::remove(manifestPath);
+                for (const auto& path : deletions) {
                     if (!selected(path)) continue;
                     ++matches;
+                    manifest.files.erase(key(path));
                     if (!cleanExisting) continue;
                     auto target = (output / fs::u8path(safePath(path))).lexically_normal();
                     safeOutput(target);
@@ -347,19 +409,58 @@ int gameDataCommand(const std::string& command, const std::string& game, int arg
                     fs::remove(target);
                 }
             }
-            const auto listed = source.list([&](const fs::path& archive) {
-                if (command == "extract") std::cout << "Extract " << archive.filename().u8string() << " ..." << std::endl;
-            });
+            fs::path currentArchive;
+            std::string archiveName, archiveSignature;
             for (const auto& file : listed) {
                 if (!selected(file.path)) continue;
                 ++matches;
-                if (command == "extract") { auto data = source.read(file.path); write(output / fs::u8path(safePath(file.path)), data.data(), data.size()); }
+                if (command == "extract") {
+                    if (!archiveOrder.empty() && file.archive != currentArchive) {
+                        currentArchive = file.archive;
+                        std::cout << "Extract " << currentArchive.filename().u8string() << " ..." << std::endl;
+                        archiveName = currentArchive.lexically_relative(archiveRoot).generic_u8string();
+                        archiveSignature = source.archiveSignature(currentArchive);
+                    }
+                    if (key(file.path) == extractionManifestName || key(file.path) == std::string(extractionManifestName) + ".tmp")
+                        throw std::runtime_error("Archive uses reserved extraction manifest path: " + file.path);
+                    const auto target = output / fs::u8path(safePath(file.path));
+                    const auto validateTarget = [&]() {
+                        const auto status = safeOutput(target);
+                        if (inputs.count(key(fs::weakly_canonical(target).generic_u8string())))
+                            throw std::runtime_error("Cannot overwrite source file: " + target.u8string());
+                        return status;
+                    };
+                    const auto previous = manifest.files.find(key(file.path));
+                    if (previous != manifest.files.end() && previous->second.path != file.path) {
+                        const auto oldTarget = output / fs::u8path(safePath(previous->second.path));
+                        safeOutput(oldTarget);
+                        if (fs::exists(oldTarget) && (!fs::exists(target) || !fs::equivalent(oldTarget, target))) {
+                            if (inputs.count(key(fs::weakly_canonical(oldTarget).generic_u8string())) || !fs::is_regular_file(oldTarget))
+                                throw std::runtime_error("Cannot remove previous extraction file: " + oldTarget.u8string());
+                            fs::remove(oldTarget);
+                        }
+                    }
+                    bool unchanged = !force && manifest.complete && !archiveOrder.empty() && previous != manifest.files.end()
+                        && previous->second.archive == archiveName && previous->second.signature == archiveSignature
+                        && previous->second.path == file.path;
+                    if (unchanged) {
+                        const auto status = validateTarget();
+                        unchanged = fs::is_regular_file(status.file) && fs::file_size(target) == file.size;
+                    }
+                    if (!unchanged) {
+                        const auto data = source.read(file);
+                        const auto status = validateTarget();
+                        writeValidated(target, data.data(), data.size(), status);
+                    }
+                    if (!archiveOrder.empty()) manifest.files[key(file.path)] = {file.path, archiveName, archiveSignature};
+                }
                 else if (asJson) files.push_back({{"path", file.path}, {"size", file.size}, {"archive", file.archive.u8string()}});
                 else std::cout << file.path << '\n';
             }
             if (asJson) std::cout << files.dump() << '\n';
             if (command == "extract") {
                 if (!matches) throw std::runtime_error("No files matched the extraction filters");
+                if (!archiveOrder.empty()) saveManifest(manifestPath, manifest, true);
                 std::cout << "Extraction finished." << std::endl;
             }
         }

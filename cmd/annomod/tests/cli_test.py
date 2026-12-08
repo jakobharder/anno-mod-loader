@@ -45,7 +45,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(capabilities['buildVersion'], 1)
         self.assertEqual(capabilities['buildZipVersion'], 1)
         self.assertEqual(set(capabilities['commands']),
-                         {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build', 'check'})
+                         {'patch', 'diff', 'show', 'index', 'list', 'read', 'extract', 'fc', 'rdp', 'build', 'check', 'serve'})
         for name, game in capabilities['games'].items():
             expected = {'patch', 'diff', 'show', 'build', 'check'}
             if name != '2070': expected.add('index')
