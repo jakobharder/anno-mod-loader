@@ -11,9 +11,22 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
 
 namespace annobuild {
 namespace {
+void removeStage(const fs::path& path) {
+    std::error_code error;
+    fs::remove_all(path, error);
+#ifdef _WIN32
+    // Terminated converters can briefly retain directory/file handles on Windows.
+    // Do not leave an abandoned stage just because their handle cleanup is pending.
+    for (unsigned attempt = 0; error && attempt < 100; ++attempt) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        fs::remove_all(path, error);
+    }
+#endif
+}
 std::string text(const Json& value, const char* key, const std::string& fallback = "") {
     if (!value.contains(key) || value[key].is_null()) return fallback;
     if (!value[key].is_string()) throw std::runtime_error(std::string(key) + " must be a string");
@@ -515,8 +528,8 @@ void refreshCachedAssets(Json state, const fs::path& target, const fs::path& cac
         // Publication and cache commit form a non-cancellable section.
         publish(stage / "output", target, updated, Json::object(), stage / "backup");
         commitCache(cache);
-        std::error_code ignored; fs::remove_all(stage, ignored);
-    } catch (...) { std::error_code ignored; fs::remove_all(stage, ignored); fs::remove(cache / "state.json.tmp", ignored); throw; }
+        removeStage(stage);
+    } catch (...) { removeStage(stage); std::error_code ignored; fs::remove(cache / "state.json.tmp", ignored); throw; }
 }
 }
 void build(const Request& request) {
@@ -660,8 +673,8 @@ void build(const Request& request) {
             publish(temporary / "output", target, generated, previous.value("outputs", Json::object()), temporary / "backup");
             commitCache(cache);
             completedOutputs.push_back(std::move(generated));
-            std::error_code ignored; fs::remove_all(temporary, ignored); std::cout << mod.name << " done\n";
-        } catch (...) { std::error_code ignored; fs::remove_all(temporary, ignored); fs::remove(cache / "state.json.tmp", ignored); throw; }
+            removeStage(temporary); std::cout << mod.name << " done\n";
+        } catch (...) { removeStage(temporary); std::error_code ignored; fs::remove(cache / "state.json.tmp", ignored); throw; }
     }
     for (size_t i = 0; i < archives.size(); ++i) {
         checkCancelled();
